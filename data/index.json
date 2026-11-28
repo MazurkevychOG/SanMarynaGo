@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 35,
+  "count": 36,
   "places": [
     {
       "id": "home-vlore-joanna",
@@ -77,8 +77,27 @@
       "updated": "2026-11-27"
     },
     {
-      "id": "wine-cellar-kantina-eneo-kote",
+      "id": "dalan-beach",
       "order": 5,
+      "name": "Dalan beach",
+      "lat": 40.522062,
+      "lng": 19.386687,
+      "category": null,
+      "desc": "",
+      "near": "Zvërnec",
+      "country": "Albania",
+      "types": [
+        "beach",
+        "nature"
+      ],
+      "gmapsUrl": "https://maps.app.goo.gl/1tn4ZDeM53HBtx43A?g_st=ic",
+      "thumb": "photos/dalan-beach/01_thumb.webp",
+      "photos": 5,
+      "updated": "2026-11-28"
+    },
+    {
+      "id": "wine-cellar-kantina-eneo-kote",
+      "order": 6,
       "name": "\"Wine Cellar\" Kantina Eneo (Kotë)",
       "lat": 40.387768,
       "lng": 19.605723,
@@ -97,7 +116,7 @@
     },
     {
       "id": "arbri-olive-oil",
-      "order": 6,
+      "order": 7,
       "name": "Arbri Olive Oil",
       "lat": 40.3274774,
       "lng": 19.5110889,
@@ -115,7 +134,7 @@
     },
     {
       "id": "ferma-ajson-armando",
-      "order": 7,
+      "order": 8,
       "name": "Ferma Ajson - Armando",
       "lat": 40.382712,
       "lng": 19.612297,
@@ -133,7 +152,7 @@
     },
     {
       "id": "fish-hub-albadriatico",
-      "order": 8,
+      "order": 9,
       "name": "Fish HUB AlbAdriatico",
       "lat": 40.2955308,
       "lng": 19.4882518,
@@ -150,8 +169,27 @@
       "updated": "2026-11-27"
     },
     {
+      "id": "kantina-balaj-mifol",
+      "order": 10,
+      "name": "Kantina Balaj (Mifol)",
+      "lat": 40.234722,
+      "lng": 20.391389,
+      "category": null,
+      "desc": "[Alex · 2026-11-23 21:26]\nГарне червоне вино на кшталт примітиво, 1500 лек за пляшку",
+      "near": "Qilarisht",
+      "country": "Albania",
+      "types": [
+        "winery",
+        "food"
+      ],
+      "gmapsUrl": "https://maps.app.goo.gl/XVZ2suFnkKSnNc2N8?g_st=ic",
+      "thumb": "photos/kantina-balaj-mifol/01_thumb.webp",
+      "photos": 4,
+      "updated": "2026-11-28"
+    },
+    {
       "id": "footbridge-ura-e-walesatit-lepenice",
-      "order": 9,
+      "order": 11,
       "name": "Footbridge - Ura e Wałęsatit (Lepenice)",
       "lat": 40.3038256,
       "lng": 19.6524006,
@@ -168,27 +206,8 @@
       "updated": "2026-11-27"
     },
     {
-      "id": "kantina-balaj-mifol",
-      "order": 10,
-      "name": "Kantina Balaj (Mifol)",
-      "lat": 40.5963295,
-      "lng": 19.483349,
-      "category": null,
-      "desc": "[Alex · 2026-11-23 21:26]\nГарне червоне вино на кшталт примітиво, 1500 лек за пляшку",
-      "near": "Mifol",
-      "country": "Albania",
-      "types": [
-        "winery",
-        "food"
-      ],
-      "gmapsUrl": "https://maps.app.goo.gl/XVZ2suFnkKSnNc2N8?g_st=ic",
-      "thumb": "photos/kantina-balaj-mifol/01_thumb.webp",
-      "photos": 4,
-      "updated": "2026-11-27"
-    },
-    {
       "id": "mrizi-i-pishave",
-      "order": 11,
+      "order": 12,
       "name": "Mrizi I pishave",
       "lat": 40.25362,
       "lng": 19.535055,
@@ -210,7 +229,7 @@
     },
     {
       "id": "dervish-alis-towers-kullat-e-dervish-aliut",
-      "order": 12,
+      "order": 13,
       "name": "Dervish Ali's Towers Kullat e Dervish Aliut",
       "lat": 40.2513794,
       "lng": 19.5684183,
@@ -228,7 +247,7 @@
     },
     {
       "id": "bridge-of-brataj",
-      "order": 13,
+      "order": 14,
       "name": "Bridge of Brataj",
       "lat": 40.2668864,
       "lng": 19.6718241,
@@ -248,7 +267,7 @@
     },
     {
       "id": "vjosa-albania-rafting-group-glamping",
-      "order": 14,
+      "order": 15,
       "name": "Vjosa Albania Rafting Group Glamping",
       "lat": 40.224062,
       "lng": 19.373812,
@@ -267,7 +286,7 @@
     },
     {
       "id": "llogara-view-point",
-      "order": 15,
+      "order": 16,
       "name": "Llogora View point",
       "lat": 40.1894877,
       "lng": 19.6000919,
@@ -285,8 +304,26 @@
       "updated": "2026-11-27"
     },
     {
+      "id": "lucianos-fork-dhermi",
+      "order": 17,
+      "name": "Luciano's Fork (Dhërmi)",
+      "lat": 40.1439622,
+      "lng": 19.6340581,
+      "category": null,
+      "desc": "",
+      "near": "Drimadhë",
+      "country": "Albania",
+      "types": [
+        "beach"
+      ],
+      "gmapsUrl": "https://maps.app.goo.gl/NgT84z3YNZjPrKHo6?g_st=ic",
+      "thumb": "photos/lucianos-fork-dhermi/01_thumb.webp",
+      "photos": 1,
+      "updated": "2026-11-28"
+    },
+    {
       "id": "apollonia-pojan",
-      "order": 16,
+      "order": 18,
       "name": "Apollonia (Pojan)",
       "lat": 40.72134,
       "lng": 19.4710887,
@@ -303,27 +340,8 @@
       "updated": "2026-11-27"
     },
     {
-      "id": "lucianos-fork-dhermi",
-      "order": 17,
-      "name": "Luciano's Fork (Dhërmi)",
-      "lat": 40.1439622,
-      "lng": 19.6340581,
-      "category": null,
-      "desc": "",
-      "near": "Drimadhë",
-      "country": "Albania",
-      "types": [
-        "restaurant",
-        "beach"
-      ],
-      "gmapsUrl": "https://maps.app.goo.gl/NgT84z3YNZjPrKHo6?g_st=ic",
-      "thumb": "photos/lucianos-fork-dhermi/01_thumb.webp",
-      "photos": 1,
-      "updated": "2026-11-27"
-    },
-    {
       "id": "plyazh-dhermi",
-      "order": 18,
+      "order": 19,
       "name": "Beach Dhermi",
       "lat": 40.135637,
       "lng": 19.647457,
@@ -341,12 +359,12 @@
     },
     {
       "id": "gjipe-beach",
-      "order": 19,
+      "order": 20,
       "name": "Gjipe beach",
       "lat": 40.126937,
       "lng": 19.670437,
       "category": null,
-      "desc": "",
+      "desc": "[Alex · 2026-11-28 19:22]\nЄ 2 шляхи пішки: по краю каньйона, повз море",
       "near": "Ilias",
       "country": "Albania",
       "types": [
@@ -356,11 +374,11 @@
       "gmapsUrl": "https://maps.app.goo.gl/pm13HkD3uDDF8vsd8?g_st=ic",
       "thumb": "photos/gjipe-beach/01_thumb.webp",
       "photos": 4,
-      "updated": "2026-11-27"
+      "updated": "2026-11-28"
     },
     {
       "id": "abeille-restaurant",
-      "order": 20,
+      "order": 21,
       "name": "Abeille Restaurant",
       "lat": 40.1574251,
       "lng": 19.8151497,
@@ -379,7 +397,7 @@
     },
     {
       "id": "plazhi-i-himares",
-      "order": 21,
+      "order": 22,
       "name": "Plazhi i Himarës",
       "lat": 40.1008123,
       "lng": 19.7456809,
@@ -398,7 +416,7 @@
     },
     {
       "id": "the-castle-of-porto-palermo",
-      "order": 22,
+      "order": 23,
       "name": "The Castle of Porto Palermo",
       "lat": 40.0622157,
       "lng": 19.790746,
@@ -416,7 +434,7 @@
     },
     {
       "id": "gorica-bridge-berat",
-      "order": 23,
+      "order": 24,
       "name": "Gorica Bridge (Berat)",
       "lat": 40.7032111,
       "lng": 19.9446481,
@@ -434,7 +452,7 @@
     },
     {
       "id": "argjiro-winery-gjirokaster",
-      "order": 24,
+      "order": 25,
       "name": "\"Argjiro\" Winery (Gjirokastër)",
       "lat": 40.0990336,
       "lng": 20.1501935,
@@ -453,7 +471,7 @@
     },
     {
       "id": "gjirokaster-castle",
-      "order": 25,
+      "order": 26,
       "name": "Фортеця Гірокастра (Gjirokastër Castle)",
       "lat": 40.0727906,
       "lng": 20.1392199,
@@ -473,7 +491,7 @@
     },
     {
       "id": "fortress-of-bashtove",
-      "order": 26,
+      "order": 27,
       "name": "Fortress of Bashtovë",
       "lat": 41.0471305,
       "lng": 19.4962406,
@@ -491,7 +509,7 @@
     },
     {
       "id": "ile-bridge-kutal",
-      "order": 27,
+      "order": 28,
       "name": "Ile bridge (Kutal)",
       "lat": 40.2575881,
       "lng": 20.3232416,
@@ -509,7 +527,7 @@
     },
     {
       "id": "saranda-embankment",
-      "order": 28,
+      "order": 29,
       "name": "Saranda Embankment",
       "lat": 39.8734834,
       "lng": 20.0104313,
@@ -530,7 +548,7 @@
     },
     {
       "id": "mesopotam-restaurant",
-      "order": 29,
+      "order": 30,
       "name": "Mesopotam Restaurant",
       "lat": 39.9105198,
       "lng": 20.1028693,
@@ -548,7 +566,7 @@
     },
     {
       "id": "blue-eye",
-      "order": 30,
+      "order": 31,
       "name": "Блакитне Око (Blue Eye)",
       "lat": 39.9236423,
       "lng": 20.1924637,
@@ -567,7 +585,7 @@
     },
     {
       "id": "llixhat-e-benjes-thermal-baths",
-      "order": 31,
+      "order": 32,
       "name": "Llixhat e Bënjës - Thermal Baths",
       "lat": 40.2441306,
       "lng": 20.4319674,
@@ -587,7 +605,7 @@
     },
     {
       "id": "langarica-canyon",
-      "order": 32,
+      "order": 33,
       "name": "Langarica Canyon",
       "lat": 40.2459895,
       "lng": 20.4383168,
@@ -607,7 +625,7 @@
     },
     {
       "id": "bora-bora-beach-ksamil",
-      "order": 33,
+      "order": 34,
       "name": "Bora Bora beach | Ksamil",
       "lat": 39.7713041,
       "lng": 19.9984411,
@@ -625,7 +643,7 @@
     },
     {
       "id": "sopot-waterfall",
-      "order": 34,
+      "order": 35,
       "name": "Sopot Waterfall",
       "lat": 40.1442433,
       "lng": 20.4425384,
@@ -643,7 +661,7 @@
     },
     {
       "id": "butrint-ancient-theatre",
-      "order": 35,
+      "order": 36,
       "name": "Butrint Ancient Theatre",
       "lat": 39.7455936,
       "lng": 20.0204852,

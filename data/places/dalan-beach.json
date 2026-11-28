@@ -1,0 +1,66 @@
+{
+  "id": "dalan-beach",
+  "order": 5,
+  "name": "Dalan beach",
+  "lat": 40.522062,
+  "lng": 19.386687,
+  "desc": "",
+  "gmapsUrl": "https://maps.app.goo.gl/1tn4ZDeM53HBtx43A?g_st=ic",
+  "near": "Zvërnec",
+  "country": "Albania",
+  "types": [
+    "beach",
+    "nature"
+  ],
+  "media": [
+    {
+      "type": "image",
+      "file": "photos/dalan-beach/01.webp",
+      "thumb": "photos/dalan-beach/01_thumb.webp",
+      "width": 1600,
+      "height": 900,
+      "bytes": 286598,
+      "srcSha256": "291d45f7e4a8f71e32adb9c472130d30800d522204c68177b39844f118d8d6b9"
+    },
+    {
+      "type": "image",
+      "file": "photos/dalan-beach/02.webp",
+      "thumb": "photos/dalan-beach/02_thumb.webp",
+      "width": 1600,
+      "height": 900,
+      "bytes": 252514,
+      "srcSha256": "ca08cb6bf0516c168f67feb8c9dd69f903c0d9dc89950fded054c9a7638ad2d9"
+    },
+    {
+      "type": "image",
+      "file": "photos/dalan-beach/03.webp",
+      "thumb": "photos/dalan-beach/03_thumb.webp",
+      "width": 1600,
+      "height": 900,
+      "bytes": 297098,
+      "srcSha256": "514126d0353471b57639cf97c6585b50476514efe68a0330310b5db860db72af"
+    },
+    {
+      "type": "image",
+      "file": "photos/dalan-beach/04.webp",
+      "thumb": "photos/dalan-beach/04_thumb.webp",
+      "width": 1600,
+      "height": 900,
+      "bytes": 304368,
+      "srcSha256": "be55b13e7a610d24f4858927ecbf648a0ebfce2b0386fcd9645d71aeb664c6cc"
+    },
+    {
+      "type": "image",
+      "file": "photos/dalan-beach/05.webp",
+      "thumb": "photos/dalan-beach/05_thumb.webp",
+      "width": 1600,
+      "height": 900,
+      "bytes": 394084,
+      "srcSha256": "f124900178096da292bc875c6d5d48e06962b2c95a90dbdc1f9d694f638590c2"
+    }
+  ],
+  "updated": "2026-11-28",
+  "aliases": [
+    "pmx0vgctwwpyjk"
+  ]
+}

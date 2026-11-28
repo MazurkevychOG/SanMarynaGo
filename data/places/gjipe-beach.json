@@ -1,10 +1,10 @@
 {
   "id": "gjipe-beach",
-  "order": 19,
+  "order": 20,
   "name": "Gjipe beach",
   "lat": 40.126937,
   "lng": 19.670437,
-  "desc": "",
+  "desc": "[Alex · 2026-11-28 19:22]\nЄ 2 шляхи пішки: по краю каньйона, повз море",
   "gmapsUrl": "https://maps.app.goo.gl/pm13HkD3uDDF8vsd8?g_st=ic",
   "near": "Ilias",
   "media": [
@@ -45,7 +45,7 @@
       "srcSha256": "a3400915fa291c9c24778e7e35052a70de5315ed6a1fd998981780fc41edf2b9"
     }
   ],
-  "updated": "2026-11-27",
+  "updated": "2026-11-28",
   "aliases": [
     "pmvldpvf9d5399"
   ],
