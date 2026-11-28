@@ -559,8 +559,10 @@
         .set-btn { display: flex; width: 100%; justify-content: flex-start; background: #f1f4f8; color: #2d3748; padding: 14px; margin-bottom: 8px; font-size: 16px; font-weight: 600; border-radius: 10px; text-align: left; }
         /* software update: red star on the gear, the «Update Software» button glows when the settings are open */
         .btn-save-file { position: relative; }
-        .upd-badge { display: none; position: absolute; top: -7px; right: -7px; gap: 2px; pointer-events: none; }
-        body.app-update .upd-badge, body.data-update .upd-badge { display: flex; }
+        .upd-badge { display: none !important; position: absolute; top: -7px; right: -7px; gap: 2px; pointer-events: none; }
+        body.app-update .upd-badge:not(:empty), body.data-update .upd-badge:not(:empty) { display: flex !important; }   /* no number = no badge, nothing reserved */
+        /* gear is centred in the button on its own, whatever the badge does */
+        .btn-save-file[aria-label="Settings"] .gear-w { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
         .upd-badge i { font-style: normal; background: #e53e3e; color: #fff; border-radius: 9px; min-width: 17px; height: 17px; line-height: 17px; text-align: center; font-size: 12px; font-weight: 800; box-shadow: 0 0 0 1.5px #fff; }
         .upd-new { display: none; margin-left: 6px; background: #e53e3e; color: #fff; border-radius: 9px; padding: 1px 7px; font-size: 12px; font-weight: 700; }
         body.app-update #updSoftBtn .upd-new, body.data-update #updDataBtn .upd-new { display: inline-block; }
