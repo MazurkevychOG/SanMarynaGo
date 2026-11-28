@@ -1,0 +1,39 @@
+{
+  "id": "dajti",
+  "order": 39,
+  "name": "Dajti",
+  "lat": 41.367438,
+  "lng": 19.922687,
+  "desc": "",
+  "gmapsUrl": "https://maps.app.goo.gl/kz7zimXCoiCnFmsB8?g_st=ic",
+  "near": "Lanabregas",
+  "country": "Albania",
+  "types": [
+    "extreme",
+    "nature"
+  ],
+  "media": [
+    {
+      "type": "image",
+      "file": "photos/dajti/01.webp",
+      "thumb": "photos/dajti/01_thumb.webp",
+      "width": 1320,
+      "height": 850,
+      "bytes": 214108,
+      "srcSha256": "e3a25a539308a7f6a868f009b7ba02e3cfc6683f759bfe644ba574c86835d6b5"
+    },
+    {
+      "type": "image",
+      "file": "photos/dajti/02.webp",
+      "thumb": "photos/dajti/02_thumb.webp",
+      "width": 1227,
+      "height": 1600,
+      "bytes": 393108,
+      "srcSha256": "21992abb3e73db3981cc77cc09ccce5f51d0df55fed87a30892bb02effb3959d"
+    }
+  ],
+  "updated": "2026-11-28",
+  "aliases": [
+    "pmx0udmovssjet"
+  ]
+}

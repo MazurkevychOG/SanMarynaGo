@@ -1,0 +1,56 @@
+{
+  "id": "zana-hill",
+  "order": 32,
+  "name": "Zana Hill",
+  "lat": 41.331688,
+  "lng": 19.425187,
+  "desc": "",
+  "gmapsUrl": "https://maps.app.goo.gl/Hvvo2pA1UkP4hQMu9?g_st=ic",
+  "near": "Spitallë",
+  "country": "Albania",
+  "types": [
+    "extreme"
+  ],
+  "media": [
+    {
+      "type": "image",
+      "file": "photos/zana-hill/01.webp",
+      "thumb": "photos/zana-hill/01_thumb.webp",
+      "width": 736,
+      "height": 1600,
+      "bytes": 158508,
+      "srcSha256": "541fe2e5bdf392131a28f5e8a2f6fa6592d39e8cde2428006326f7083d26f319"
+    },
+    {
+      "type": "image",
+      "file": "photos/zana-hill/02.webp",
+      "thumb": "photos/zana-hill/02_thumb.webp",
+      "width": 736,
+      "height": 1600,
+      "bytes": 114148,
+      "srcSha256": "7aaa86b2ba9048039b8c7849ce6ace63299ed588225764fdb6c0af6487e51bbe"
+    },
+    {
+      "type": "image",
+      "file": "photos/zana-hill/03.webp",
+      "thumb": "photos/zana-hill/03_thumb.webp",
+      "width": 736,
+      "height": 1600,
+      "bytes": 109450,
+      "srcSha256": "c17b9eb43fc87390b10bbbff77ae258898fb15c45cdf11757f64af42750c2fcb"
+    },
+    {
+      "type": "image",
+      "file": "photos/zana-hill/04.webp",
+      "thumb": "photos/zana-hill/04_thumb.webp",
+      "width": 736,
+      "height": 1600,
+      "bytes": 90510,
+      "srcSha256": "afb6cd0e225a8935ca6ad5b24f534513d98ac635b6e8e29fed892ffe341e735c"
+    }
+  ],
+  "updated": "2026-11-28",
+  "aliases": [
+    "pmx0tpov73nqds"
+  ]
+}

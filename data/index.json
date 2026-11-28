@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 36,
+  "count": 40,
   "places": [
     {
       "id": "home-vlore-joanna",
@@ -266,27 +266,8 @@
       "updated": "2026-11-27"
     },
     {
-      "id": "vjosa-albania-rafting-group-glamping",
-      "order": 15,
-      "name": "Vjosa Albania Rafting Group Glamping",
-      "lat": 40.224062,
-      "lng": 19.373812,
-      "category": null,
-      "desc": "",
-      "country": "Albania",
-      "types": [
-        "extreme",
-        "stay",
-        "nature"
-      ],
-      "gmapsUrl": "https://maps.app.goo.gl/76tLw25Fasd7mi6f6?g_st=ic",
-      "thumb": "photos/vjosa-albania-rafting-group-glamping/01_thumb.webp",
-      "photos": 1,
-      "updated": "2026-11-27"
-    },
-    {
       "id": "llogara-view-point",
-      "order": 16,
+      "order": 15,
       "name": "Llogora View point",
       "lat": 40.1894877,
       "lng": 19.6000919,
@@ -305,7 +286,7 @@
     },
     {
       "id": "lucianos-fork-dhermi",
-      "order": 17,
+      "order": 16,
       "name": "Luciano's Fork (Dhërmi)",
       "lat": 40.1439622,
       "lng": 19.6340581,
@@ -323,7 +304,7 @@
     },
     {
       "id": "apollonia-pojan",
-      "order": 18,
+      "order": 17,
       "name": "Apollonia (Pojan)",
       "lat": 40.72134,
       "lng": 19.4710887,
@@ -341,7 +322,7 @@
     },
     {
       "id": "plyazh-dhermi",
-      "order": 19,
+      "order": 18,
       "name": "Beach Dhermi",
       "lat": 40.135637,
       "lng": 19.647457,
@@ -359,7 +340,7 @@
     },
     {
       "id": "gjipe-beach",
-      "order": 20,
+      "order": 19,
       "name": "Gjipe beach",
       "lat": 40.126937,
       "lng": 19.670437,
@@ -378,7 +359,7 @@
     },
     {
       "id": "abeille-restaurant",
-      "order": 21,
+      "order": 20,
       "name": "Abeille Restaurant",
       "lat": 40.1574251,
       "lng": 19.8151497,
@@ -397,7 +378,7 @@
     },
     {
       "id": "plazhi-i-himares",
-      "order": 22,
+      "order": 21,
       "name": "Plazhi i Himarës",
       "lat": 40.1008123,
       "lng": 19.7456809,
@@ -416,7 +397,7 @@
     },
     {
       "id": "the-castle-of-porto-palermo",
-      "order": 23,
+      "order": 22,
       "name": "The Castle of Porto Palermo",
       "lat": 40.0622157,
       "lng": 19.790746,
@@ -434,7 +415,7 @@
     },
     {
       "id": "gorica-bridge-berat",
-      "order": 24,
+      "order": 23,
       "name": "Gorica Bridge (Berat)",
       "lat": 40.7032111,
       "lng": 19.9446481,
@@ -452,7 +433,7 @@
     },
     {
       "id": "argjiro-winery-gjirokaster",
-      "order": 25,
+      "order": 24,
       "name": "\"Argjiro\" Winery (Gjirokastër)",
       "lat": 40.0990336,
       "lng": 20.1501935,
@@ -471,7 +452,7 @@
     },
     {
       "id": "gjirokaster-castle",
-      "order": 26,
+      "order": 25,
       "name": "Фортеця Гірокастра (Gjirokastër Castle)",
       "lat": 40.0727906,
       "lng": 20.1392199,
@@ -491,7 +472,7 @@
     },
     {
       "id": "fortress-of-bashtove",
-      "order": 27,
+      "order": 26,
       "name": "Fortress of Bashtovë",
       "lat": 41.0471305,
       "lng": 19.4962406,
@@ -509,7 +490,7 @@
     },
     {
       "id": "ile-bridge-kutal",
-      "order": 28,
+      "order": 27,
       "name": "Ile bridge (Kutal)",
       "lat": 40.2575881,
       "lng": 20.3232416,
@@ -527,7 +508,7 @@
     },
     {
       "id": "saranda-embankment",
-      "order": 29,
+      "order": 28,
       "name": "Saranda Embankment",
       "lat": 39.8734834,
       "lng": 20.0104313,
@@ -548,7 +529,7 @@
     },
     {
       "id": "mesopotam-restaurant",
-      "order": 30,
+      "order": 29,
       "name": "Mesopotam Restaurant",
       "lat": 39.9105198,
       "lng": 20.1028693,
@@ -566,7 +547,7 @@
     },
     {
       "id": "blue-eye",
-      "order": 31,
+      "order": 30,
       "name": "Блакитне Око (Blue Eye)",
       "lat": 39.9236423,
       "lng": 20.1924637,
@@ -585,7 +566,7 @@
     },
     {
       "id": "llixhat-e-benjes-thermal-baths",
-      "order": 32,
+      "order": 31,
       "name": "Llixhat e Bënjës - Thermal Baths",
       "lat": 40.2441306,
       "lng": 20.4319674,
@@ -602,6 +583,24 @@
       "thumb": "photos/llixhat-e-benjes-thermal-baths/01_thumb.webp",
       "photos": 5,
       "updated": "2026-11-27"
+    },
+    {
+      "id": "zana-hill",
+      "order": 32,
+      "name": "Zana Hill",
+      "lat": 41.331688,
+      "lng": 19.425187,
+      "category": null,
+      "desc": "",
+      "near": "Spitallë",
+      "country": "Albania",
+      "types": [
+        "extreme"
+      ],
+      "gmapsUrl": "https://maps.app.goo.gl/Hvvo2pA1UkP4hQMu9?g_st=ic",
+      "thumb": "photos/zana-hill/01_thumb.webp",
+      "photos": 4,
+      "updated": "2026-11-28"
     },
     {
       "id": "langarica-canyon",
@@ -642,8 +641,28 @@
       "updated": "2026-11-27"
     },
     {
-      "id": "sopot-waterfall",
+      "id": "vjosa-albania-rafting-group-glamping",
       "order": 35,
+      "name": "Vjosa Albania Rafting Group Glamping",
+      "lat": 40.223188,
+      "lng": 20.373828,
+      "category": null,
+      "desc": "",
+      "near": "Leshnicë",
+      "country": "Albania",
+      "types": [
+        "extreme",
+        "stay",
+        "nature"
+      ],
+      "gmapsUrl": "https://maps.app.goo.gl/76tLw25Fasd7mi6f6?g_st=ic",
+      "thumb": "photos/vjosa-albania-rafting-group-glamping/01_thumb.webp",
+      "photos": 1,
+      "updated": "2026-11-28"
+    },
+    {
+      "id": "sopot-waterfall",
+      "order": 36,
       "name": "Sopot Waterfall",
       "lat": 40.1442433,
       "lng": 20.4425384,
@@ -661,7 +680,7 @@
     },
     {
       "id": "butrint-ancient-theatre",
-      "order": 36,
+      "order": 37,
       "name": "Butrint Ancient Theatre",
       "lat": 39.7455936,
       "lng": 20.0204852,
@@ -678,6 +697,62 @@
       "thumb": "photos/butrint-ancient-theatre/01_thumb.webp",
       "photos": 1,
       "updated": "2026-11-27"
+    },
+    {
+      "id": "gamti-mountain",
+      "order": 38,
+      "name": "Gamti Mountain",
+      "lat": 41.448187,
+      "lng": 19.863687,
+      "category": null,
+      "desc": "",
+      "near": "Mukje",
+      "country": "Albania",
+      "types": [
+        "nature",
+        "extreme"
+      ],
+      "gmapsUrl": "https://maps.app.goo.gl/rynF3w5HFMyeMesP7?g_st=ic",
+      "thumb": "photos/gamti-mountain/01_thumb.webp",
+      "photos": 1,
+      "updated": "2026-11-28"
+    },
+    {
+      "id": "dajti",
+      "order": 39,
+      "name": "Dajti",
+      "lat": 41.367438,
+      "lng": 19.922687,
+      "category": null,
+      "desc": "",
+      "near": "Lanabregas",
+      "country": "Albania",
+      "types": [
+        "extreme",
+        "nature"
+      ],
+      "gmapsUrl": "https://maps.app.goo.gl/kz7zimXCoiCnFmsB8?g_st=ic",
+      "thumb": "photos/dajti/01_thumb.webp",
+      "photos": 2,
+      "updated": "2026-11-28"
+    },
+    {
+      "id": "fkk-nudist-beach-ada-boyana",
+      "order": 40,
+      "name": "FKK/Nudist beach, Ada Boyana",
+      "lat": 41.862562,
+      "lng": 19.342812,
+      "category": null,
+      "desc": "",
+      "near": "Shtoji i Epërm",
+      "country": "Montenegro",
+      "types": [
+        "beach"
+      ],
+      "gmapsUrl": "https://maps.app.goo.gl/BNDECLUU7cTJG9Fj6?g_st=ic",
+      "thumb": "photos/fkk-nudist-beach-ada-boyana/01_thumb.webp",
+      "photos": 1,
+      "updated": "2026-11-28"
     }
   ]
 }

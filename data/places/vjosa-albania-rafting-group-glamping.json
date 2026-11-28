@@ -1,9 +1,9 @@
 {
   "id": "vjosa-albania-rafting-group-glamping",
-  "order": 15,
+  "order": 35,
   "name": "Vjosa Albania Rafting Group Glamping",
-  "lat": 40.224062,
-  "lng": 19.373812,
+  "lat": 40.223188,
+  "lng": 20.373828,
   "desc": "",
   "gmapsUrl": "https://maps.app.goo.gl/76tLw25Fasd7mi6f6?g_st=ic",
   "media": [
@@ -17,7 +17,7 @@
       "srcSha256": "175e2d63542470bfad42b4922805da0ec329db1bb1a5f2dd48b2069d1c6add60"
     }
   ],
-  "updated": "2026-11-27",
+  "updated": "2026-11-28",
   "aliases": [
     "pmvm4wjbiki5k7"
   ],
@@ -26,5 +26,6 @@
     "extreme",
     "stay",
     "nature"
-  ]
+  ],
+  "near": "Leshnicë"
 }

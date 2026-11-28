@@ -1,0 +1,29 @@
+{
+  "id": "fkk-nudist-beach-ada-boyana",
+  "order": 40,
+  "name": "FKK/Nudist beach, Ada Boyana",
+  "lat": 41.862562,
+  "lng": 19.342812,
+  "desc": "",
+  "gmapsUrl": "https://maps.app.goo.gl/BNDECLUU7cTJG9Fj6?g_st=ic",
+  "near": "Shtoji i Epërm",
+  "country": "Montenegro",
+  "types": [
+    "beach"
+  ],
+  "media": [
+    {
+      "type": "image",
+      "file": "photos/fkk-nudist-beach-ada-boyana/01.webp",
+      "thumb": "photos/fkk-nudist-beach-ada-boyana/01_thumb.webp",
+      "width": 1223,
+      "height": 1600,
+      "bytes": 179334,
+      "srcSha256": "cb48c9bf11e86a8bda4bc35696ac0f25a7e8b6ec28a4e8140cd7337968873adf"
+    }
+  ],
+  "updated": "2026-11-28",
+  "aliases": [
+    "pmx0ujmx522shu"
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "id": "gamti-mountain",
+  "order": 38,
+  "name": "Gamti Mountain",
+  "lat": 41.448187,
+  "lng": 19.863687,
+  "desc": "",
+  "gmapsUrl": "https://maps.app.goo.gl/rynF3w5HFMyeMesP7?g_st=ic",
+  "near": "Mukje",
+  "country": "Albania",
+  "types": [
+    "nature",
+    "extreme"
+  ],
+  "media": [
+    {
+      "type": "image",
+      "file": "photos/gamti-mountain/01.webp",
+      "thumb": "photos/gamti-mountain/01_thumb.webp",
+      "width": 1175,
+      "height": 1600,
+      "bytes": 94904,
+      "srcSha256": "e5766170c64e62df4141e6230c766a7f35dccd60cab86a5f2b9601fd2c52e4a6"
+    }
+  ],
+  "updated": "2026-11-28",
+  "aliases": [
+    "pmx0ti9z0j6634"
+  ]
+}
