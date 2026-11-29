@@ -1156,6 +1156,13 @@
         .clear-sel-btn:not(.has-sel) { display: none; }          /* visible only when at least 1 card is selected */
         .clear-sel-btn:active:not(:disabled) { transform: scale(.94); }
         html[data-theme="dark"] .clear-sel-btn { background: #4a2a30; color: #ff8a8a; }
+        /* glyph size of filter / sort / clear-selection = size of the 💾 glyph in the save button (the icons fill only ~70 % of their box, so the svg is larger) */
+        .list-head .filter-btn svg { width: 26px; height: 26px; }
+        .clear-sel-btn svg { width: 28px; height: 28px; }
+        .map-filter .filter-btn svg, .map-filter .sort-btn svg { width: 26px; height: 26px; }
+        /* save-route and trip-cost buttons: grey background, same as the filter button */
+        .save-route-btn, .trip-cost-btn { background: #e2e8f0; color: #4a5568; box-shadow: none; }
+        html[data-theme="dark"] .save-route-btn, html[data-theme="dark"] .trip-cost-btn { background: #2b3445; color: #c3cbd8; }
         .list-head { padding-right: var(--rx); }
         @media (max-width: 700px) {
             :root { --ph: calc(var(--card-h, 150px) - 12px); --pw: min(var(--ph), 44vw); }
