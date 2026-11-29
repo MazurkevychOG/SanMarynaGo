@@ -1127,7 +1127,16 @@
         .list-head { padding-left: var(--lx); }
         .mh-left .btn-profile { width: 38px; height: 38px; }   /* profile circle (main screen), profile icon and close button in the Profile page: all 38 px */
         #profilePage .pb-ico, #profilePage .settings-close { width: 38px; height: 38px; min-width: 38px; }
-        #profilePage .settings-close { font-size: 20px; }
+        #profilePage .settings-close { display: flex; align-items: center; justify-content: center; padding: 0; line-height: 0; font-size: 0; }   /* the ✕ is an SVG: exactly in the middle of the circle */
+        #profilePage .settings-close svg { width: 20px; height: 20px; display: block; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; }
+        /* the profile icon sits exactly where the profile circle of the main screen is (no jump when switching) */
+        #profilePage .settings-bar { box-sizing: border-box; padding-top: 6px; padding-bottom: 6px; }
+        #profilePage .profile-bar-title { gap: 8px; }
+        #profilePage #pfTitle, #profilePage .profile-bar-title small { line-height: 1.1; }
+        @media (max-width: 700px) {
+            #profilePage .settings-box { max-width: none; padding-left: var(--lx); padding-right: var(--lx); }
+            #profilePage .settings-bar { margin-left: calc(-1 * var(--lx)); margin-right: calc(6px - var(--lx)); padding-left: var(--lx); padding-right: 6px; }
+        }
         .mh-left .btn-profile svg { width: 24px; height: 24px; }
         /* top row: [☑] [count] [💶][💾][filter] on ONE line; the count takes only what is left and its font shrinks to fit (fitListCount) */
         .list-head { flex-wrap: nowrap; }
@@ -2360,7 +2369,7 @@
     <div class="settings-box">
         <div class="settings-bar">
             <div class="profile-bar-title"><span class="pb-ico"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4.3" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7.2 8-7.2s8 2.8 8 7.2z" fill="currentColor"/></svg></span><span><span id="pfTitle">Profile</span><small id="pfSub"></small></span></div>
-            <button type="button" class="settings-close" onclick="closeProfile()" aria-label="Close" title="Close">✕</button>
+            <button type="button" class="settings-close" onclick="closeProfile()" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
         </div>
         <div class="settings-section" id="pfUserBox">
             <h3>User</h3>
