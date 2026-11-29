@@ -1125,7 +1125,9 @@
         @media (max-width: 700px) { :root { --lx: 15px; } }    /* … on the phone: 6 + (46 − 28) / 2 */
         .mobile-header { padding-left: var(--lx); }
         .list-head { padding-left: var(--lx); }
-        .mh-left .btn-profile { width: 40px; height: 40px; }   /* same circle as in the Profile page (40 px, icon 24 px) */
+        .mh-left .btn-profile { width: 38px; height: 38px; }   /* profile circle (main screen), profile icon and close button in the Profile page: all 38 px */
+        #profilePage .pb-ico, #profilePage .settings-close { width: 38px; height: 38px; min-width: 38px; }
+        #profilePage .settings-close { font-size: 20px; }
         .mh-left .btn-profile svg { width: 24px; height: 24px; }
         /* top row: [☑] [count] [💶][💾][filter] on ONE line; the count takes only what is left and its font shrinks to fit (fitListCount) */
         .list-head { flex-wrap: nowrap; }
