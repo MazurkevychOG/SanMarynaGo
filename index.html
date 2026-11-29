@@ -1119,6 +1119,17 @@
         .list-head.has-cost .save-route-btn { margin-left: 0; }
         .list-head.has-cost .filter-btn { margin-left: 0 !important; }
         .map-bar-actions .trip-cost-btn, .top-controls .trip-cost-btn { margin-right: 4px; }
+
+        /* ===== Main screen: one left edge for the site name, «select all» and the card checkboxes; profile icon = Profile page; top row never overlaps ===== */
+        :root { --lx: 23px; }                                  /* = left edge of a card checkbox: row padding 10 + (column 56 − box 30) / 2 */
+        @media (max-width: 700px) { :root { --lx: 15px; } }    /* … on the phone: 6 + (46 − 28) / 2 */
+        .mobile-header { padding-left: var(--lx); }
+        .list-head { padding-left: var(--lx); }
+        .mh-left .btn-profile { width: 40px; height: 40px; }   /* same circle as in the Profile page (40 px, icon 24 px) */
+        .mh-left .btn-profile svg { width: 24px; height: 24px; }
+        /* top row: [☑] [count] [💶][💾][filter] on ONE line; the count takes only what is left and its font shrinks to fit (fitListCount) */
+        .list-head { flex-wrap: nowrap; }
+        .list-head .lh-count, .list-head.has-save .lh-count { flex: 0 1 auto; min-width: 0; max-width: none; overflow: hidden; text-overflow: clip; white-space: nowrap; }
         #tripCostModal { position: fixed; inset: 0; z-index: 3700; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 16px; }
         #tripCostModal .tc-row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid rgba(128,128,128,.25); font-size: 15px; }
         #tripCostModal .tc-row b { white-space: nowrap; }
@@ -5409,7 +5420,7 @@
         let raf = 0;
         const again = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fitListCount); };
         window.addEventListener('resize', again); window.addEventListener('orientationchange', again);
-        if (window.ResizeObserver) { const lh = document.getElementById('listHead'); if (lh) new ResizeObserver(again).observe(lh); }
+        if (window.ResizeObserver) { const ro = new ResizeObserver(again); ['listHead', 'listCount'].forEach(id => { const e = document.getElementById(id); if (e) ro.observe(e); }); }
         if (document.fonts && document.fonts.ready) document.fonts.ready.then(again);
     })();
     // «Повернутися на старт»: перемикач. Якщо увімкнено — і маршрут Google, і лінія на карті
