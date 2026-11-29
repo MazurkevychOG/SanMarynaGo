@@ -1170,6 +1170,8 @@
             .c-name { padding: 0 8px; }
         }
         .c-chk input { width: 38px; height: 38px; border-radius: 10px; }
+        /* wide screen: the Settings button is 38 px as on the phone (checkbox, clear button and icons are all 38 px) */
+        .top-controls .btn-save-file[aria-label="Settings"] { width: 38px !important; height: 38px !important; min-width: 38px; }
         .trip-cost-btn { font-weight: 700; font-size: 24px !important; }   /* € sign */
         #tripCostModal { position: fixed; inset: 0; z-index: 3700; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 16px; }
         #tripCostModal .tc-row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid rgba(128,128,128,.25); font-size: 15px; }
