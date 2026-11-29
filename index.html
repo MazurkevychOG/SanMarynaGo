@@ -1121,8 +1121,8 @@
         .map-bar-actions .trip-cost-btn, .top-controls .trip-cost-btn { margin-right: 4px; }
 
         /* ===== Main screen: one left edge for the site name, «select all» and the card checkboxes; profile icon = Profile page; top row never overlaps ===== */
-        :root { --lx: 23px; }                                  /* = left edge of a card checkbox: row padding 10 + (column 56 − box 30) / 2 */
-        @media (max-width: 700px) { :root { --lx: 15px; } }    /* … on the phone: 6 + (46 − 28) / 2 */
+        :root { --lx: 10px; --rx: 23px; }                       /* --lx = left edge of the card photo; --rx = right edge of the card checkbox: padding 10 + (column 56 − box 30) / 2 */
+        @media (max-width: 700px) { :root { --lx: 6px; --rx: 9px; --lw: 34px; } }    /* … on the phone: padding 6 + (column 34 − box 28) / 2 */
         .mobile-header { padding-left: var(--lx); }
         .list-head { padding-left: var(--lx); }
         .mh-left .btn-profile { width: 38px; height: 38px; }   /* profile circle (main screen), profile icon and close button in the Profile page: all 38 px */
@@ -1134,13 +1134,28 @@
         #profilePage .profile-bar-title { gap: 8px; }
         #profilePage #pfTitle, #profilePage .profile-bar-title small { line-height: 1.1; }
         @media (max-width: 700px) {
-            #profilePage .settings-box { max-width: none; padding-left: var(--lx); padding-right: var(--lx); }
-            #profilePage .settings-bar { margin-left: calc(-1 * var(--lx)); margin-right: calc(6px - var(--lx)); padding-left: var(--lx); padding-right: 6px; }
+            #profilePage .settings-box { max-width: none; padding-left: 15px; padding-right: 15px; }
+            #profilePage .settings-bar { margin-left: calc(var(--lx) - 15px); margin-right: -9px; padding-left: 0; padding-right: 0; }
         }
         .mh-left .btn-profile svg { width: 24px; height: 24px; }
         /* top row: [☑] [count] [💶][💾][filter] on ONE line; the count takes only what is left and its font shrinks to fit (fitListCount) */
         .list-head { flex-wrap: nowrap; }
         .list-head .lh-count, .list-head.has-save .lh-count { flex: 0 1 auto; min-width: 0; max-width: none; overflow: hidden; text-overflow: clip; white-space: nowrap; }
+
+        /* ===== Cards: photo | name | checkbox (checkbox on the RIGHT); on the phone exactly 4 cards fill the screen, big photo, minimal padding ===== */
+        .swipe-content { grid-template-columns: var(--pw) minmax(0, 1fr) var(--lw); }
+        .c-photo { grid-column: 1; grid-row: 1; }
+        .c-name { grid-column: 2; grid-row: 1; }
+        .c-left { grid-column: 3; grid-row: 1; }
+        .c-reviews { grid-row: 2; }
+        .list-head #mainToggle { order: 10; }                  /* «select all» above the card checkboxes, on the right */
+        .list-head { padding-right: var(--rx); }
+        @media (max-width: 700px) {
+            :root { --ph: calc(var(--card-h, 150px) - 12px); --pw: min(var(--ph), 44vw); }
+            .swipe-content { padding: 6px; min-height: var(--card-h, 0); }
+            .cell-photo-img { width: var(--pw); height: var(--ph); }
+            .c-name { padding: 0 8px; }
+        }
         #tripCostModal { position: fixed; inset: 0; z-index: 3700; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 16px; }
         #tripCostModal .tc-row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid rgba(128,128,128,.25); font-size: 15px; }
         #tripCostModal .tc-row b { white-space: nowrap; }
@@ -7812,6 +7827,18 @@
         if (window.fabApply) window.fabApply();
         pfRefreshHeader(pfLoad());
     }
+    (function initCardHeight() {                            // на телефоні рівно 4 картки на видимій частині екрана
+        const fit = () => {
+            const stt = document.querySelector('.sticky-top');
+            const vh = window.innerHeight || document.documentElement.clientHeight;
+            const h = Math.floor((vh - (stt ? stt.offsetHeight : 100)) / 4) - 1;   // −1: нижня межа картки
+            document.documentElement.style.setProperty('--card-h', Math.max(110, h) + 'px');
+        };
+        fit();
+        window.addEventListener('resize', fit); window.addEventListener('orientationchange', fit);
+        window.addEventListener('load', fit);
+        if (window.ResizeObserver) { const stt = document.querySelector('.sticky-top'); if (stt) new ResizeObserver(fit).observe(stt); }
+    })();
     (function initThemeSwitch() {
         const sw = document.getElementById('themeDark');
         if (!sw) return;
