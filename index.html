@@ -1122,8 +1122,8 @@
         .map-bar-actions .trip-cost-btn, .top-controls .trip-cost-btn { margin-right: 4px; }
 
         /* ===== Main screen: one left edge for the site name, «select all» and the card checkboxes; profile icon = Profile page; top row never overlaps ===== */
-        :root { --lx: 10px; --rx: 23px; }                       /* --lx = left edge of the card photo; --rx = right edge of the card checkbox: padding 10 + (column 56 − box 30) / 2 */
-        @media (max-width: 700px) { :root { --lx: 6px; --rx: 9px; --lw: 34px; } }    /* … on the phone: padding 6 + (column 34 − box 28) / 2 */
+        :root { --lx: 10px; --rx: 19px; }                       /* --lx = left edge of the card photo; --rx = right edge of the card checkbox: padding 10 + (column 56 − box 30) / 2 */
+        @media (max-width: 700px) { :root { --lx: 6px; --rx: 9px; --lw: 44px; } }    /* … on the phone: padding 6 + (column 44 − box 38) / 2 */
         .mobile-header { padding-left: var(--lx); }
         .list-head { padding-left: var(--lx); }
         .mh-left .btn-profile { width: 38px; height: 38px; }   /* profile circle (main screen), profile icon and close button in the Profile page: all 38 px */
@@ -1150,8 +1150,7 @@
         .c-left { grid-column: 3; grid-row: 1; }
         .c-reviews { grid-row: 2; }
         /* «clear selection» button: 38 px, on the right, centred above the card checkboxes */
-        .clear-sel-btn { order: 10; flex: none; width: 38px; height: 38px; margin: 0 -5px 0 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 8px; background: #e2e8f0; color: #4a5568; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .15s, color .15s, opacity .15s; }
-        @media (min-width: 701px) { .clear-sel-btn { margin-right: -4px; } }
+        .clear-sel-btn { order: 10; flex: none; width: 38px; height: 38px; margin: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 8px; background: #e2e8f0; color: #4a5568; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .15s, color .15s, opacity .15s; }
         .clear-sel-btn { background: #fde8e8; color: #d64545; }
         .clear-sel-btn:not(.has-sel) { display: none; }          /* visible only when at least 1 card is selected */
         .clear-sel-btn:active:not(:disabled) { transform: scale(.94); }
@@ -1170,6 +1169,8 @@
             .cell-photo-img { width: var(--pw); height: var(--ph); }
             .c-name { padding: 0 8px; }
         }
+        .c-chk input { width: 38px; height: 38px; border-radius: 10px; }
+        .trip-cost-btn { font-weight: 700; font-size: 24px !important; }   /* € sign */
         #tripCostModal { position: fixed; inset: 0; z-index: 3700; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 16px; }
         #tripCostModal .tc-row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid rgba(128,128,128,.25); font-size: 15px; }
         #tripCostModal .tc-row b { white-space: nowrap; }
@@ -2286,7 +2287,7 @@
     <div class="map-bar">
         <span class="map-bar-title">🗺 Map</span>
         <div class="map-bar-actions">
-            <a id="gmapsLinkMap" class="link-btn btn-export sq-btn" href="#" target="_blank" data-tip="Route" aria-label="Route"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="18" r="2.3" fill="#fff"/><circle cx="18" cy="6" r="2.3"/><path d="M8.3 18H14a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h5.7"/></svg></a><span class="route-parts"></span><button type="button" class="trip-cost-btn" onclick="showTripCost()" title="Trip cost" aria-label="Trip cost">💶</button><button type="button" class="save-route-btn" onclick="openSaveRoute()" title="Save route" aria-label="Save route">💾</button>
+            <a id="gmapsLinkMap" class="link-btn btn-export sq-btn" href="#" target="_blank" data-tip="Route" aria-label="Route"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="18" r="2.3" fill="#fff"/><circle cx="18" cy="6" r="2.3"/><path d="M8.3 18H14a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h5.7"/></svg></a><span class="route-parts"></span><button type="button" class="trip-cost-btn" onclick="showTripCost()" title="Trip cost" aria-label="Trip cost">€</button><button type="button" class="save-route-btn" onclick="openSaveRoute()" title="Save route" aria-label="Save route">💾</button>
             <button class="btn-map-close" onclick="closeMobileMap()">☰ places</button>
         </div>
     </div>
@@ -2455,7 +2456,7 @@
         <div class="list-head" id="listHead">
             <button type="button" class="clear-sel-btn" id="clearSel" onclick="clearSelection()" title="Clear selection" aria-label="Clear selection" disabled><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 12h8" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg></button>
             <span class="lh-count" id="listCount"></span>
-            <button type="button" class="trip-cost-btn" onclick="showTripCost()" title="Trip cost" aria-label="Trip cost">💶</button><button type="button" class="save-route-btn" onclick="openSaveRoute()" title="Save route" aria-label="Save route">💾</button>
+            <button type="button" class="trip-cost-btn" onclick="showTripCost()" title="Trip cost" aria-label="Trip cost">€</button><button type="button" class="save-route-btn" onclick="openSaveRoute()" title="Save route" aria-label="Save route">💾</button>
             
             
             <button type="button" class="filter-btn" id="filterBtn" onclick="openFilter()" title="Filter: country, time, distance, type" aria-label="Filter"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M3 5h18l-7 8.2V20l-4-2v-4.8z" fill="currentColor"/></svg><span class="fbadge" hidden></span></button>
@@ -2474,7 +2475,7 @@
             <div class="top-controls desktop-only">
                 <button type="button" class="desk-add" id="deskAddBtn" onclick="deskAddClick()" title="Add place" aria-label="Add place">＋</button>
                 <button type="button" class="btn-profile" onclick="openProfile()" title="Profile" aria-label="Profile"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4.3" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7.2 8-7.2s8 2.8 8 7.2z" fill="currentColor"/></svg><svg class="offline-ic" hidden viewBox="0 0 24 24" role="img" aria-label="Offline"><title>No internet — offline mode</title><path d="M2 8.8a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16.2a5 5 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="19.6" r="1.6" fill="currentColor"/><path d="M3.5 3.5l17 17" stroke="#e74c3c" stroke-width="2.6" stroke-linecap="round"/></svg></button>
-                <a id="gmapsLinkDesktop" class="link-btn btn-export sq-btn" href="#" target="_blank" data-tip="Route" aria-label="Route"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="18" r="2.3" fill="#fff"/><circle cx="18" cy="6" r="2.3"/><path d="M8.3 18H14a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h5.7"/></svg></a><label class="return-toggle sq-btn" id="returnToggleDesk" data-tip="Return to start"><input type="checkbox" id="returnToStartDesktop" onchange="onReturnToggle(this)" aria-label="Return to start"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/><circle cx="12" cy="12" r="1.6" fill="#fff"/></svg></label><span class="route-parts"></span><button type="button" class="trip-cost-btn" onclick="showTripCost()" title="Trip cost" aria-label="Trip cost">💶</button><button type="button" class="save-route-btn" onclick="openSaveRoute()" title="Save route" aria-label="Save route">💾</button>
+                <a id="gmapsLinkDesktop" class="link-btn btn-export sq-btn" href="#" target="_blank" data-tip="Route" aria-label="Route"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="18" r="2.3" fill="#fff"/><circle cx="18" cy="6" r="2.3"/><path d="M8.3 18H14a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h5.7"/></svg></a><label class="return-toggle sq-btn" id="returnToggleDesk" data-tip="Return to start"><input type="checkbox" id="returnToStartDesktop" onchange="onReturnToggle(this)" aria-label="Return to start"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/><circle cx="12" cy="12" r="1.6" fill="#fff"/></svg></label><span class="route-parts"></span><button type="button" class="trip-cost-btn" onclick="showTripCost()" title="Trip cost" aria-label="Trip cost">€</button><button type="button" class="save-route-btn" onclick="openSaveRoute()" title="Save route" aria-label="Save route">💾</button>
                 <button class="btn-save-file" onclick="openSettings()" title="Settings" aria-label="Settings"><span class="gear-w"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></span><span class="upd-badge" aria-hidden="true"></span></button>
             </div>
         </div>
