@@ -1126,9 +1126,9 @@
         .mobile-header { padding-left: var(--lx); }
         .list-head { padding-left: var(--lx); }
         .mh-left .btn-profile { width: 38px; height: 38px; }   /* profile circle (main screen), profile icon and close button in the Profile page: all 38 px */
-        #profilePage .pb-ico, #profilePage .settings-close { width: 38px; height: 38px; min-width: 38px; }
-        #profilePage .settings-close { display: flex; align-items: center; justify-content: center; padding: 0; line-height: 0; font-size: 0; }   /* the ✕ is an SVG: exactly in the middle of the circle */
-        #profilePage .settings-close svg { width: 20px; height: 20px; display: block; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; }
+        #profilePage .pb-ico, #profilePage .settings-close, #settingsPage .settings-close { width: 38px; height: 38px; min-width: 38px; }
+        #profilePage .settings-close, #settingsPage .settings-close { display: flex; align-items: center; justify-content: center; padding: 0; line-height: 0; font-size: 0; }   /* the ✕ is an SVG: exactly in the middle of the circle */
+        #profilePage .settings-close svg, #settingsPage .settings-close svg { width: 20px; height: 20px; display: block; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; }
         /* the profile icon sits exactly where the profile circle of the main screen is (no jump when switching) */
         #profilePage .settings-bar { box-sizing: border-box; padding-top: 6px; padding-bottom: 6px; }
         #profilePage .profile-bar-title { gap: 8px; }
@@ -2297,7 +2297,7 @@
 </div>
 <div id="settingsPage" class="settings-page" role="dialog" aria-label="Settings">
     <div class="settings-box">
-        <div class="settings-bar"><span class="settings-gear" aria-hidden="true">⚙</span><button type="button" class="settings-close" onclick="closeSettings()" aria-label="Close" title="Close">✕</button></div>
+        <div class="settings-bar"><span class="settings-gear" aria-hidden="true">⚙</span><button type="button" class="settings-close" onclick="closeSettings()" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
         <div class="settings-section">
             <h3>Exchange file</h3>
             <div class="set-note" id="localInfo"></div>
