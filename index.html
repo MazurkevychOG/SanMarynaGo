@@ -1037,7 +1037,7 @@
         body:not(.no-user) .mh-left .app-brand .mobile-title { font-size: clamp(12px, 4.4vw, 17px); letter-spacing: -0.3px; }
         body:not(.no-user) .mh-left .app-brand .app-user { font-size: clamp(11px, 3.4vw, 13px); }
         .app-brand { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-        .mh-left .app-brand { padding-left: 10px; }            /* site name and user name: 10 px to the right */
+        .mh-left .app-brand { padding-left: 20px; }            /* site name and user name: shifted to the right */
         /* друга смужка: вибір усіх, цифри розрахунку, зберегти, фільтр */
         .lh-count { max-width: calc(100% - 88px); }
         .list-head.has-save .lh-count { max-width: calc(100% - 134px); }
@@ -1169,7 +1169,7 @@
             .cell-photo-img { width: var(--pw); height: var(--ph); }
             .c-name { padding: 0 8px; }
         }
-        .c-chk input { width: 38px; height: 38px; border-radius: 10px; }
+        .c-chk input { width: 34px; height: 34px; border-radius: 9px; }   /* 38 px − 10 % */
         /* wide screen: the Settings button is 38 px as on the phone (checkbox, clear button and icons are all 38 px) */
         .top-controls .btn-save-file[aria-label="Settings"] { width: 38px !important; height: 38px !important; min-width: 38px; }
         .trip-cost-btn { font-weight: 700; font-size: 24px !important; }   /* € sign */
@@ -5067,8 +5067,13 @@
         _lastAppCheck = Date.now();
         try {
             const base = location.href.split('#')[0].split('?')[0];
-            const r = await fetch(base + '?_=' + Date.now(), { cache: 'no-store' });
-            if (!r.ok) throw new Error('HTTP ' + r.status);
+            // The service worker answers requests for the page itself from its saved copy (and refreshes that copy in the background) — so the check saw the OLD file
+            // on the 1st load and the new one only on the 2nd. The same page under ANOTHER address (index.html ↔ folder) is not in the saved copy → comes from the network.
+            const alias = base.endsWith('/') ? base + 'index.html' : (/\/index\.html$/.test(base) ? base.replace(/index\.html$/, '') : '');
+            const urls = [alias && (alias + '?_=' + Date.now()), base + '?_=' + Date.now()].filter(Boolean);
+            let r = null;
+            for (const u of urls) { try { const x = await fetch(u, { cache: 'no-store' }); if (x.ok) { r = x; break; } } catch (e) { } }
+            if (!r) throw new Error('HTTP');
             const h = hashText(await r.text());
             let prev = null; try { prev = localStorage.getItem(APP_HASH_KEY); } catch (e) { }
             if (!prev) {                                              // first visit: remember this version
