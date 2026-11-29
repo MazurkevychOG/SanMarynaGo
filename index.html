@@ -1037,6 +1037,7 @@
         body:not(.no-user) .mh-left .app-brand .mobile-title { font-size: clamp(12px, 4.4vw, 17px); letter-spacing: -0.3px; }
         body:not(.no-user) .mh-left .app-brand .app-user { font-size: clamp(11px, 3.4vw, 13px); }
         .app-brand { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .mh-left .app-brand { padding-left: 10px; }            /* site name and user name: 10 px to the right */
         /* друга смужка: вибір усіх, цифри розрахунку, зберегти, фільтр */
         .lh-count { max-width: calc(100% - 88px); }
         .list-head.has-save .lh-count { max-width: calc(100% - 134px); }
@@ -1148,7 +1149,13 @@
         .c-name { grid-column: 2; grid-row: 1; }
         .c-left { grid-column: 3; grid-row: 1; }
         .c-reviews { grid-row: 2; }
-        .list-head #mainToggle { order: 10; }                  /* «select all» above the card checkboxes, on the right */
+        /* «clear selection» button: 38 px, on the right, centred above the card checkboxes */
+        .clear-sel-btn { order: 10; flex: none; width: 38px; height: 38px; margin: 0 -5px 0 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 8px; background: #e2e8f0; color: #4a5568; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .15s, color .15s, opacity .15s; }
+        @media (min-width: 701px) { .clear-sel-btn { margin-right: -4px; } }
+        .clear-sel-btn { background: #fde8e8; color: #d64545; }
+        .clear-sel-btn:not(.has-sel) { display: none; }          /* visible only when at least 1 card is selected */
+        .clear-sel-btn:active:not(:disabled) { transform: scale(.94); }
+        html[data-theme="dark"] .clear-sel-btn { background: #4a2a30; color: #ff8a8a; }
         .list-head { padding-right: var(--rx); }
         @media (max-width: 700px) {
             :root { --ph: calc(var(--card-h, 150px) - 12px); --pw: min(var(--ph), 44vw); }
@@ -2439,7 +2446,7 @@
             <div class="search-info" id="searchInfo"></div>
         </div>
         <div class="list-head" id="listHead">
-            <input type="checkbox" id="mainToggle" onclick="handleMainToggle(this)" title="Select all">
+            <button type="button" class="clear-sel-btn" id="clearSel" onclick="clearSelection()" title="Clear selection" aria-label="Clear selection" disabled><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 12h8" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg></button>
             <span class="lh-count" id="listCount"></span>
             <button type="button" class="trip-cost-btn" onclick="showTripCost()" title="Trip cost" aria-label="Trip cost">💶</button><button type="button" class="save-route-btn" onclick="openSaveRoute()" title="Save route" aria-label="Save route">💾</button>
             
@@ -4497,17 +4504,16 @@
         }
         sync();
     }
-    function handleMainToggle(src) {
-        if (!src.checked) places.forEach(p => { p.selected = false; });                     // зняти ВСІ (разом із тими, що приховані пошуком чи фільтром)
-        else (matchIdx() || places.map((p, i) => i)).forEach(i => { places[i].selected = true; });   // вибрати всі видимі
+    function clearSelection() {                                                              // скинути ВСЕ вибране (разом із тим, що приховане пошуком чи фільтром)
+        if (!places.some(p => p.selected)) return;
+        places.forEach(p => { p.selected = false; });
         persistSelection(); refreshSelectionUI();
     }
-    function syncMainToggle() {                                                              // стан чекбокса рахуємо за ВИДИМИМИ картками
-        const mt = document.getElementById('mainToggle');
-        if (!mt) return;
-        const vis = matchIdx(), scope = vis ? vis.map(i => places[i]) : places;
-        mt.checked = scope.length > 0 ? scope.every(p => p.selected) : places.some(p => p.selected);
-        mt.title = mt.checked ? 'Deselect all' : 'Select all';
+    function syncMainToggle() {                                                              // кнопка «скинути вибір» активна лише коли щось вибрано
+        const b = document.getElementById('clearSel');
+        if (!b) return;
+        const any = places.some(p => p.selected);
+        b.disabled = !any; b.classList.toggle('has-sel', any);
     }
     // Вибір/зняття картки НЕ перемальовує список: міняється лише стан чекбоксів, лічильник, маршрут (у фоні) і маркери на карті,
     // тому фото в картках не зникають і не завантажуються заново.
