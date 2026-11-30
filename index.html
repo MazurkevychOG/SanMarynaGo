@@ -4391,6 +4391,14 @@
         } catch (e) { return false; }
     }
     function openCardView(i) { const p = places[i]; if (!p) return; sbActivityLog('place_view', { place_id: String(p.id) }); cvId = p.id; cvEdit = false; cvMedia = 0; cvMediaEdit = []; cvTypes = [...(p.types || [])]; document.body.classList.add('card-open'); renderCardView(); }
+    // Логування переходів із картки об'єкта до зовнішніх посилань Google Maps.
+    document.addEventListener('click', e => {
+        const a = e.target && e.target.closest ? e.target.closest('#cardView a.cv-open, #cardView a.gm-chain-link') : null;
+        if (!a) return;
+        const p = places.find(x => x.id === cvId);
+        if (!p) return;
+        sbActivityLog('place_external_link_open', { place_id: String(p.id), link_type: 'google_maps' });
+    }, true);
     function closeCardView() { cvId = null; cvEdit = false; document.body.classList.remove('card-open'); const el = document.getElementById('cardView'); if (el) el.remove(); }
     function renderCardView() {
         if (cvId === null) return;
