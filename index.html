@@ -6326,6 +6326,7 @@
         if (ROUTE_CHOOSER_ENABLED) { openNavPick(); return; }
         const links = buildRouteLinks();
         if (!links.length) { toast('Tick places for the route first'); return; }
+        sbActivityLog('route_open', { selected_places: places.filter(p => p.selected).length });
         closeCtx();
         openUrl(links[0]);                                   // дуже довгий маршрут — частина 1, решта — кнопки Ч2, Ч3…
     }
