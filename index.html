@@ -1282,6 +1282,27 @@
         #altBar b { font-weight: 700; font-variant-numeric: tabular-nums; }
         body.profile-open #altBar, body.settings-open #altBar, body.mdl-open #altBar, body.form-open #altBar, body:has(.sidebar.open) #altBar { display: none; }
     </style>
+    <!-- Supabase client: public project URL + Publishable key only. Do NOT put a Secret/service_role key here. -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        // ===== Supabase configuration =====
+        // Replace both placeholder values with your Supabase Project URL and Publishable key.
+        // These are public client credentials; never use the Secret/service_role key in this file.
+        window.SANMARYNA_SUPABASE_URL = 'https://krdvrbphkzbkrrahiknq.supabase.co';
+        window.SANMARYNA_SUPABASE_ANON_KEY = 'sb_publishable_rAEnvsjXJyUfHab4ynL3Wg_CquBYQVj';
+        window.SANMARYNA_SUPABASE = null;
+        try {
+            if (window.supabase && window.SANMARYNA_SUPABASE_URL.startsWith('https://') &&
+                window.SANMARYNA_SUPABASE_ANON_KEY.startsWith('sb_publishable_')) {
+                window.SANMARYNA_SUPABASE = window.supabase.createClient(
+                    window.SANMARYNA_SUPABASE_URL, window.SANMARYNA_SUPABASE_ANON_KEY,
+                    { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }
+                );
+            }
+        } catch (e) { console.warn('Supabase initialization failed:', e); }
+    </script>
+
+
 </head>
 <body>
 <div id="splash" aria-hidden="true">
@@ -2403,6 +2424,23 @@
             <div class="profile-bar-title"><span class="pb-ico"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4.3" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7.2 8-7.2s8 2.8 8 7.2z" fill="currentColor"/></svg></span><span><span id="pfTitle">Profile</span><small id="pfSub"></small></span></div>
             <button type="button" class="settings-close" onclick="closeProfile()" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
         </div>
+        <div class="settings-section" id="sbAuthBox">
+            <h3>Account (cloud)</h3>
+            <div id="sbAuthStatus" class="set-note" style="margin:0 0 10px">Checking Supabase connection…</div>
+            <div id="sbAuthLoggedOut">
+                <label class="pf-field"><span>Email</span><input class="pf-input" id="sbAuthEmail" type="email" maxlength="254" autocomplete="email" placeholder="name@example.com"></label>
+                <label class="pf-field"><span>Password</span><input class="pf-input" id="sbAuthPassword" type="password" minlength="6" autocomplete="current-password" placeholder="At least 6 characters"></label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                    <button type="button" class="pf-btn blue" id="sbSignInBtn" onclick="sbSignIn()">Sign in</button>
+                    <button type="button" class="pf-btn" id="sbSignUpBtn" onclick="sbSignUp()">Create account</button>
+                </div>
+                <div class="set-note" style="margin:10px 0 0">Cloud account is separate from the local profile below. Signing in does not move, replace or upload your existing routes and settings.</div>
+            </div>
+            <div id="sbAuthLoggedIn" hidden>
+                <div class="pf-user-row"><span class="pf-user-name" id="sbAuthUserEmail"></span><button type="button" class="pf-out" onclick="sbSignOut()">Sign out</button></div>
+                <div class="set-note" style="margin:8px 0 0">Cloud account connected. Your existing local data remains on this device.</div>
+            </div>
+        </div>
         <div class="settings-section" id="pfUserBox">
             <h3>User</h3>
             <div id="pfLoggedIn" hidden>
@@ -3448,6 +3486,7 @@
     }
     function openGallery(idx) {
         if (!places[idx].media || places[idx].media.length === 0) return;
+        sbActivityLog('card_media_open', { place_id: String(places[idx].id) });
         currentGalleryMedia = places[idx].media;
         currentGalleryIndex = 0;
         showCurrentMedia();
@@ -4581,7 +4620,7 @@
         if (f) { const sp = document.createElement('span'); sp.className = 'flag-pop'; sp.textContent = f; box.appendChild(sp); setTimeout(() => sp.remove(), 1300); }
         setTimeout(() => src.classList.remove('just-checked'), 1700);
     }
-    function handleRowToggle(i, src) { places[i].selected = src.checked; persistSelection(); refreshSelectionUI(); if (src.checked) { try { selectEffect(src, places[i]); } catch (e) { } } }
+    function handleRowToggle(i, src) { places[i].selected = src.checked; persistSelection(); refreshSelectionUI(); sbActivityLog('route_selection_changed', { place_id: String(places[i].id), selected: !!src.checked }); if (src.checked) { try { selectEffect(src, places[i]); } catch (e) { } } }
     function sync() { if (sortMode === 'group') reorderAuto(); places.forEach((p, i) => { p.order = i + 1; }); recomputeDeleted(); persistPlaces(); persistSelection(); render(); touchVersion(); }   // order перераховується для ВСІХ карток
 
 
@@ -4744,6 +4783,7 @@
     function openNavPick() {
         const links = buildRouteLinks();
         if (!links.length) { toast('Tick places for the route first'); return; }
+        sbActivityLog('route_open', { selected_places: places.filter(p => p.selected).length });
         closeCtx();
         _navPts = navRoutePoints();
         _posPromise = warmPosition();                       // визначаємо позицію заздалегідь, щоб Maps.me відкрився одразу після натискання
@@ -5178,8 +5218,8 @@
         const on = document.getElementById('soundOn'), vol = document.getElementById('soundVol'), out = document.getElementById('soundVolOut');
         if (!on || !vol) return;
         on.checked = soundCfg.on; vol.value = soundCfg.vol; out.textContent = soundCfg.vol + '%'; vol.disabled = !soundCfg.on;
-        on.addEventListener('change', () => { soundCfg.on = on.checked; vol.disabled = !on.checked; saveSoundCfg(); });
-        vol.addEventListener('input', () => { soundCfg.vol = Number(vol.value); out.textContent = soundCfg.vol + '%'; saveSoundCfg(); });
+        on.addEventListener('change', () => { const changed = soundCfg.on !== on.checked; soundCfg.on = on.checked; vol.disabled = !on.checked; saveSoundCfg(); if (changed) sbActivityLog('setting_changed', { setting: 'sound_enabled' }, 'change'); });
+        vol.addEventListener('input', () => { const next = Number(vol.value), changed = soundCfg.vol !== next; soundCfg.vol = next; out.textContent = soundCfg.vol + '%'; saveSoundCfg(); if (changed) { clearTimeout(window._sbSoundChangeLogTimer); window._sbSoundChangeLogTimer = setTimeout(() => sbActivityLog('setting_changed', { setting: 'sound_volume' }, 'change'), 700); } });
         vol.addEventListener('change', () => { if (soundCfg.on) playStamp(); });    // коротка підказка гучності при відпусканні повзунка
     })();
 
@@ -5219,8 +5259,10 @@
     }
     function pfSaveProfile() {
         const p = pfFormValues(), u = curRec();
+        const changedFields = ['cons', 'price', 'cur'].filter(k => String(u[k] ?? '') !== String(p[k] ?? ''));
         u.cons = p.cons; u.price = p.price; u.cur = p.cur;
         if (!touchUser(u)) return;
+        if (changedFields.length) sbActivityLog('profile_updated', { fields: changedFields }, 'change');
         pfRefreshHeader(p); pfRender();
         toast(p.name ? '✅ Saved, ' + p.name : '✅ Saved');
     }
@@ -7792,6 +7834,7 @@
         try {
             const m = usersAll(), key = userKey(name);
             let id = Object.keys(m).find(k => k !== ANON && userKey(m[k].name) === key) || null, msg;
+            let createdLocalProfile = false;
             if (id) {                                       // такий користувач уже є в цьому браузері — просто входимо
                 msg = 'Login: ' + m[id].name;
             } else {                                        // нового користувача створюємо; дані, введені до входу, переходять до нього
@@ -7799,11 +7842,13 @@
                 const rec = newUserRec(id, name), an = m[ANON];
                 if (an) { rec.cons = an.cons || ''; rec.price = an.price || ''; rec.cur = an.cur || '€'; rec.routes = (an.routes || []).slice(); rec.settings = { ...(an.settings || {}) }; m[ANON] = newUserRec(ANON, ''); }
                 m[id] = rec;
+                createdLocalProfile = true;
                 msg = 'New user created ' + name;
             }
             m[id].ts = Date.now();
             try { localStorage.setItem(CUR_USER_KEY, id); } catch (e) { }
             usersPersist(); input.value = '';
+            if (createdLocalProfile) sbActivityLog('profile_created', { profile: 'local' }, 'change');
             applyUserSettings(); pfFillForm(); toast(msg);
         } finally { _loginBusy = false; pf$('pfLoginBtn').disabled = false; }
     }
@@ -7838,9 +7883,11 @@
         try { if (map) map.invalidateSize(); } catch (e) { }
     }
     function setTheme(t) {                                  // вибір користувача: застосувати, запам'ятати на пристрої та в його налаштуваннях
+        const previousTheme = (curRec().settings || {}).theme || '';
         applyTheme(t);
         try { localStorage.setItem('theme', t); } catch (e) { }
         const r = curRec(); r.settings = { ...(r.settings || {}), theme: t }; touchUser(r);
+        if (previousTheme !== t) sbActivityLog('setting_changed', { setting: 'theme' }, 'change');
     }
     function applyUserSettings() {                          // налаштування екрана поточного користувача: тема, положення плаваючої кнопки
         const st = curRec().settings || {};
@@ -7926,8 +7973,10 @@
     }
     function setSortMode(m, quiet, noResort) {
         if (m !== 'group' && m !== 'manual') return;
+        const previousSortMode = sortMode;
         sortMode = m;
         try { localStorage.setItem(SORT_KEY, m); } catch (e) { }
+        if (previousSortMode !== m) sbActivityLog('setting_changed', { setting: 'sort_mode' }, 'change');
         if (m === 'group') { reorderAuto(); sync(); if (!quiet) toast('Sorted: by group, then distance'); }
         else { const built = !noResort && orderByDistance(); if (built) sync(); if (!quiet) toast(built ? 'Distance: nearest first — hold a card to drag' : (noResort ? 'Manual order: hold a card to drag' : 'GPS not found yet — order kept')); }
         renderSortChips();
@@ -8001,6 +8050,212 @@
             <small>The site reads files from data/. Open it via GitHub Pages or a local server (e.g., <code>npx serve</code>): opening index.html straight from disk is blocked.</small><br>
             <button type="button" class="load-retry" onclick="init()">Try again</button></div>`;
     }
+    // ===== Supabase cloud authentication (separate from browser-local profiles) =====
+    function sbAuthSetStatus(message, isError = false) {
+        const el = document.getElementById('sbAuthStatus');
+        if (!el) return;
+        el.textContent = message;
+        el.style.color = isError ? '#c0392b' : '';
+    }
+    function sbAuthSetSession(session) {
+        const loggedIn = !!(session && session.user);
+        const out = document.getElementById('sbAuthLoggedOut');
+        const inn = document.getElementById('sbAuthLoggedIn');
+        if (out) out.hidden = loggedIn;
+        if (inn) inn.hidden = !loggedIn;
+        const email = document.getElementById('sbAuthUserEmail');
+        if (email) email.textContent = loggedIn ? (session.user.email || 'Anonymous account') : '';
+        if (loggedIn) sbAuthSetStatus('Cloud account connected');
+        else if (window.SANMARYNA_SUPABASE) sbAuthSetStatus('Not signed in to a cloud account');
+    }
+    async function sbAuthLog(eventName) {
+        const client = window.SANMARYNA_SUPABASE;
+        if (!client) return false;
+        try {
+            const { data: { user }, error: userError } = await client.auth.getUser();
+            if (userError) throw userError;
+            if (!user) return false;
+
+            // RLS requires every activity_logs row to belong to auth.uid().
+            const { error } = await client.from('activity_logs').insert({
+                user_id: user.id,
+                event_type: 'login',
+                event_name: eventName,
+                details: { source: 'web_app' }
+            });
+            if (error) {
+                console.warn('Supabase auth log:', error.message);
+                return false;
+            }
+            return true;
+        } catch (e) {
+            console.warn('Supabase auth log failed:', e);
+            return false;
+        }
+    }
+    // ===== Supabase activity logging with an IndexedDB offline queue =====
+    // Events are queued only when a cloud account is already authenticated.
+    // The user_id is captured at event time, so guest activity is never reassigned later.
+    const SB_ACTIVITY_QUEUE_KEY = 'sb_activity_queue_v1';
+    let _sbActivityTimer = 0;
+    async function sbCurrentUserId() {
+        const client = window.SANMARYNA_SUPABASE;
+        if (!client) return null;
+        try {
+            const { data, error } = await client.auth.getSession();
+            if (error) return null;
+            return data && data.session && data.session.user ? data.session.user.id : null;
+        } catch (e) { return null; }
+    }
+    async function sbActivityLog(eventName, details = {}, eventType = 'activity') {
+        const client = window.SANMARYNA_SUPABASE;
+        if (!client) return false;
+        const userId = await sbCurrentUserId();
+        if (!userId) return false; // guest events are intentionally not queued
+        const safeDetails = details && typeof details === 'object' ? details : {};
+        const event = {
+            id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('evt_' + Date.now() + '_' + Math.random().toString(36).slice(2)),
+            user_id: userId,
+            event_type: eventType === 'change' ? 'change' : 'activity',
+            event_name: String(eventName).slice(0, 100),
+            details: { source: 'web_app', ...safeDetails },
+            created_at: new Date().toISOString()
+        };
+        try {
+            const queue = await idbGet(SB_ACTIVITY_QUEUE_KEY) || [];
+            queue.push(event);
+            await idbSet(SB_ACTIVITY_QUEUE_KEY, queue.slice(-200));
+        } catch (e) {
+            console.warn('Could not save activity event locally:', e);
+            return false;
+        }
+        sbFlushActivityQueue();
+        return true;
+    }
+    async function sbFlushActivityQueue() {
+        const client = window.SANMARYNA_SUPABASE;
+        if (!client || !navigator.onLine) return;
+        try {
+            const userId = await sbCurrentUserId();
+            if (!userId) return;
+            const queue = await idbGet(SB_ACTIVITY_QUEUE_KEY) || [];
+            if (!queue.length) return;
+            // Only send events belonging to the currently signed-in user.
+            const mine = queue.filter(item => item && item.user_id === userId);
+            const retained = queue.filter(item => !item || item.user_id !== userId);
+            if (!mine.length) return;
+            const { error } = await client.from('activity_logs').insert(mine.map(({ id, created_at, user_id, event_type, event_name, details }) => ({
+                user_id, event_type, event_name, details, created_at
+            })));
+            if (error) {
+                console.warn('Supabase activity sync:', error.message);
+                return; // keep queued for the next retry
+            }
+            await idbSet(SB_ACTIVITY_QUEUE_KEY, retained);
+        } catch (e) { console.warn('Supabase activity queue:', e); }
+    }
+    function sbActivityInit() {
+        const search = document.getElementById('searchInput');
+        if (search) search.addEventListener('input', () => {
+            clearTimeout(_sbActivityTimer);
+            const length = search.value.trim().length;
+            if (length < 2) return;
+            _sbActivityTimer = setTimeout(() => {
+                const info = document.getElementById('searchInfo');
+                sbActivityLog('search_used', { query_length: length, result_text: info ? info.textContent.slice(0, 60) : '' });
+            }, 1200);
+        });
+        const mapSearch = document.getElementById('mapSearchInput');
+        if (mapSearch) mapSearch.addEventListener('input', () => {
+            clearTimeout(window._sbMapSearchTimer);
+            const length = mapSearch.value.trim().length;
+            if (length < 2) return;
+            window._sbMapSearchTimer = setTimeout(() => sbActivityLog('search_used', { source: 'map', query_length: length, search_type: 'map' }), 1200);
+        });
+        window.addEventListener('online', sbFlushActivityQueue);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) sbFlushActivityQueue(); });
+    }
+
+    async function sbAuthInit() {
+        const client = window.SANMARYNA_SUPABASE;
+        if (!client) {
+            sbAuthSetStatus('Supabase is not initialized. Check the Project URL, Publishable key and internet connection.', true);
+            const a = document.getElementById('sbAuthLoggedOut');
+            if (a) a.hidden = true;
+            return;
+        }
+        try {
+            const { data, error } = await client.auth.getSession();
+            if (error) throw error;
+            sbAuthSetSession(data.session);
+            client.auth.onAuthStateChange((event, session) => {
+                sbAuthSetSession(session);
+            });
+        } catch (e) {
+            sbAuthSetStatus('Could not connect to Supabase: ' + (e.message || 'unknown error'), true);
+        }
+    }
+    async function sbSignIn() {
+        const client = window.SANMARYNA_SUPABASE;
+        if (!client) { sbAuthSetStatus('Supabase is not initialized.', true); return; }
+        const email = document.getElementById('sbAuthEmail').value.trim();
+        const password = document.getElementById('sbAuthPassword').value;
+        if (!email || !password) { sbAuthSetStatus('Enter email and password.', true); return; }
+        const btn = document.getElementById('sbSignInBtn');
+        btn.disabled = true;
+        try {
+            const { data, error } = await client.auth.signInWithPassword({ email, password });
+            if (error) throw error;
+            sbAuthSetSession(data.session);
+            await sbAuthLog('sign_in');
+            document.getElementById('sbAuthPassword').value = '';
+            toast('Cloud account signed in');
+        } catch (e) {
+            sbAuthSetStatus(e.message || 'Sign-in failed.', true);
+        } finally { btn.disabled = false; }
+    }
+    async function sbSignUp() {
+        const client = window.SANMARYNA_SUPABASE;
+        if (!client) { sbAuthSetStatus('Supabase is not initialized.', true); return; }
+        const email = document.getElementById('sbAuthEmail').value.trim();
+        const password = document.getElementById('sbAuthPassword').value;
+        if (!email || !password) { sbAuthSetStatus('Enter email and password.', true); return; }
+        if (password.length < 6) { sbAuthSetStatus('Password must contain at least 6 characters.', true); return; }
+        const btn = document.getElementById('sbSignUpBtn');
+        btn.disabled = true;
+        try {
+            const { data, error } = await client.auth.signUp({ email, password });
+            if (error) throw error;
+            if (data.session) {
+                sbAuthSetSession(data.session);
+                await sbAuthLog('sign_up');
+                document.getElementById('sbAuthPassword').value = '';
+                toast('Cloud account created');
+            } else {
+                sbAuthSetStatus('Registration submitted. Check your email and confirm the address, then sign in.');
+                document.getElementById('sbAuthPassword').value = '';
+            }
+        } catch (e) {
+            sbAuthSetStatus(e.message || 'Registration failed.', true);
+        } finally { btn.disabled = false; }
+    }
+    async function sbSignOut() {
+        const client = window.SANMARYNA_SUPABASE;
+        if (!client) return;
+        const btn = document.querySelector('#sbAuthLoggedIn .pf-out');
+        if (btn) btn.disabled = true;
+        try {
+            await sbAuthLog('sign_out');
+            const { error } = await client.auth.signOut();
+            if (error) throw error;
+            sbAuthSetSession(null);
+            toast('Cloud account signed out');
+        } catch (e) {
+            sbAuthSetStatus(e.message || 'Sign-out failed.', true);
+        } finally { if (btn) btn.disabled = false; }
+    }
+
+
     async function init() {
         document.getElementById('placesTable').innerHTML = '<div class="load-msg">Loading places…</div>';
         let cat = null, catErr = null, st = null, sl = null;
@@ -8086,7 +8341,16 @@
         buildSplashCities();
         window.splashHide && window.splashHide();
     }
-    init();
+    // Resolve the cloud session before recording app_open; local app data remains untouched.
+    const sbAuthReady = sbAuthInit();
+    sbActivityInit();
+    init().then(async () => {
+        await sbAuthReady;
+        if (stateReady) {
+            await sbActivityLog('app_open', { app: 'SanMarynaGO' });
+            await sbFlushActivityQueue();
+        }
+    }).catch(e => console.warn('SanMarynaGO initialization:', e));
     checkAppUpdate(false);
 </script>
 
