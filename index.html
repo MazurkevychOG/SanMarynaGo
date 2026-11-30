@@ -4390,7 +4390,7 @@
             return String(p.owner).trim().toLowerCase() === myName().toLowerCase();
         } catch (e) { return false; }
     }
-    function openCardView(i) { const p = places[i]; if (!p) return; cvId = p.id; cvEdit = false; cvMedia = 0; cvMediaEdit = []; cvTypes = [...(p.types || [])]; document.body.classList.add('card-open'); renderCardView(); }
+    function openCardView(i) { const p = places[i]; if (!p) return; sbActivityLog('place_view', { place_id: String(p.id) }); cvId = p.id; cvEdit = false; cvMedia = 0; cvMediaEdit = []; cvTypes = [...(p.types || [])]; document.body.classList.add('card-open'); renderCardView(); }
     function closeCardView() { cvId = null; cvEdit = false; document.body.classList.remove('card-open'); const el = document.getElementById('cardView'); if (el) el.remove(); }
     function renderCardView() {
         if (cvId === null) return;
