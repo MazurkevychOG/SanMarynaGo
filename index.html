@@ -4391,11 +4391,13 @@
         } catch (e) { return false; }
     }
     function openCardView(i) { const p = places[i]; if (!p) return; sbActivityLog('place_view', { place_id: String(p.id) }); cvId = p.id; cvEdit = false; cvMedia = 0; cvMediaEdit = []; cvTypes = [...(p.types || [])]; document.body.classList.add('card-open'); renderCardView(); }
-    // Логування переходів із картки об'єкта до зовнішніх посилань Google Maps.
+    // Логування переходів до зовнішніх посилань Google Maps із картки та зі списку об'єктів.
     document.addEventListener('click', e => {
-        const a = e.target && e.target.closest ? e.target.closest('#cardView a.cv-open, #cardView a.gm-chain-link') : null;
+        const a = e.target && e.target.closest ? e.target.closest('#cardView a.cv-open, #cardView a.gm-chain-link, #placesTable a.gm-chain-link') : null;
         if (!a) return;
-        const p = places.find(x => x.id === cvId);
+        const row = a.closest('#placesTable .place-row');
+        const placeId = row ? row.dataset.id : cvId;
+        const p = places.find(x => String(x.id) === String(placeId));
         if (!p) return;
         sbActivityLog('place_external_link_open', { place_id: String(p.id), link_type: 'google_maps' });
     }, true);
