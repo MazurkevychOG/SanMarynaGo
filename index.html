@@ -1,5 +1,4 @@
 <!DOCTYPE html>
-<!-- update-test-2026-11-30 -- >
 <html lang="en"><head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -5133,19 +5132,11 @@
                 return false;
             }
             if (prev !== h) {
-                // Automatic update: if the app is currently being used for editing/navigation,
-                // show the update badge and retry later. Never clear local data or app storage.
-                if (!manual) {
-                    setAppUpdate(true);
-                    if (appBusy()) return false;
-                }
-                if (!(await refreshSwCache())) {
-                    if (manual) toast('Could not download the new version — try again');
-                    return false;
-                }
+                if (!manual) { setAppUpdate(true); return false; }    // only a hint
+                if (!(await refreshSwCache())) { toast('Could not download the new version — try again'); return false; }
                 try { localStorage.setItem(APP_HASH_KEY, h); localStorage.setItem(VER_KEY, String(Date.now())); } catch (e) { }
                 setAppUpdate(false);
-                if (manual) toast('New version found — updating…');
+                toast('New version found — updating…');
                 setTimeout(() => location.replace(base + '?v=' + Date.now()), 500);
                 return true;
             }
@@ -8371,19 +8362,7 @@
             await sbFlushActivityQueue();
         }
     }).catch(e => console.warn('SanMarynaGO initialization:', e));
-    // Check on startup, then periodically while online. If an update is waiting
-    // while the user is busy, retry shortly after the app becomes idle/visible.
     checkAppUpdate(false);
-    setInterval(() => {
-        if (document.hidden || navigator.onLine === false) return;
-        const pending = document.body.classList.contains('app-update');
-        const interval = pending ? 30000 : 300000;
-        if (Date.now() - _lastAppCheck > interval) checkAppUpdate(false);
-    }, 30000);
-    document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && navigator.onLine !== false && Date.now() - _lastAppCheck > 30000) checkAppUpdate(false);
-    });
-    window.addEventListener('online', () => setTimeout(() => checkAppUpdate(false), 1000));
 </script>
 
 <script>/* QR Code Generator for JavaScript, (c) 2009 Kazuhiko Arase, MIT license — http://www.d-project.com/ . «QR Code» is a registered trademark of DENSO WAVE INCORPORATED */
