@@ -343,7 +343,7 @@
             .act span { display: none; }
         }
         @media (hover: hover) and (pointer: fine) {
-            .swipe-actions { z-index: 3; opacity: 0; pointer-events: none; right: 85px; top: 50%; bottom: auto; height: auto; transform: translateY(-50%); gap: 10px; transition: opacity .15s; }
+            .swipe-actions { z-index: 3; opacity: 0; pointer-events: none; right: 12px; top: 50%; bottom: auto; height: auto; transform: translateY(-50%); gap: 10px; transition: opacity .15s; }
             .place-row:hover .swipe-actions, .place-row:focus-within .swipe-actions { opacity: 1; pointer-events: auto; }
             .place-row.suppress-actions:hover .swipe-actions,
             .place-row.suppress-actions:focus-within .swipe-actions { opacity: 0; pointer-events: none; transition: none; }
@@ -5086,7 +5086,7 @@
         const pad = n => String(n).padStart(2, '0');
         el.textContent = `v.${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}.${pad(d.getMinutes())}.${pad(d.getSeconds())}`;
     }
-    function openSettings() { closeCtx(); refreshLocalInfo(); refreshAppVersion(); document.body.classList.add('settings-open'); if (Date.now() - _lastAppCheck > 60000) checkAppUpdate(false); }
+    function openSettings() { closeCtx(); refreshLocalInfo(); refreshAppVersion(); document.body.classList.add('settings-open'); }
     function closeSettings() { document.body.classList.remove('settings-open'); }
 
     // ===== Оновлення самого додатку з обходом кешу =====
@@ -5094,6 +5094,7 @@
     // з унікальним параметром (кеш браузера й іконки «На екран Додому» обходиться). Без інтернету — тихо працюємо з тим, що є.
     const APP_HASH_KEY = 'app_html_hash';
     let _lastAppCheck = 0;
+    const APP_AUTO_UPDATE_DISABLED = true;   // автоматичне оновлення index.html тимчасово ВИМКНЕНО (перевірка версії, перезавантаження, оновлення копії в кеші)
     function hashText(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + '.' + t.length; }
     function appBusy() {
         return document.body.classList.contains('form-open') || document.getElementById('sidebar').classList.contains('open') ||
@@ -5108,11 +5109,12 @@
     }
     function setAppUpdate(on) { document.body.classList.toggle('app-update', !!on); try { localStorage.setItem('app_update_avail', on ? '1' : '0'); } catch (e) { } renderUpdBadges(); }
     function setDataUpdate(on) { document.body.classList.toggle('data-update', !!on); try { localStorage.setItem('data_update_avail', on ? '1' : '0'); } catch (e) { } renderUpdBadges(); }
-    try { document.body.classList.toggle('app-update', localStorage.getItem('app_update_avail') === '1'); document.body.classList.toggle('data-update', localStorage.getItem('data_update_avail') === '1'); renderUpdBadges(); } catch (e) { }
+    try { if (APP_AUTO_UPDATE_DISABLED) localStorage.setItem('app_update_avail', '0'); document.body.classList.toggle('app-update', localStorage.getItem('app_update_avail') === '1'); document.body.classList.toggle('data-update', localStorage.getItem('data_update_avail') === '1'); renderUpdBadges(); } catch (e) { }
     // fingerprint of the catalog (what GitHub has now): when it differs from the one that was applied by «Update Data», there is a data update
     function computeCatHash() { try { return hashText(JSON.stringify([[...catalogRaw.entries()], catalogTypes])); } catch (e) { return ''; } }
     function markDataApplied() { try { localStorage.setItem('cat_applied_hash', computeCatHash()); localStorage.setItem('cat_applied_ids', JSON.stringify([...catalogIds])); } catch (e) { } setDataUpdate(false); }
     async function checkAppUpdate(manual) {
+        if (APP_AUTO_UPDATE_DISABLED) return false;                 // вимкнено: ні перевірки версії, ні перезавантаження
         if (!manual && navigator.onLine === false) return false;
         _lastAppCheck = Date.now();
         try {
@@ -5163,6 +5165,7 @@
     }
     let _runSw = false;
     async function runSoftwareUpdate() {
+        if (APP_AUTO_UPDATE_DISABLED) { toast('Software update is temporarily disabled'); return; }
         if (_runSw) return; _runSw = true;
         showWait('Updating software…'); startWaitSound();
         let reloading = false;
@@ -8362,7 +8365,6 @@
             await sbFlushActivityQueue();
         }
     }).catch(e => console.warn('SanMarynaGO initialization:', e));
-    checkAppUpdate(false);
 </script>
 
 <script>/* QR Code Generator for JavaScript, (c) 2009 Kazuhiko Arase, MIT license — http://www.d-project.com/ . «QR Code» is a registered trademark of DENSO WAVE INCORPORATED */
