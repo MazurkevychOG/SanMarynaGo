@@ -2,9 +2,10 @@
 <html lang="uk">
 <head>
 <meta charset="UTF-8">
+<meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SanMarynaGo — Admin</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
 <style>
 :root{color-scheme:light dark;--bg:#f4f6f8;--panel:#fff;--text:#18212b;--muted:#667085;--line:#e3e8ef;--accent:#2878c7;--bad:#c0392b}
 @media(prefers-color-scheme:dark){:root{--bg:#111820;--panel:#1b2632;--text:#edf2f7;--muted:#aab6c3;--line:#344252;--accent:#69aef0}}
@@ -50,16 +51,31 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
       <div class="stats">
         <div class="stat"><span class="muted">Користувачів</span><b id="usersCount">—</b></div>
         <div class="stat"><span class="muted">Неанонімних акаунтів</span><b id="registeredCount">—</b></div>
-        <div class="stat"><span class="muted">Подій у завантаженому журналі</span><b id="eventsCount">—</b></div>
+        <div class="stat"><span class="muted">Подій за обраний період</span><b id="eventsCount">—</b></div>
         <div class="stat"><span class="muted">Активних за 7 днів</span><b id="activeCount">—</b></div>
       </div>
       <div class="muted" id="loadedAt" style="margin-top:12px"></div>
     </section>
 
     <section class="panel">
+      <h2>Статистика за періодами</h2>
+      <div class="tablewrap" style="max-height:none">
+        <table>
+          <thead><tr><th>Показник</th><th>Сьогодні</th><th>Останні 7 днів</th><th>Останні 30 днів</th></tr></thead>
+          <tbody>
+            <tr><td>Події</td><td id="periodEventsToday">—</td><td id="periodEvents7">—</td><td id="periodEvents30">—</td></tr>
+            <tr><td>Активні користувачі</td><td id="periodActiveToday">—</td><td id="periodActive7">—</td><td id="periodActive30">—</td></tr>
+            <tr><td>Нові профілі</td><td id="periodProfilesToday">—</td><td id="periodProfiles7">—</td><td id="periodProfiles30">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="muted" id="periodStatsNote" style="margin-top:10px">«Сьогодні» — від початку місцевої доби; 7 і 30 днів — ковзні періоди.</div>
+    </section>
+
+    <section class="panel">
       <h2>Користувачі</h2>
       <div class="row" style="margin-bottom:12px"><input id="userFilter" type="search" placeholder="Пошук за email або ім’ям"></div>
-      <div class="tablewrap"><table><thead><tr><th>Email</th><th>Ім’я</th><th>Тип</th><th>Створено</th><th>Остання подія</th></tr></thead><tbody id="usersBody"></tbody></table></div>
+      <div class="tablewrap"><table><thead><tr><th>Email</th><th>Ім’я</th><th>Тип</th><th>Створено</th><th>Остання подія (30 днів)</th></tr></thead><tbody id="usersBody"></tbody></table></div>
     </section>
 
     <section class="panel">
@@ -67,10 +83,14 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
       <div class="row" style="margin-bottom:12px">
         <input id="eventFilter" type="search" placeholder="Пошук email, назви події або типу">
         <select id="typeFilter"><option value="">Усі типи</option><option value="login">login</option><option value="activity">activity</option><option value="change">change</option></select>
+        <select id="periodFilter"><option value="all">Увесь час</option><option value="today">Сьогодні</option><option value="7">Останні 7 днів</option><option value="30">Останні 30 днів</option><option value="custom">Свій період…</option></select>
+        <span id="customRange" class="row hidden"><input id="fromDate" type="date" aria-label="Від" style="min-width:150px"><input id="toDate" type="date" aria-label="До" style="min-width:150px"></span>
+        <select id="tzFilter" aria-label="Часовий пояс"><option value="local">Мій часовий пояс</option><option value="UTC">UTC</option></select>
         <button id="refreshBtn" type="button">Оновити</button>
       </div>
-      <div class="muted" style="margin-bottom:10px">Показано до 500 останніх подій. Для великих журналів додамо посторінкове завантаження.</div>
+      <div class="muted" id="eventsNote" style="margin-bottom:10px"></div>
       <div class="tablewrap"><table><thead><tr><th>Дата</th><th>Користувач</th><th>Тип</th><th>Подія</th><th>Деталі</th></tr></thead><tbody id="eventsBody"></tbody></table></div>
+      <div class="row" style="margin-top:12px"><button id="moreBtn" type="button" class="hidden">Показати ще</button></div>
     </section>
   </section>
 </main>
@@ -79,21 +99,48 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
   // Використовується лише публічний Publishable key. Secret/service_role тут не потрібен.
   const SUPABASE_URL = 'https://krdvrbphkzbkrrahiknq.supabase.co';
   const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_rAEnvsjXJyUfHab4ynL3Wg_CquBYQVj';
-  const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
-  });
   const $ = id => document.getElementById(id);
-  let users = [], events = [];
-
-  function status(message, error=false) {
+  const PAGE = 500, DAY = 86400000;
+  function status(message, error = false) {
     $('status').textContent = message;
     $('status').classList.toggle('error', error);
   }
-  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const dateText = value => value ? new Date(value).toLocaleString('uk-UA') : '—';
+  if (!window.supabase) { status('Не вдалося завантажити Supabase SDK. Перевірте інтернет і оновіть сторінку.', true); return; }
+  const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  });
+  let users = [], events = [], lastSeen = new Map(), eventsTotal = 0, loadToken = 0, evReq = 0, currentUser = null;
+
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // ---------- час: місцевий пояс або UTC; усі межі періодів рахуються в обраному поясі ----------
+  const isUtc = () => $('tzFilter').value === 'UTC';
+  const tzLabel = () => isUtc() ? 'UTC' : (Intl.DateTimeFormat().resolvedOptions().timeZone || 'місцевий час');
+  const dateText = value => value ? new Date(value).toLocaleString('uk-UA', { timeZone: isUtc() ? 'UTC' : undefined, hour12: false }) : '—';
+  const dayStart = d => isUtc() ? new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())) : new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const parseDay = s => { const [y, m, d] = s.split('-').map(Number); return isUtc() ? new Date(Date.UTC(y, m - 1, d)) : new Date(y, m - 1, d); };
+  const nextDay = d => isUtc() ? new Date(d.getTime() + DAY) : new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);   // у місцевому часі: коректно через перехід на літній час
+  function getRange() {
+    const p = $('periodFilter').value, now = new Date();
+    if (p === 'today') return { from: dayStart(now), to: null };
+    if (p === '7') return { from: new Date(now.getTime() - 7 * DAY), to: null };
+    if (p === '30') return { from: new Date(now.getTime() - 30 * DAY), to: null };
+    if (p === 'custom') {
+      const f = $('fromDate').value, t = $('toDate').value;
+      return { from: f ? parseDay(f) : null, to: t ? nextDay(parseDay(t)) : null };      // кінцева дата входить у період
+    }
+    return { from: null, to: null };
+  }
+  const withFilters = (q, range, type) => {
+    if (range.from) q = q.gte('created_at', range.from.toISOString());
+    if (range.to) q = q.lt('created_at', range.to.toISOString());
+    if (type) q = q.eq('event_type', type);
+    return q;
+  };
 
   async function showSession(session) {
     if (!session?.user) {
+      currentUser = null; loadToken++;
       $('loginPanel').classList.remove('hidden');
       $('dashboard').classList.add('hidden');
       return;
@@ -104,9 +151,39 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
     await loadDashboard(session.user);
   }
 
+  // Усі рядки таблиці сторінками по 1000 (без обмеження в 2000 профілів).
+  async function fetchAll(table, columns) {
+    const out = [], size = 1000;
+    for (let offset = 0; offset < 100000; offset += size) {
+      const { data, error } = await client.from(table).select(columns)
+        .order('created_at', { ascending: false }).order('id', { ascending: false }).range(offset, offset + size - 1);
+      if (error) throw error;
+      out.push(...(data || []));
+      if (!data || data.length < size) break;
+    }
+    return out;
+  }
+
+  async function fetchEventsPage(offset) {
+    const { data, error } = await withFilters(
+      client.from('activity_logs').select('user_id,event_type,event_name,details,created_at'), getRange(), $('typeFilter').value)
+      .order('created_at', { ascending: false }).order('id', { ascending: false }).range(offset, offset + PAGE - 1);
+    if (error) throw error;
+    return data || [];
+  }
+  async function countEvents() {
+    const { count, error } = await withFilters(
+      client.from('activity_logs').select('id', { count: 'exact', head: true }), getRange(), $('typeFilter').value);
+    if (error) throw error;
+    return count || 0;
+  }
+
   async function loadDashboard(user) {
+    const token = ++loadToken;
+    currentUser = user;
     status('Перевіряємо адміністративні права…');
     // admin_roles має політику читання власного рядка; наявність рядка підтверджує роль.
+    // Справжній захист — RLS на сервері (private.is_admin()): без ролі профілі та чужі події сервер не віддасть.
     const { data: role, error: roleError } = await client.from('admin_roles')
       .select('user_id').eq('user_id', user.id).maybeSingle();
     if (roleError) throw roleError;
@@ -119,55 +196,118 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
     }
 
     status('Завантажуємо користувачів і журнал…');
-    const [profileResult, eventResult] = await Promise.all([
-      client.from('profiles').select('id,email,display_name,is_anonymous,created_at,updated_at').order('created_at',{ascending:false}).limit(2000),
-      client.from('activity_logs').select('user_id,event_type,event_name,details,created_at').order('created_at',{ascending:false}).limit(500)
+    const [profiles, firstPage, total, stats] = await Promise.all([
+      fetchAll('profiles', 'id,email,display_name,is_anonymous,created_at,updated_at'),
+      fetchEventsPage(0), countEvents(), loadPeriodStats()
     ]);
-    if (profileResult.error) throw profileResult.error;
-    if (eventResult.error) throw eventResult.error;
-    users = profileResult.data || [];
-    events = eventResult.data || [];
+    if (token !== loadToken) return;                       // тим часом запустили нове завантаження або вийшли
+    users = profiles; events = firstPage; eventsTotal = total; lastSeen = stats.lastSeen;
+    $('activeCount').textContent = stats.active7.size.toLocaleString('uk-UA');
     render();
     status('Дані завантажено.');
   }
 
+  // Унікальні користувачі та кількість подій за сьогодні / 7 / 30 днів — на всіх даних, а не лише на останніх 500 подіях.
+  async function loadPeriodStats() {
+    const now = new Date();
+    const todayStart = dayStart(now), since7 = new Date(now.getTime() - 7 * DAY), since30 = new Date(now.getTime() - 30 * DAY);
+    const activeToday = new Set(), active7 = new Set(), active30 = new Set(), seen = new Map();
+    const size = 1000;
+    let capped = false;
+    for (let offset = 0; ; offset += size) {
+      if (offset >= 200000) { capped = true; break; }
+      const { data, error } = await client.from('activity_logs').select('user_id,created_at')
+        .gte('created_at', since30.toISOString())
+        .order('created_at', { ascending: true }).order('id', { ascending: true }).range(offset, offset + size - 1);
+      if (error) throw error;
+      const page = data || [];
+      for (const item of page) {
+        if (!item.user_id) continue;
+        const ts = new Date(item.created_at).getTime();
+        if (!Number.isFinite(ts)) continue;
+        active30.add(item.user_id); seen.set(item.user_id, item.created_at);
+        if (ts >= since7.getTime()) active7.add(item.user_id);
+        if (ts >= todayStart.getTime()) activeToday.add(item.user_id);
+      }
+      if (page.length < size) break;
+    }
+    const countSince = async (table, since) => {
+      const { count, error } = await client.from(table).select('id', { count: 'exact', head: true }).gte('created_at', since.toISOString());
+      if (error) throw error;
+      return count || 0;
+    };
+    const [eventsToday, events7, events30, profilesToday, profiles7, profiles30] = await Promise.all([
+      countSince('activity_logs', todayStart), countSince('activity_logs', since7), countSince('activity_logs', since30),
+      countSince('profiles', todayStart), countSince('profiles', since7), countSince('profiles', since30)
+    ]);
+    const n = v => v.toLocaleString('uk-UA');
+    $('periodEventsToday').textContent = n(eventsToday); $('periodEvents7').textContent = n(events7); $('periodEvents30').textContent = n(events30);
+    $('periodActiveToday').textContent = n(activeToday.size); $('periodActive7').textContent = n(active7.size); $('periodActive30').textContent = n(active30.size);
+    $('periodProfilesToday').textContent = n(profilesToday); $('periodProfiles7').textContent = n(profiles7); $('periodProfiles30').textContent = n(profiles30);
+    $('periodStatsNote').textContent = `«Сьогодні» — від початку доби (${tzLabel()}); 7 і 30 днів — ковзні періоди.` + (capped ? ' Активних користувачів пораховано за перші 200 000 подій.' : '');
+    return { active7, lastSeen: seen };
+  }
+
   function render() {
-    const byId = new Map(users.map(u => [u.id,u]));
-    const latest = new Map();
-    for (const e of events) if (!latest.has(e.user_id)) latest.set(e.user_id,e.created_at);
-    const sevenDaysAgo = Date.now() - 7*24*60*60*1000;
-    const active = new Set(events.filter(e => new Date(e.created_at).getTime() >= sevenDaysAgo).map(e=>e.user_id));
-    $('usersCount').textContent = users.length;
-    $('registeredCount').textContent = users.filter(u=>!u.is_anonymous).length;
-    $('eventsCount').textContent = events.length;
-    $('activeCount').textContent = active.size;
-    $('loadedAt').textContent = 'Оновлено: ' + new Date().toLocaleString('uk-UA');
+    const byId = new Map(users.map(u => [u.id, u]));
+    $('usersCount').textContent = users.length.toLocaleString('uk-UA');
+    $('registeredCount').textContent = users.filter(u => !u.is_anonymous).length.toLocaleString('uk-UA');
+    $('eventsCount').textContent = eventsTotal.toLocaleString('uk-UA');
+    $('loadedAt').textContent = `Оновлено: ${dateText(new Date())} (${tzLabel()})`;
+    document.querySelectorAll('.tzHint').forEach(el => { el.textContent = tzLabel(); });
 
     const q = $('userFilter').value.trim().toLowerCase();
-    $('usersBody').innerHTML = users.filter(u => [u.email,u.display_name].some(x=>String(x||'').toLowerCase().includes(q)))
-      .map(u => `<tr><td>${esc(u.email||'—')}</td><td>${esc(u.display_name||'—')}</td><td><span class="pill">${u.is_anonymous?'anonymous':'registered'}</span></td><td>${esc(dateText(u.created_at))}</td><td>${esc(dateText(latest.get(u.id)))}</td></tr>`).join('')
+    $('usersBody').innerHTML = users.filter(u => [u.email, u.display_name].some(x => String(x || '').toLowerCase().includes(q)))
+      .map(u => `<tr><td>${esc(u.email || '—')}</td><td>${esc(u.display_name || '—')}</td><td><span class="pill">${u.is_anonymous ? 'anonymous' : 'registered'}</span></td><td>${esc(dateText(u.created_at))}</td><td>${esc(dateText(lastSeen.get(u.id)))}</td></tr>`).join('')
       || '<tr><td colspan="5">Немає результатів</td></tr>';
 
-    const eq = $('eventFilter').value.trim().toLowerCase(), type = $('typeFilter').value;
-    $('eventsBody').innerHTML = events.filter(e => {
+    const eq = $('eventFilter').value.trim().toLowerCase();
+    const rows = events.filter(e => {
+      if (!eq) return true;
       const u = byId.get(e.user_id);
-      const hay = [u?.email,u?.display_name,e.event_type,e.event_name,JSON.stringify(e.details||{})].join(' ').toLowerCase();
-      return (!type || e.event_type===type) && (!eq || hay.includes(eq));
-    }).map(e => {
+      return [u?.email, u?.display_name, e.event_type, e.event_name, JSON.stringify(e.details || {})].join(' ').toLowerCase().includes(eq);
+    });
+    $('eventsBody').innerHTML = rows.map(e => {
       const u = byId.get(e.user_id);
-      return `<tr><td>${esc(dateText(e.created_at))}</td><td>${esc(u?.email||u?.display_name||e.user_id)}</td><td><span class="pill">${esc(e.event_type)}</span></td><td>${esc(e.event_name)}</td><td><pre>${esc(JSON.stringify(e.details||{},null,2))}</pre></td></tr>`;
+      return `<tr><td>${esc(dateText(e.created_at))}</td><td>${esc(u?.email || u?.display_name || e.user_id)}</td><td><span class="pill">${esc(e.event_type)}</span></td><td>${esc(e.event_name)}</td><td><pre>${esc(JSON.stringify(e.details || {}, null, 2))}</pre></td></tr>`;
     }).join('') || '<tr><td colspan="5">Немає результатів</td></tr>';
+    $('eventsNote').textContent = `Показано ${events.length.toLocaleString('uk-UA')} з ${eventsTotal.toLocaleString('uk-UA')} подій за обраний період. Час — ${tzLabel()}.`;
+    $('moreBtn').disabled = false;
+    $('moreBtn').classList.toggle('hidden', events.length >= eventsTotal);
+  }
+
+  // Зміна періоду / типу: перезавантажуємо лише журнал. Діє принцип «остання зміна перемагає»: відповідь застарілого запиту відкидається.
+  async function reloadEvents() {
+    if (!currentUser) return;
+    const my = ++evReq, token = loadToken;
+    try {
+      status('Завантажуємо журнал…');
+      const [page, total] = await Promise.all([fetchEventsPage(0), countEvents()]);
+      if (my !== evReq || token !== loadToken) return;
+      events = page; eventsTotal = total; render(); status('Дані завантажено.');
+    } catch (e) { if (my === evReq) status(e.message || 'Не вдалося оновити дані', true); }
+  }
+  async function loadMore() {
+    if (!currentUser) return;
+    const my = ++evReq, token = loadToken;                  // фільтр змінили під час догрузки → ця відповідь відкидається
+    $('moreBtn').disabled = true;
+    try {
+      const page = await fetchEventsPage(events.length);
+      if (my !== evReq || token !== loadToken) return;
+      events = events.concat(page); render();
+    } catch (e) { if (my === evReq) status(e.message || 'Не вдалося оновити дані', true); }
+    finally { if (my === evReq) $('moreBtn').disabled = false; }
   }
 
   $('loginForm').addEventListener('submit', async ev => {
     ev.preventDefault();
     $('loginBtn').disabled = true;
     try {
-      const {data,error} = await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
-      if(error) throw error;
+      const { data, error } = await client.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+      if (error) throw error;
       $('password').value = '';
       await showSession(data.session);
-    } catch(e) { status(e.message || 'Помилка входу',true); }
+    } catch (e) { status(e.message || 'Помилка входу', true); }
     finally { $('loginBtn').disabled = false; }
   });
   $('logoutBtn').addEventListener('click', async () => {
@@ -179,21 +319,29 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
   $('refreshBtn').addEventListener('click', async () => {
     $('refreshBtn').disabled = true;
     try {
-      const {data,error}=await client.auth.getUser();
-      if(error) throw error;
-      if(data.user) await loadDashboard(data.user);
-    } catch(e) { status(e.message || 'Не вдалося оновити дані',true); }
-    finally {$('refreshBtn').disabled=false;}
+      const { data, error } = await client.auth.getUser();
+      if (error) throw error;
+      if (data.user) await loadDashboard(data.user);
+    } catch (e) { status(e.message || 'Не вдалося оновити дані', true); }
+    finally { $('refreshBtn').disabled = false; }
   });
-  $('userFilter').addEventListener('input',render);
-  $('eventFilter').addEventListener('input',render);
-  $('typeFilter').addEventListener('change',render);
-  client.auth.getSession().then(({data,error}) => {
-    if(error) status(error.message,true);
-    else showSession(data.session).catch(e=>status(e.message||'Помилка завантаження',true));
+  $('moreBtn').addEventListener('click', loadMore);
+  $('periodFilter').addEventListener('change', () => { $('customRange').classList.toggle('hidden', $('periodFilter').value !== 'custom'); reloadEvents(); });
+  $('fromDate').addEventListener('change', reloadEvents);
+  $('toDate').addEventListener('change', reloadEvents);
+  $('typeFilter').addEventListener('change', reloadEvents);
+  $('tzFilter').addEventListener('change', async () => {            // інший пояс: інші межі «сьогодні» й періоду → повне оновлення
+    if (!currentUser) return;
+    try { await loadDashboard(currentUser); } catch (e) { status(e.message || 'Помилка завантаження', true); }
   });
-  client.auth.onAuthStateChange((_event,session) => {
-    if(!session) showSession(null);
+  $('userFilter').addEventListener('input', render);
+  $('eventFilter').addEventListener('input', render);
+  client.auth.getSession().then(({ data, error }) => {
+    if (error) status(error.message, true);
+    else showSession(data.session).catch(e => status(e.message || 'Помилка завантаження', true));
+  });
+  client.auth.onAuthStateChange((_event, session) => {
+    if (!session) showSession(null);                                // вихід (також з іншої вкладки): без звернень до Supabase всередині колбека
   });
 })();
 </script>

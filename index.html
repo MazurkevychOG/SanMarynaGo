@@ -7977,7 +7977,12 @@
         if (!error) { batch.forEach(e => done.add(e.id)); return { done, rejected, stop: false }; }
         if (sbIsNetErr(error) || sbIsAuthErr(error)) return { done, rejected, stop: true };           // try again later, nothing is lost
         for (const e of batch) {                                                                       // a duplicate or a bad event inside the package: one by one
-            const r = await client.from('activity_logs').insert([row(e)]);
+            let r = await client.from('activity_logs').insert([row(e)]);
+            if (r.error && r.error.code === '42501') {                                                 // most likely the clock of the device is wrong (the policy accepts +10 min at most):
+                const alt = row(e); delete alt.created_at;                                             // let the server put its own time, keep the device time in details
+                alt.details = { ...alt.details, client_created_at: e.created_at };
+                r = await client.from('activity_logs').insert([alt]);
+            }
             if (!r.error || r.error.code === '23505') { done.add(e.id); continue; }                    // 23505 = already stored → counts as sent
             if (sbIsNetErr(r.error) || sbIsAuthErr(r.error)) return { done, rejected, stop: true };
             rejected.add(e.id); console.warn('Supabase activity event rejected:', r.error.message);
