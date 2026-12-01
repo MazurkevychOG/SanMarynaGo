@@ -1198,21 +1198,7 @@
         html[data-theme="dark"] .ms-row small { color: #9fb0c6; }
         html[data-theme="dark"] .ms-addr { color: #75a3f0; }
         /* ===== View logs ===== */
-        #logsModal { position: fixed; inset: 0; z-index: 3800; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 12px; }
-        #logsModal .srm-box { width: min(640px, 100%); max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; }
-        #logsModal .lg-meta { font-size: 12px; opacity: .75; margin: 2px 0 8px; line-height: 1.4; }
-        #logsModal .lg-list { flex: 1; overflow-y: auto; border-top: 1px solid rgba(128,128,128,.3); margin-bottom: 10px; min-height: 80px; }
-        #logsModal .lg-row { padding: 8px 2px; border-bottom: 1px solid rgba(128,128,128,.25); font-size: 13px; }
-        #logsModal .lg-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; opacity: .85; }
-        #logsModal .lg-k { background: #c0392b; color: #fff; border-radius: 6px; padding: 1px 7px; font-weight: 700; }
-        #logsModal .lg-top i { font-style: normal; color: #e67e22; }
-        #logsModal .lg-m { margin: 3px 0 2px; word-break: break-word; }
-        #logsModal small { opacity: .6; word-break: break-word; }
-        #logsModal .lg-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-        #logsModal .lg-btns button { flex: 1 1 auto; border: 0; border-radius: 8px; padding: 9px 12px; font-size: 14px; font-weight: 600; cursor: pointer; background: #4285F4; color: #fff; }
-        #logsModal .lg-btns button#lgX, #logsModal .lg-btns button#lgBack { background: #718096; }
-        #logsModal .lg-btns button#lgClr { background: #c0392b; }
-        /* ===== GPS track recorder ===== */
+                                                                                                                        /* ===== GPS track recorder ===== */
         .trk-box { position: absolute; inset: 0; z-index: 1000; pointer-events: none; }
         .trk-btns { position: absolute; top: 58px; right: 10px; display: flex; flex-direction: column; gap: 5px; pointer-events: auto; }
         .trk-b { position: relative; width: 46px; height: 46px; border: none; border-radius: 10px; background: #fff; color: #2d3748; box-shadow: 0 1px 4px rgba(0,0,0,.35); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; cursor: pointer; line-height: 1; -webkit-tap-highlight-color: transparent; }
@@ -1283,7 +1269,7 @@
         body.profile-open #altBar, body.settings-open #altBar, body.mdl-open #altBar, body.form-open #altBar, body:has(.sidebar.open) #altBar { display: none; }
     </style>
     <!-- Supabase client: public project URL + Publishable key only. Do NOT put a Secret/service_role key here. -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
     <script>
         // ===== Supabase configuration =====
         // Replace both placeholder values with your Supabase Project URL and Publishable key.
@@ -1391,165 +1377,6 @@
   }
   window.splashHide = function(){ ready=true; tryHide(); };
   setTimeout(window.splashHide, 12000);   // safety
-})();
-</script>
-<script>
-(function () {
-  // ===== Failure log: collects errors / failed operations; Alex can view and upload them to GitHub =====
-  const LOG_KEY = 'app_logs', CFG_KEY = 'logs_cfg', MAX_LOCAL = 200, MAX_FILE = 1000;
-  const _fetch = window.fetch.bind(window);
-  let q = [], last = { k: '', m: '', t: 0 }, flushing = false, timer = null, lastErr = '';
-  try { q = JSON.parse(localStorage.getItem(LOG_KEY) || '[]') || []; } catch (e) { q = []; }
-  const save = () => { try { localStorage.setItem(LOG_KEY, JSON.stringify(q.slice(-MAX_LOCAL))); } catch (e) { } };
-  const who = () => { try { return (typeof pfLoad === 'function' && pfLoad().name) || ''; } catch (e) { return ''; } };
-  const isAlex = () => who().trim().toLowerCase() === 'alex';
-  window.isAlexUser = isAlex;
-  const cfg = () => {
-    let c = {}; try { c = JSON.parse(localStorage.getItem(CFG_KEY) || '{}') || {}; } catch (e) { }
-    let repo = '';
-    if (/\.github\.io$/.test(location.hostname)) repo = location.hostname.split('.')[0] + '/' + (location.pathname.split('/')[1] || location.hostname);
-    return { repo: c.repo || repo, branch: c.branch || 'main', path: c.path || 'data/logs.json', token: c.token || '' };
-  };
-  const fmt = x => { if (x == null) return ''; if (typeof x === 'string') return x; if (x.message) return x.message; try { return JSON.stringify(x); } catch (e) { return String(x); } };
-
-  function log(kind, msg) {
-    try {
-      msg = fmt(msg).replace(/\s+/g, ' ').slice(0, 300);
-      if (!msg) return;
-      const now = Date.now();
-      if (last.k === kind && last.m === msg && now - last.t < 30000) return;   // the same message is not repeated within 30 s
-      last = { k: kind, m: msg, t: now };
-      q.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 5), t: new Date(now).toISOString(), k: kind, m: msg, u: who(),
-               ua: navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90), p: location.pathname.split('/').pop() || '/' });
-      if (q.length > MAX_LOCAL) q = q.slice(-MAX_LOCAL);
-      save(); schedule();
-    } catch (e) { }
-  }
-  window.appLog = log;
-
-  // --- hooks: script errors, rejected promises, failed resources, console.error/warn, alert, failed fetch ---
-  window.addEventListener('error', e => {
-    if (e.target && e.target !== window && (e.target.src || e.target.href)) log('resource', 'failed to load ' + (e.target.src || e.target.href));
-    else log('error', (e.message || 'error') + ' @ ' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || 0));
-  }, true);
-  window.addEventListener('unhandledrejection', e => log('promise', fmt(e.reason) || 'rejected promise'));
-  ['error', 'warn'].forEach(n => { const o = console[n].bind(console); console[n] = (...a) => { o(...a); log('console.' + n, a.map(fmt).join(' ')); }; });
-  const _alert = window.alert.bind(window);
-  const FAIL = /could not|cannot|failed|error|unavailable|no gps|no connection|not built|blocked/i;   // only real failures are logged, not hints
-  window.alert = m => { if (FAIL.test(String(m))) log('alert', m); _alert(m); };
-  const quiet = u => /generate_204|api\.github\.com|logs\.json/.test(u);
-  window.fetch = async function (input, init) {
-    const url = typeof input === 'string' ? input : ((input && input.url) || '');
-    try {
-      const r = await _fetch(input, init);
-      if (!r.ok && r.type !== 'opaque' && !quiet(url)) log('http', r.status + ' ' + url);
-      return r;
-    } catch (e) {
-      if (!(e && e.name === 'AbortError') && !quiet(url)) log('network', url + ' — ' + fmt(e));
-      throw e;
-    }
-  };
-  window.addEventListener('load', () => {            // failed operations that the app reports through toasts
-    const ot = window.toast;
-    if (typeof ot === 'function') window.toast = function (m) { if (FAIL.test(String(m))) log('toast', m); return ot.apply(this, arguments); };
-  });
-
-  // --- upload to GitHub (Contents API). Needs a fine-grained token with Contents: read & write, stored only in this browser ---
-  const b64e = s => { const b = new TextEncoder().encode(s); let r = ''; for (let i = 0; i < b.length; i += 8192) r += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(r); };
-  const b64d = s => new TextDecoder().decode(Uint8Array.from(atob(String(s).replace(/\s/g, '')), c => c.charCodeAt(0)));
-  const hdr = c => ({ Authorization: 'Bearer ' + c.token, Accept: 'application/vnd.github+json' });
-  const apiUrl = c => 'https://api.github.com/repos/' + c.repo + '/contents/' + c.path;
-  async function apiGet(c) {
-    const r = await _fetch(apiUrl(c) + '?ref=' + encodeURIComponent(c.branch) + '&_=' + Date.now(), { headers: hdr(c), cache: 'no-store' });
-    if (r.status === 404) return { sha: null, logs: [] };
-    if (!r.ok) throw new Error('GitHub HTTP ' + r.status);
-    const j = await r.json();
-    let logs = []; try { logs = JSON.parse(b64d(j.content)).logs || []; } catch (e) { }
-    return { sha: j.sha, logs };
-  }
-  function schedule() { clearTimeout(timer); timer = setTimeout(() => flush(), 8000); }
-  async function flush() {
-    const c = cfg();
-    if (flushing || !c.token || !c.repo || !q.length || navigator.onLine === false) return false;
-    flushing = true; lastErr = '';
-    try {
-      const batch = q.slice();
-      for (let attempt = 0; attempt < 2; attempt++) {
-        const cur = await apiGet(c);
-        const seen = new Set(cur.logs.map(x => x.id));
-        const merged = cur.logs.concat(batch.filter(x => !seen.has(x.id))).slice(-MAX_FILE);
-        const body = { message: 'logs: +' + batch.length, content: b64e(JSON.stringify({ logs: merged }, null, 1)), branch: c.branch };
-        if (cur.sha) body.sha = cur.sha;
-        const r = await _fetch(apiUrl(c), { method: 'PUT', headers: { ...hdr(c), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-        if (r.ok) { const sent = new Set(batch.map(x => x.id)); q = q.filter(x => !sent.has(x.id)); save(); return true; }
-        if (r.status !== 409 && r.status !== 422) throw new Error('GitHub HTTP ' + r.status);
-      }
-      throw new Error('GitHub conflict, try again');
-    } catch (e) { lastErr = e.message || String(e); return false; }
-    finally { flushing = false; }
-  }
-  window.addEventListener('online', () => flush());
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
-  setTimeout(flush, 5000);
-
-  // --- "View logs" window (Alex only) ---
-  const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  function closeLogs() { const m = document.getElementById('logsModal'); if (m) m.remove(); }
-  async function readRemote() {
-    const c = cfg();
-    try {
-      if (c.token && c.repo) return { logs: (await apiGet(c)).logs, src: c.repo + '/' + c.path + ' (GitHub)' };
-      const r = await _fetch('data/logs.json?_=' + Date.now(), { cache: 'no-store' });
-      if (!r.ok) throw new Error('data/logs.json: HTTP ' + r.status + ' — create it in the repo or set a token in Settings');
-      return { logs: (await r.json()).logs || [], src: 'data/logs.json (site)' };
-    } catch (e) { return { logs: [], err: e.message || String(e), src: c.repo ? c.repo + '/' + c.path : 'data/logs.json' }; }
-  }
-  async function renderLogs(box) {
-    box.innerHTML = '<h3>📋 Logs</h3><div class="lg-meta">Loading…</div>';
-    const rem = await readRemote();
-    const ids = new Set(rem.logs.map(x => x.id));
-    const pend = q.filter(x => !ids.has(x.id));
-    const all = rem.logs.map(x => ({ ...x, pend: 0 })).concat(pend.map(x => ({ ...x, pend: 1 }))).sort((a, b) => String(b.t).localeCompare(String(a.t))).slice(0, 300);
-    const c = cfg();
-    let meta = 'Source: ' + E(rem.src) + ' · ' + rem.logs.length + ' saved · ' + pend.length + ' not uploaded';
-    if (rem.err) meta += '<br><b>⚠ ' + E(rem.err) + '</b>';
-    if (lastErr) meta += '<br><b>⚠ Upload: ' + E(lastErr) + '</b>';
-    if (!c.token) meta += '<br>Upload is off: add a GitHub token in Settings.';
-    const rows = all.map(x => '<div class="lg-row"><div class="lg-top"><span class="lg-k">' + E(x.k) + '</span><time>' + E(new Date(x.t).toLocaleString()) + '</time>' + (x.pend ? '<i>⏳ not uploaded</i>' : '') + '</div><div class="lg-m">' + E(x.m) + '</div><small>' + E(x.u || 'guest') + ' · ' + E(x.ua || '') + '</small></div>').join('');
-    box.innerHTML = '<h3>📋 Logs</h3><div class="lg-meta">' + meta + '</div><div class="lg-list">' + (rows || '<div class="lg-row"><small>No failures recorded.</small></div>') + '</div>' +
-      '<div class="lg-btns"><button type="button" id="lgRef">Refresh</button><button type="button" id="lgUp">Upload now</button><button type="button" id="lgClr">Clear local</button><button type="button" id="lgSet">Settings</button><button type="button" id="lgX">Close</button></div>';
-    box.querySelector('#lgRef').onclick = () => renderLogs(box);
-    box.querySelector('#lgUp').onclick = async () => { box.querySelector('#lgUp').textContent = 'Uploading…'; await flush(); renderLogs(box); };
-    box.querySelector('#lgClr').onclick = () => { if (confirm('Clear local (not uploaded) entries?')) { q = []; save(); renderLogs(box); } };
-    box.querySelector('#lgSet').onclick = () => renderSettings(box);
-    box.querySelector('#lgX').onclick = closeLogs;
-  }
-  function renderSettings(box) {
-    const c = cfg();
-    box.innerHTML = '<h3>⚙ Logs settings</h3>' +
-      '<label class="pf-field"><span>Repository (owner/name)</span><input class="pf-input" id="lgRepo" value="' + E(c.repo) + '" autocapitalize="off" spellcheck="false"></label>' +
-      '<label class="pf-field"><span>Branch</span><input class="pf-input" id="lgBranch" value="' + E(c.branch) + '" autocapitalize="off" spellcheck="false"></label>' +
-      '<label class="pf-field"><span>File path</span><input class="pf-input" id="lgPath" value="' + E(c.path) + '" autocapitalize="off" spellcheck="false"></label>' +
-      '<label class="pf-field"><span>GitHub token</span><input class="pf-input" id="lgTok" type="password" value="' + E(c.token) + '" autocomplete="off" placeholder="fine-grained, Contents: read &amp; write"></label>' +
-      '<div class="lg-meta">The token stays only in this browser. Use a fine-grained token limited to this one repository.</div>' +
-      '<div class="lg-btns"><button type="button" id="lgOk">Save</button><button type="button" id="lgBack">Back</button></div>';
-    box.querySelector('#lgOk').onclick = () => {
-      const v = id => box.querySelector(id).value.trim();
-      try { localStorage.setItem(CFG_KEY, JSON.stringify({ repo: v('#lgRepo'), branch: v('#lgBranch') || 'main', path: v('#lgPath') || 'data/logs.json', token: v('#lgTok') })); } catch (e) { }
-      flush(); renderLogs(box);
-    };
-    box.querySelector('#lgBack').onclick = () => renderLogs(box);
-  }
-  window.openLogs = function () {
-    if (!isAlex()) return;
-    closeLogs();
-    const m = document.createElement('div');
-    m.id = 'logsModal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Logs');
-    m.innerHTML = '<div class="srm-box"></div>';
-    m.addEventListener('click', e => { if (e.target === m) closeLogs(); });
-    document.body.appendChild(m);
-    renderLogs(m.firstChild);
-  };
 })();
 </script>
 <script>
@@ -2446,7 +2273,6 @@
             <div id="pfLoggedIn" hidden>
                 <div class="pf-user-row"><span class="pf-user-name" id="pfUserName"></span><button type="button" class="pf-out" onclick="pfLogout()">Log out</button></div>
                 <div class="set-note" style="margin:8px 0 0">After logging out, sign in as another user or create a new one.</div>
-                <button type="button" class="pf-btn" id="pfViewLogs" style="display:none;margin-top:12px" onclick="openLogs()">📋 View logs</button>
             </div>
             <div id="pfLoggedOut">
                 <label class="pf-field"><span>Username</span><input class="pf-input" id="pfLoginName" type="text" maxlength="40" autocomplete="username" autocapitalize="words" enterkeyhint="go" placeholder="Enter name"></label>
@@ -7877,15 +7703,10 @@
         pf$('pfCons').value = p.cons; pf$('pfPrice').value = p.price; pf$('pfCur').value = p.cur;
         pf$('pfLoggedIn').hidden = !li; pf$('pfLoggedOut').hidden = li;
         pf$('pfUserName').textContent = p.name;
-        { const lb = pf$('pfViewLogs'); if (lb) lb.style.display = (li && window.isAlexUser && window.isAlexUser()) ? '' : 'none'; }   // View logs — only for Alex
         pfRefreshHeader(p); pfRender();
     }
-    function usersForExport() {                             // кабінети для data/users/: усі іменовані користувачі пристрою
-        const m = usersAll();
-        return Object.keys(m).filter(k => k !== ANON && String(m[k].name || '').trim()).map(k => {
-            const u = m[k];
-            return { name: u.name, cons: u.cons || '', price: u.price || '', cur: u.cur || '€', routes: u.routes || [], deletedRoutes: u.deletedRoutes || [], ...(u.del ? { del: u.del } : {}), settings: u.settings || {} };
-        });
+    function usersForExport() {                             // DISABLED: personal profiles (name, routes, settings) are never written to the public GitHub repository
+        return [];
     }
 
     // ===== Тема: світла / темна (перемикач у ⚙) =====
@@ -8082,36 +7903,25 @@
         if (loggedIn) sbAuthSetStatus('Cloud account connected');
         else if (window.SANMARYNA_SUPABASE) sbAuthSetStatus('Not signed in to a cloud account');
     }
-    async function sbAuthLog(eventName) {
-        const client = window.SANMARYNA_SUPABASE;
-        if (!client) return false;
-        try {
-            const { data: { user }, error: userError } = await client.auth.getUser();
-            if (userError) throw userError;
-            if (!user) return false;
-
-            // RLS requires every activity_logs row to belong to auth.uid().
-            const { error } = await client.from('activity_logs').insert({
-                user_id: user.id,
-                event_type: 'login',
-                event_name: eventName,
-                details: { source: 'web_app' }
-            });
-            if (error) {
-                console.warn('Supabase auth log:', error.message);
-                return false;
-            }
-            return true;
-        } catch (e) {
-            console.warn('Supabase auth log failed:', e);
-            return false;
-        }
-    }
     // ===== Supabase activity logging with an IndexedDB offline queue =====
-    // Events are queued only when a cloud account is already authenticated.
-    // The user_id is captured at event time, so guest activity is never reassigned later.
+    // • Events are queued only when a cloud account is signed in; the user_id is fixed at the moment of the event, so a guest's events are never
+    //   assigned to anybody and the events of one account are never sent under another.
+    // • Every event has its own id (client_event_id) → a retry after a lost answer cannot create a duplicate (unique index in Supabase).
+    // • One flush at a time; all changes of the queue go through one lock, so no event is lost or sent twice.
     const SB_ACTIVITY_QUEUE_KEY = 'sb_activity_queue_v1';
-    let _sbActivityTimer = 0;
+    const SB_SDK_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0';
+    const SB_QUEUE_MAX = 500, SB_BATCH = 50, SB_MAX_TRIES = 8, SB_MAX_AGE_MS = 29 * 24 * 3600 * 1000;   // the server accepts events not older than 30 days
+    const SB_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    let _sbActivityTimer = 0, _sbLock = Promise.resolve(), _sbFlushing = false, _sbFlushAgain = false, _sbFlushTimer = 0, _sbRetryTimer = 0, _sbNoClientId = false;
+    function sbUuid() {
+        try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) { }
+        const b = new Uint8Array(16);
+        if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(b); else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+        b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+        const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+        return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+    }
+    function sbLocked(fn) { const run = _sbLock.then(fn, fn); _sbLock = run.then(() => { }, () => { }); return run; }   // queue changes one after another
     async function sbCurrentUserId() {
         const client = window.SANMARYNA_SUPABASE;
         if (!client) return null;
@@ -8121,52 +7931,94 @@
             return data && data.session && data.session.user ? data.session.user.id : null;
         } catch (e) { return null; }
     }
-    async function sbActivityLog(eventName, details = {}, eventType = 'activity') {
-        const client = window.SANMARYNA_SUPABASE;
-        if (!client) return false;
-        const userId = await sbCurrentUserId();
-        if (!userId) return false; // guest events are intentionally not queued
-        const safeDetails = details && typeof details === 'object' ? details : {};
+    async function sbEnqueue(userId, eventType, eventName, details) {
+        if (!userId) return false;                                                    // guest: nothing is recorded
+        let safe = details && typeof details === 'object' ? { ...details } : {};
+        safe.source = 'web_app';                                                      // the source is always the web app
+        try { if (JSON.stringify(safe).length > 3500) safe = { source: 'web_app', truncated: true }; } catch (e) { safe = { source: 'web_app' }; }
         const event = {
-            id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('evt_' + Date.now() + '_' + Math.random().toString(36).slice(2)),
-            user_id: userId,
-            event_type: eventType === 'change' ? 'change' : 'activity',
-            event_name: String(eventName).slice(0, 100),
-            details: { source: 'web_app', ...safeDetails },
-            created_at: new Date().toISOString()
+            id: sbUuid(), user_id: userId,
+            event_type: eventType === 'login' || eventType === 'change' ? eventType : 'activity',
+            event_name: String(eventName).slice(0, 100), details: safe, created_at: new Date().toISOString(), tries: 0
         };
         try {
-            const queue = await idbGet(SB_ACTIVITY_QUEUE_KEY) || [];
-            queue.push(event);
-            await idbSet(SB_ACTIVITY_QUEUE_KEY, queue.slice(-200));
-        } catch (e) {
-            console.warn('Could not save activity event locally:', e);
-            return false;
-        }
-        sbFlushActivityQueue();
+            await sbLocked(async () => {
+                const q = await idbGet(SB_ACTIVITY_QUEUE_KEY) || [];
+                q.push(event);
+                await idbSet(SB_ACTIVITY_QUEUE_KEY, q.slice(-SB_QUEUE_MAX));
+            });
+        } catch (e) { console.warn('Could not save activity event locally:', e); return false; }
+        sbScheduleFlush(800);                                                         // a short pause: several events go in one request
         return true;
+    }
+    async function sbActivityLog(eventName, details = {}, eventType = 'activity') {
+        if (!window.SANMARYNA_SUPABASE) return false;
+        const userId = await sbCurrentUserId();
+        if (!userId) return false;                                                    // guest events are intentionally not queued
+        return sbEnqueue(userId, eventType, eventName, details);
+    }
+    async function sbAuthLog(eventName, userId) {                                     // sign_in / sign_up / sign_out → category «login»
+        if (!window.SANMARYNA_SUPABASE) return false;
+        return sbEnqueue(userId || await sbCurrentUserId(), 'login', eventName, {});
+    }
+    function sbScheduleFlush(ms) { clearTimeout(_sbFlushTimer); _sbFlushTimer = setTimeout(sbFlushActivityQueue, ms); }
+    const sbIsNetErr = err => !!err && !err.code && /fetch|network|load failed|timeout|abort/i.test(String(err.message || ''));
+    const sbIsAuthErr = err => !!err && (err.code === 'PGRST301' || err.status === 401 || /jwt|token expired/i.test(String(err.message || '')));
+    const sbIsNoColumn = err => !!err && (err.code === 'PGRST204' || err.code === '42703' || /client_event_id/i.test(String(err.message || '')));
+    async function sbSendBatch(client, batch) {
+        const done = new Set(), rejected = new Set();
+        const row = e => {
+            const r = { user_id: e.user_id, event_type: e.event_type, event_name: e.event_name, details: e.details, created_at: e.created_at };
+            if (!_sbNoClientId && SB_UUID_RE.test(e.id)) r.client_event_id = e.id;
+            return r;
+        };
+        let { error } = await client.from('activity_logs').insert(batch.map(row));
+        if (error && sbIsNoColumn(error)) { _sbNoClientId = true; ({ error } = await client.from('activity_logs').insert(batch.map(row))); }   // the column is not created yet
+        if (!error) { batch.forEach(e => done.add(e.id)); return { done, rejected, stop: false }; }
+        if (sbIsNetErr(error) || sbIsAuthErr(error)) return { done, rejected, stop: true };           // try again later, nothing is lost
+        for (const e of batch) {                                                                       // a duplicate or a bad event inside the package: one by one
+            const r = await client.from('activity_logs').insert([row(e)]);
+            if (!r.error || r.error.code === '23505') { done.add(e.id); continue; }                    // 23505 = already stored → counts as sent
+            if (sbIsNetErr(r.error) || sbIsAuthErr(r.error)) return { done, rejected, stop: true };
+            rejected.add(e.id); console.warn('Supabase activity event rejected:', r.error.message);
+        }
+        return { done, rejected, stop: false };
     }
     async function sbFlushActivityQueue() {
         const client = window.SANMARYNA_SUPABASE;
         if (!client || !navigator.onLine) return;
+        if (_sbFlushing) { _sbFlushAgain = true; return; }                            // one flush at a time
+        _sbFlushing = true;
         try {
-            const userId = await sbCurrentUserId();
-            if (!userId) return;
-            const queue = await idbGet(SB_ACTIVITY_QUEUE_KEY) || [];
-            if (!queue.length) return;
-            // Only send events belonging to the currently signed-in user.
-            const mine = queue.filter(item => item && item.user_id === userId);
-            const retained = queue.filter(item => !item || item.user_id !== userId);
-            if (!mine.length) return;
-            const { error } = await client.from('activity_logs').insert(mine.map(({ id, created_at, user_id, event_type, event_name, details }) => ({
-                user_id, event_type, event_name, details, created_at
-            })));
-            if (error) {
-                console.warn('Supabase activity sync:', error.message);
-                return; // keep queued for the next retry
+            for (let round = 0; round < 40; round++) {
+                const userId = await sbCurrentUserId();
+                if (!userId) break;
+                const now = Date.now();
+                const batch = await sbLocked(async () => {                            // clean the queue and take the next package of THIS user
+                    const q = await idbGet(SB_ACTIVITY_QUEUE_KEY) || [];
+                    const keep = q.filter(e => e && e.user_id && now - Date.parse(e.created_at) < SB_MAX_AGE_MS && (e.tries || 0) < SB_MAX_TRIES);
+                    if (keep.length !== q.length) await idbSet(SB_ACTIVITY_QUEUE_KEY, keep);
+                    return keep.filter(e => e.user_id === userId).slice(0, SB_BATCH);
+                });
+                if (!batch.length) break;
+                const res = await sbSendBatch(client, batch);                         // the network work is done WITHOUT holding the lock
+                await sbLocked(async () => {                                          // remove only what was sent; new events stay
+                    const q = await idbGet(SB_ACTIVITY_QUEUE_KEY) || [], out = [];
+                    for (const e of q) {
+                        if (!e || res.done.has(e.id)) continue;
+                        if (res.rejected.has(e.id)) e.tries = (e.tries || 0) + 1;
+                        out.push(e);
+                    }
+                    await idbSet(SB_ACTIVITY_QUEUE_KEY, out);
+                });
+                if (res.stop) { clearTimeout(_sbRetryTimer); _sbRetryTimer = setTimeout(sbFlushActivityQueue, 30000); break; }
+                if (!res.done.size && !res.rejected.size) break;
             }
-            await idbSet(SB_ACTIVITY_QUEUE_KEY, retained);
         } catch (e) { console.warn('Supabase activity queue:', e); }
+        finally {
+            _sbFlushing = false;
+            if (_sbFlushAgain) { _sbFlushAgain = false; sbScheduleFlush(300); }       // something arrived while we were sending
+        }
     }
     function sbActivityInit() {
         const search = document.getElementById('searchInput');
@@ -8174,20 +8026,39 @@
             clearTimeout(_sbActivityTimer);
             const length = search.value.trim().length;
             if (length < 2) return;
-            _sbActivityTimer = setTimeout(() => {
-                const info = document.getElementById('searchInfo');
-                sbActivityLog('search_used', { query_length: length, result_text: info ? info.textContent.slice(0, 60) : '' });
-            }, 1200);
+            _sbActivityTimer = setTimeout(() => sbActivityLog('search_used', { query_length: length }), 1200);     // only the length: the text of the search is never sent
         });
         const mapSearch = document.getElementById('mapSearchInput');
         if (mapSearch) mapSearch.addEventListener('input', () => {
             clearTimeout(window._sbMapSearchTimer);
             const length = mapSearch.value.trim().length;
             if (length < 2) return;
-            window._sbMapSearchTimer = setTimeout(() => sbActivityLog('search_used', { source: 'map', query_length: length, search_type: 'map' }), 1200);
+            window._sbMapSearchTimer = setTimeout(() => sbActivityLog('search_used', { query_length: length, search_type: 'map' }), 1200);
         });
-        window.addEventListener('online', sbFlushActivityQueue);
+        window.addEventListener('online', () => { sbLoadSdkLater(); sbFlushActivityQueue(); });
         document.addEventListener('visibilitychange', () => { if (!document.hidden) sbFlushActivityQueue(); });
+    }
+    // The SDK did not load (the first visit without internet): load it once the network is back, create the client ONCE and start the auth.
+    let _sbSdkLoading = false, _sbAuthBound = false;
+    function sbEnsureClient() {
+        if (window.SANMARYNA_SUPABASE) return true;
+        try {
+            if (window.supabase && String(window.SANMARYNA_SUPABASE_URL).startsWith('https://') && String(window.SANMARYNA_SUPABASE_ANON_KEY).startsWith('sb_publishable_')) {
+                window.SANMARYNA_SUPABASE = window.supabase.createClient(window.SANMARYNA_SUPABASE_URL, window.SANMARYNA_SUPABASE_ANON_KEY,
+                    { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+                return true;
+            }
+        } catch (e) { console.warn('Supabase initialization failed:', e); }
+        return false;
+    }
+    function sbLoadSdkLater() {
+        if (window.SANMARYNA_SUPABASE || window.supabase || _sbSdkLoading || !navigator.onLine) return;
+        _sbSdkLoading = true;
+        const s = document.createElement('script');
+        s.src = SB_SDK_URL;
+        s.onload = async () => { _sbSdkLoading = false; if (sbEnsureClient()) { await sbAuthInit(); sbScheduleFlush(1000); } };
+        s.onerror = () => { _sbSdkLoading = false; };
+        document.head.appendChild(s);
     }
 
     async function sbAuthInit() {
@@ -8202,9 +8073,14 @@
             const { data, error } = await client.auth.getSession();
             if (error) throw error;
             sbAuthSetSession(data.session);
-            client.auth.onAuthStateChange((event, session) => {
-                sbAuthSetSession(session);
-            });
+            if (!_sbAuthBound) {                                                       // one listener only, however many times the init runs
+                _sbAuthBound = true;
+                client.auth.onAuthStateChange((event, session) => {
+                    sbAuthSetSession(session);                                         // keeps the screen in step with the session (also from another tab)
+                    if (session && session.user) setTimeout(sbFlushActivityQueue, 0);  // never call Supabase inside this callback — only schedule
+                });
+            }
+            if (data.session) sbScheduleFlush(1500);                                   // a restored session: send what was saved offline
         } catch (e) {
             sbAuthSetStatus('Could not connect to Supabase: ' + (e.message || 'unknown error'), true);
         }
@@ -8221,7 +8097,7 @@
             const { data, error } = await client.auth.signInWithPassword({ email, password });
             if (error) throw error;
             sbAuthSetSession(data.session);
-            await sbAuthLog('sign_in');
+            await sbAuthLog('sign_in', data.user && data.user.id);
             document.getElementById('sbAuthPassword').value = '';
             toast('Cloud account signed in');
         } catch (e) {
@@ -8242,7 +8118,7 @@
             if (error) throw error;
             if (data.session) {
                 sbAuthSetSession(data.session);
-                await sbAuthLog('sign_up');
+                await sbAuthLog('sign_up', data.user && data.user.id);
                 document.getElementById('sbAuthPassword').value = '';
                 toast('Cloud account created');
             } else {
@@ -8260,6 +8136,7 @@
         if (btn) btn.disabled = true;
         try {
             await sbAuthLog('sign_out');
+            await sbFlushActivityQueue();                                          // send it now, while the session is still there (offline: it waits in the queue)
             const { error } = await client.auth.signOut();
             if (error) throw error;
             sbAuthSetSession(null);
