@@ -2132,7 +2132,6 @@
 </div>
 
 <!-- FAB кнопка для мобільного -->
-<input type="file" id="importFile" accept=".json,application/json,text/plain" multiple style="display:none" onchange="importData(this)">
 <div id="mapOverlay">
     <div class="map-bar">
         <span class="map-bar-title">🗺 Map</span>
@@ -2179,12 +2178,6 @@
     <div class="settings-box">
         <div class="settings-bar"><span class="settings-gear" aria-hidden="true">⚙</span><button type="button" class="settings-close" onclick="closeSettings()" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
         <div class="settings-section">
-            <h3>Exchange file</h3>
-            <div class="set-note" id="localInfo"></div>
-            <div class="set-duo">
-                <button type="button" class="set-btn" onclick="settingsAction('export')">⬇ Export</button>
-                <button type="button" class="set-btn" onclick="settingsAction('import')">⬆ Import</button>
-            </div>
             <div class="set-duo">
                 <button type="button" class="set-btn" onclick="openShare()">🔗 Share</button>
                 <button type="button" class="set-btn" onclick="openQr()">▦ QR code</button>
@@ -2642,7 +2635,7 @@
                 if (!_warned) {
                     _warned = true;
                     const hint = await storageHint();
-                    alert('Could not save changes in browser (' + ((err && err.name) || 'error') + (err && err.message ? ': ' + err.message : '') + ').' + hint + ' Use «⚙ → Export» to keep changes.');
+                    alert('Could not save changes in this browser (' + ((err && err.name) || 'error') + (err && err.message ? ': ' + err.message : '') + ').' + hint + ' Please check available browser storage.');
                 }
             }
         };
@@ -5240,10 +5233,6 @@
             if (left > 0) await new Promise(r => setTimeout(r, left));
             hideWait(); stopWaitSound(); _runUpd = false;
         }
-    }
-    function settingsAction(kind) {
-        if (kind === 'export') exportData();
-        else if (kind === 'import') document.getElementById('importFile').click();
     }
     function testSounds() { playStamp(); setTimeout(playSnap, 950); }
     (function initSettings() {
