@@ -4318,7 +4318,9 @@
     // RLS on sanmaryna_places remains the final security boundary for every cloud write.
     function canEditCard(p) {
         try {
-            if (!p) return false;
+            // Offline permissions cannot be freshly verified against Supabase.
+            // Fail closed: browsing remains available, but edit/delete controls stay hidden.
+            if (!p || navigator.onLine === false) return false;
             if (_sbCardIsAdmin && _sbCardAccessUserId) return true;
             if (!_sbCardAccessUserId || !p.ownerId) return false;
             return String(p.ownerId) === String(_sbCardAccessUserId);
@@ -7820,6 +7822,10 @@
         const typesBtn = document.getElementById('manageTypesBtn');
         if (typesBtn) { typesBtn.hidden = !admin; if (admin) typesBtn.style.removeProperty('display'); else typesBtn.style.setProperty('display', 'none', 'important'); }
     }
+    // Re-render card actions when connectivity changes so offline mode never leaves stale edit/delete buttons visible.
+    window.addEventListener('offline', () => { if (stateReady) render(); });
+    window.addEventListener('online', () => { if (stateReady) render(); });
+
     function sbAuthSetStatus(message, isError = false) {
         const el = document.getElementById('sbAuthStatus');
         if (!el) return;
