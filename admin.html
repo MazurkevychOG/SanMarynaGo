@@ -29,15 +29,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
     <div class="muted">Статистика користувачів та журнал подій Supabase</div>
   </header>
 
-  <section class="panel" id="loginPanel">
-    <h2>Вхід адміністратора</h2>
-    <form id="loginForm" class="row">
-      <input id="email" type="email" autocomplete="username" placeholder="Email" required>
-      <input id="password" type="password" autocomplete="current-password" placeholder="Пароль" required>
-      <button id="loginBtn" type="submit">Увійти</button>
-    </form>
-    <div id="status" role="status">Підключення до Supabase…</div>
-  </section>
+  <div id="status" class="panel" role="status">Перевіряємо адміністративний доступ…</div>
 
   <section id="dashboard" class="hidden">
     <div class="panel">
@@ -144,11 +136,11 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
   async function showSession(session) {
     if (!session?.user) {
       currentUser = null; loadToken++;
-      $('loginPanel').classList.remove('hidden');
       $('dashboard').classList.add('hidden');
+      window.location.replace('./');
       return;
     }
-    $('loginPanel').classList.add('hidden');
+    $('status').classList.add('hidden');
     $('dashboard').classList.remove('hidden');
     $('who').textContent = session.user.email || 'Анонімний акаунт';
     await loadDashboard(session.user);
@@ -192,9 +184,9 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
     if (roleError) throw roleError;
     if (!role) {
       $('dashboard').classList.add('hidden');
-      $('loginPanel').classList.remove('hidden');
-      status('Доступ заборонено: цей акаунт не має ролі адміністратора.', true);
+      status('Доступ заборонено. Повернення на головну сторінку…', true);
       await client.auth.signOut();
+      window.location.replace('./');
       return;
     }
 
@@ -302,25 +294,12 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
     finally { if (my === evReq) $('moreBtn').disabled = false; }
   }
 
-  $('loginForm').addEventListener('submit', async ev => {
-    ev.preventDefault();
-    $('loginBtn').disabled = true;
-    try {
-      const { data, error } = await client.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
-      if (error) throw error;
-      $('password').value = '';
-      await showSession(data.session);
-    } catch (e) { status(e.message || 'Помилка входу', true); }
-    finally { $('loginBtn').disabled = false; }
-  });
   $('closeAdminBtn').addEventListener('click', () => {
     window.location.href = './';
   });
   $('logoutBtn').addEventListener('click', async () => {
     await client.auth.signOut();
-    $('dashboard').classList.add('hidden');
-    $('loginPanel').classList.remove('hidden');
-    status('Ви вийшли з облікового запису.');
+    window.location.replace('./');
   });
   $('refreshBtn').addEventListener('click', async () => {
     $('refreshBtn').disabled = true;
