@@ -598,6 +598,9 @@
         .app-brand .mobile-title, .app-brand .app-brand-title { font-size: 17px; font-weight: 800; color: #2c3e50; white-space: nowrap; letter-spacing: -0.2px; }
         .app-user { font-size: 12px; font-weight: 600; color: #718096; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
         .app-user[hidden] { display: none; }
+        /* Коли ім'я задане, вхід у профіль — через ім'я під назвою застосунку */
+        body:not(.no-user) .mobile-header .btn-profile,
+        body:not(.no-user) .top-controls .btn-profile { display: none !important; }
         .app-urow { display: flex; align-items: center; gap: 3px; min-width: 0; margin-top: 2px; overflow: hidden; }
         .app-urow .app-user { margin-top: 0; min-width: 0; }
         .app-urow .app-pin { flex: none; font-size: 11px; line-height: 1; }
