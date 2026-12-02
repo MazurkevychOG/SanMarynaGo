@@ -2261,7 +2261,14 @@
                     <button type="button" class="pf-btn blue" id="sbSignInBtn" onclick="sbSignIn()">Sign in</button>
                     <button type="button" class="pf-btn" id="sbSignUpBtn" onclick="sbSignUp()">Create account</button>
                 </div>
+                <button type="button" class="pf-btn" id="sbForgotPasswordBtn" onclick="sbRequestPasswordReset()" style="margin-top:9px">Forgot password?</button>
                 <div class="set-note" style="margin:10px 0 0">Cloud account is separate from the local profile below. Signing in does not move, replace or upload your existing routes and settings.</div>
+            </div>
+            <div id="sbPasswordRecoveryBox" hidden>
+                <div class="set-note" style="margin:0 0 10px">Choose a new password for your cloud account.</div>
+                <label class="pf-field"><span>New password</span><input class="pf-input" id="sbNewPassword" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters"></label>
+                <label class="pf-field"><span>Confirm new password</span><input class="pf-input" id="sbNewPasswordConfirm" type="password" minlength="8" autocomplete="new-password" placeholder="Repeat new password"></label>
+                <button type="button" class="pf-btn blue" id="sbSaveNewPasswordBtn" onclick="sbCompletePasswordRecovery()">Save new password</button>
             </div>
             <div id="sbAuthLoggedIn" hidden>
                 <div class="pf-user-row"><span class="pf-user-name" id="sbAuthUserEmail"></span><button type="button" class="pf-out" onclick="sbSignOut()">Sign out</button></div>
@@ -8373,6 +8380,15 @@
                 _sbAuthBound = true;
                 client.auth.onAuthStateChange((event, session) => {
                     sbAuthSetSession(session);                                         // keeps the screen in step with the session (also from another tab)
+                    if (event === 'PASSWORD_RECOVERY') {
+                        const loginBox = document.getElementById('sbAuthLoggedOut');
+                        const loggedInBox = document.getElementById('sbAuthLoggedIn');
+                        const recoveryBox = document.getElementById('sbPasswordRecoveryBox');
+                        if (loginBox) loginBox.hidden = true;
+                        if (loggedInBox) loggedInBox.hidden = true;
+                        if (recoveryBox) recoveryBox.hidden = false;
+                        sbAuthSetStatus('Enter and confirm your new password.');
+                    }
                     if (session && session.user) setTimeout(sbFlushActivityQueue, 0);  // never call Supabase inside this callback — only schedule
                 });
             }
@@ -8380,6 +8396,47 @@
         } catch (e) {
             sbAuthSetStatus('Could not connect to Supabase: ' + (e.message || 'unknown error'), true);
         }
+    }
+    async function sbRequestPasswordReset() {
+        const client = window.SANMARYNA_SUPABASE;
+        if (!client) { sbAuthSetStatus('Supabase is not initialized.', true); return; }
+        const email = document.getElementById('sbAuthEmail').value.trim();
+        if (!email) { sbAuthSetStatus('Enter your email address first.', true); document.getElementById('sbAuthEmail').focus(); return; }
+        const btn = document.getElementById('sbForgotPasswordBtn');
+        if (btn) btn.disabled = true;
+        try {
+            const redirectTo = window.location.origin + window.location.pathname + '?password_recovery=1';
+            const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo });
+            if (error) throw error;
+            sbAuthSetStatus('If an account exists for this email, a password reset link has been sent. Check your inbox and spam folder.');
+        } catch (e) {
+            sbAuthSetStatus('Could not send password reset email: ' + (e.message || 'unknown error'), true);
+        } finally { if (btn) btn.disabled = false; }
+    }
+    async function sbCompletePasswordRecovery() {
+        const client = window.SANMARYNA_SUPABASE;
+        if (!client) { sbAuthSetStatus('Supabase is not initialized.', true); return; }
+        const password = document.getElementById('sbNewPassword').value;
+        const confirm = document.getElementById('sbNewPasswordConfirm').value;
+        if (password.length < 8) { sbAuthSetStatus('Password must contain at least 8 characters.', true); return; }
+        if (password !== confirm) { sbAuthSetStatus('The passwords do not match.', true); return; }
+        const btn = document.getElementById('sbSaveNewPasswordBtn');
+        if (btn) btn.disabled = true;
+        try {
+            const { error } = await client.auth.updateUser({ password });
+            if (error) throw error;
+            document.getElementById('sbNewPassword').value = '';
+            document.getElementById('sbNewPasswordConfirm').value = '';
+            const recoveryBox = document.getElementById('sbPasswordRecoveryBox');
+            const loggedInBox = document.getElementById('sbAuthLoggedIn');
+            if (recoveryBox) recoveryBox.hidden = true;
+            if (loggedInBox) loggedInBox.hidden = false;
+            sbAuthSetStatus('Password updated successfully. You can now sign in with your new password.');
+            toast('Password updated');
+            await client.auth.signOut();
+        } catch (e) {
+            sbAuthSetStatus('Could not update password: ' + (e.message || 'unknown error'), true);
+        } finally { if (btn) btn.disabled = false; }
     }
     async function sbSignIn() {
         const client = window.SANMARYNA_SUPABASE;
