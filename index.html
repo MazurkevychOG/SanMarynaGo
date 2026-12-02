@@ -8463,7 +8463,21 @@
                 const localById = new Map(localList.map(p => [String(p.id), p]));
                 places = cat.map(cp => {
                     const lp = localById.get(String(cp.id));
-                    return lp && lp.dirty ? lp : cp;
+                    if (!lp) return cp;
+                    if (lp.dirty) return lp;
+                    // Cloud remains authoritative, but reuse matching local Base64 media
+                    // copies so previously cached photos remain available offline.
+                    if (Array.isArray(lp.media) && Array.isArray(cp.media) && lp.media.length === cp.media.length) {
+                        const media = cp.media.map((cm, i) => {
+                            const lm = lp.media[i];
+                            if (!lm || !cm) return cm;
+                            const localCloudData = lm._cloudData || lm.data;
+                            const localCloudThumb = lm._cloudThumb || lm.thumb;
+                            return localCloudData === cm.data && (localCloudThumb || '') === (cm.thumb || '') ? lm : cm;
+                        });
+                        return { ...cp, media };
+                    }
+                    return cp;
                 });
                 const cloudIds = new Set(cat.map(p => String(p.id)));
                 for (const lp of localList) {
