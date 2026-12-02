@@ -2172,6 +2172,12 @@
 <div id="settingsPage" class="settings-page" role="dialog" aria-label="Settings">
     <div class="settings-box">
         <div class="settings-bar"><span class="settings-gear" aria-hidden="true">⚙</span><button type="button" class="settings-close" onclick="closeSettings()" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+        <div class="settings-section" id="accountNameSettings" hidden>
+            <h3>Account name</h3>
+            <label class="pf-field"><span>Name shown on the site</span><input class="pf-input" id="sbSettingsDisplayName" type="text" maxlength="60" autocomplete="nickname" placeholder="Your display name"></label>
+            <button type="button" class="pf-btn blue" id="sbSaveDisplayNameBtn" onclick="sbSaveDisplayName()">💾 Save name</button>
+            <div class="set-note" id="sbDisplayNameStatus" style="margin:8px 0 0">This name is saved to your cloud account.</div>
+        </div>
         <div class="settings-section">
             <div class="set-duo">
                 <button type="button" class="set-btn" onclick="openShare()">🔗 Share</button>
@@ -7823,6 +7829,8 @@
     // ===== Supabase cloud authentication (separate from browser-local profiles) =====
     function updatePermissionUI() {
         const loggedIn = !!_sbCardAccessUserId;
+        const nameSettings = document.getElementById('accountNameSettings');
+        if (nameSettings) nameSettings.hidden = !loggedIn;
         const admin = loggedIn && !!_sbCardIsAdmin;
         ['fabBtn', 'deskAddBtn'].forEach(id => {
             const el = document.getElementById(id); if (!el) return;
@@ -7859,6 +7867,10 @@
         if (inn) inn.hidden = !loggedIn;
         const email = document.getElementById('sbAuthUserEmail');
         if (email) email.textContent = loggedIn ? (session.user.email || 'Anonymous account') : '';
+        const nameInput = document.getElementById('sbSettingsDisplayName');
+        if (nameInput) nameInput.value = loggedIn ? String((session.user.user_metadata || {}).display_name || '') : '';
+        const nameStatus = document.getElementById('sbDisplayNameStatus');
+        if (nameStatus) nameStatus.textContent = 'This name is saved to your cloud account.';
         if (loggedIn) sbAuthSetStatus('Cloud account connected');
         else if (window.SANMARYNA_SUPABASE) sbAuthSetStatus('Not signed in to a cloud account');
         const userId = loggedIn ? String(session.user.id || '') : null;
@@ -8205,6 +8217,29 @@
             sbAuthSetStatus(e.message || 'Registration failed.', true);
         } finally { btn.disabled = false; }
     }
+    async function sbSaveDisplayName() {
+        const client = window.SANMARYNA_SUPABASE;
+        const input = document.getElementById('sbSettingsDisplayName');
+        const btn = document.getElementById('sbSaveDisplayNameBtn');
+        const status = document.getElementById('sbDisplayNameStatus');
+        if (!client || !_sbCardAccessUserId) { if (status) status.textContent = 'Sign in to change your account name.'; return; }
+        const displayName = input ? input.value.trim().replace(/\\s+/g, ' ') : '';
+        if (!displayName) { if (status) status.textContent = 'Enter a name.'; if (input) input.focus(); return; }
+        if (displayName.length > 60) { if (status) status.textContent = 'Name must be 60 characters or fewer.'; return; }
+        if (btn) btn.disabled = true;
+        if (status) status.textContent = 'Saving…';
+        try {
+            const { data, error } = await client.auth.updateUser({ data: { display_name: displayName } });
+            if (error) throw error;
+            if (data && data.user) sbAuthSetSession({ user: data.user });
+            sbActivityLog('account_display_name_updated', { fields: ['display_name'] }, 'change');
+            if (status) status.textContent = 'Name saved successfully.';
+            toast('Account name updated');
+        } catch (e) {
+            if (status) status.textContent = 'Could not save name: ' + (e.message || 'unknown error');
+        } finally { if (btn) btn.disabled = false; }
+    }
+
     async function sbSignOut() {
         const client = window.SANMARYNA_SUPABASE;
         if (!client) return;
