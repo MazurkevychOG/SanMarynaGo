@@ -6,7 +6,7 @@
  *  • map tiles and CDN files (Leaflet…): the saved copy first, refreshed in the background.
  *  • the check «is there a new version?» (index.html?_=…) always goes to the network, it is never cached.
  */
-const APP_CACHE = 'smg-app-v2';        // index.html (the program)
+const APP_CACHE = 'smg-app-v3';        // index.html (the program)
 const DATA_CACHE = 'smg-data-v2';      // data, photos, other files of the site
 const TILE_CACHE = 'smg-tiles-v2';     // map tiles (images of other sites)
 const CDN_CACHE = 'smg-cdn-v2';        // scripts / styles of other sites
@@ -16,8 +16,17 @@ const INDEX_URL = new URL('index.html', self.registration.scope).href;
 self.addEventListener('install', event => {
     event.waitUntil((async () => {
         const c = await caches.open(APP_CACHE);
-        if (!(await c.match(INDEX_URL))) {                  // the very first install: remember the current program once
-            try { await c.put(INDEX_URL, await fetch(new Request(INDEX_URL, { cache: 'reload' }))); } catch (e) { }
+        // Always seed a new app cache from a uniquely versioned network request.
+        // This prevents an older cached index.html from surviving a code update.
+        try {
+            const fresh = await fetch(new Request(INDEX_URL + '?sw_install=' + Date.now(), { cache: 'no-store' }));
+            if (fresh && fresh.ok) await c.put(INDEX_URL, fresh);
+        } catch (e) { }
+        if (!(await c.match(INDEX_URL))) {
+            try {
+                const fallback = await fetch(new Request(INDEX_URL, { cache: 'reload' }));
+                if (fallback && fallback.ok) await c.put(INDEX_URL, fallback);
+            } catch (e) { }
         }
         await self.skipWaiting();
     })());
