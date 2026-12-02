@@ -7970,6 +7970,8 @@
         else if (window.SANMARYNA_SUPABASE) sbAuthSetStatus('Not signed in to a cloud account');
         const userId = loggedIn ? String(session.user.id || '') : null;
         window.__SANMARYNA_AUTH_USER = loggedIn ? session.user : null;
+        // Refresh the visible site name immediately when the cloud account changes or signs out.
+        pfRefreshHeader(null);
         if (!userId) {
             _sbCardAccessUserId = null;
             _sbCardIsAdmin = false;
