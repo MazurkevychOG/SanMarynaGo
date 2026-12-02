@@ -5186,7 +5186,7 @@
         });
         window.addEventListener('load', async () => {
             try {
-                const reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+                const reg = await navigator.serviceWorker.register('sw.js?v=20261202-3', { updateViaCache: 'none' });
                 // Force an update check instead of waiting for the browser's periodic check.
                 await reg.update();
             } catch (err) { console.warn('Service worker:', err); }
