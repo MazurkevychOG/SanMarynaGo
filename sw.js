@@ -89,6 +89,8 @@ self.addEventListener('fetch', event => {
     const req = event.request;
     if (req.method !== 'GET' || req.headers.has('range')) return;
     const url = new URL(req.url);
+    // Browser extensions may issue chrome-extension:// requests; Cache API accepts only HTTP(S).
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
     if (url.origin === self.location.origin) {
         if (url.pathname.endsWith('/sw.js')) return;
         const isIndex = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
