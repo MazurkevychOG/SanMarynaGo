@@ -3910,7 +3910,7 @@
         return media;
     }
     function sbStoragePathFromUrl(value) {
-        if (typeof value !== 'string' || !/^https?:\\/\\//i.test(value)) return null;
+        if (typeof value !== 'string' || !(value.startsWith('https://') || value.startsWith('http://'))) return null;
         try {
             const u = new URL(value);
             const marker = '/storage/v1/object/public/' + SB_MEDIA_BUCKET + '/';
@@ -3950,12 +3950,15 @@
         const source = card.source || 'user';
         const ownerId = source === 'user' ? (card.ownerId || userId) : null;
         if (source === 'user' && ownerId !== userId && !_sbCardIsAdmin) throw new Error('Можна змінювати лише власні картки.');
-        // Спершу створюємо/оновлюємо рядок картки: Storage RLS перевіряє власника саме через нього.
-        const initialPayload = sbCardPayload({ ...card, media: [] });
-        const { error: initialError } = await client.from('sanmaryna_places').upsert({
-            id: String(card.id), source, owner_id: ownerId, payload: initialPayload
-        }, { onConflict: 'id' });
-        if (initialError) throw initialError;
+        // Для нової картки спершу створюємо рядок: Storage RLS перевіряє власника саме через нього.
+        // Для існуючої картки не перезаписуємо payload до успішного завантаження нових медіафайлів.
+        if (card._wasNew) {
+            const initialPayload = sbCardPayload({ ...card, media: [] });
+            const { error: initialError } = await client.from('sanmaryna_places').upsert({
+                id: String(card.id), source, owner_id: ownerId, payload: initialPayload
+            }, { onConflict: 'id' });
+            if (initialError) throw initialError;
+        }
         const media = await sbPrepareCardMedia(client, card);
         const payload = sbCardPayload({ ...card, media });
         const { error } = await client.from('sanmaryna_places').upsert({
