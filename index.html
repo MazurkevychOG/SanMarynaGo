@@ -7573,6 +7573,11 @@
             _cloudProfileApplying = true;
             usersPersist();
             _cloudProfileApplying = false;
+            // Оновлюємо ім'я в шапці одразу після отримання хмарного профілю,
+            // навіть якщо основний інтерфейс ще завершує ініціалізацію.
+            pfRefreshHeader(merged);
+            const headerNameInput = document.getElementById('sbSettingsDisplayName');
+            if (headerNameInput && metaName) headerNameInput.value = metaName;
             if (stateReady) { applyUserSettings(); pfFillForm(); }
             const { error: saveError } = await client.from('user_profiles').upsert({
                 user_id: userId,
