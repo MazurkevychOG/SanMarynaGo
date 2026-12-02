@@ -5184,7 +5184,20 @@
     //document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - _lastAppCheck > 30000) checkAppUpdate(false); });
     // Офлайн-режим: service worker (файл sw.js поруч з index.html) — спершу мережа (свіжа версія з GitHub), без інтернету — кеш
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-        window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(err => console.warn('Service worker:', err)); });
+        let _swPageReloaded = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+            // A newly activated worker now controls this page. Reload once to show its fresh app shell.
+            if (_swPageReloaded) return;
+            _swPageReloaded = true;
+            window.location.reload();
+        });
+        window.addEventListener('load', async () => {
+            try {
+                const reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+                // Force an update check instead of waiting for the browser's periodic check.
+                await reg.update();
+            } catch (err) { console.warn('Service worker:', err); }
+        });
     }
 
     // ===== Очікування під час Update: змійка + звук із файлу =====
