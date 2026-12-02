@@ -3860,7 +3860,14 @@
         const payload = { ...card, dirty: false };
         delete payload.selected; delete payload.order; delete payload.ownerId;
         delete payload.source; delete payload._at; delete payload.mediaKey; delete payload._wasNew; delete payload._previousMedia;
-        if (Array.isArray(payload.media)) payload.media = payload.media.map(m => m && typeof m === 'object' ? { ...m } : m);
+        if (Array.isArray(payload.media)) payload.media = payload.media.map(m => {
+            if (!m || typeof m !== 'object') return m;
+            const copy = { ...m };
+            if (copy._cloudData) copy.data = copy._cloudData;
+            if (copy._cloudThumb) copy.thumb = copy._cloudThumb;
+            delete copy._cloudData; delete copy._cloudThumb;
+            return copy;
+        });
         return payload;
     }
     function sbMediaExtension(type) {
@@ -3874,7 +3881,7 @@
         if (t === 'video/mp4') return 'mp4';
         return t.startsWith('video/') ? 'mp4' : 'jpg';
     }
-    async function sbUploadDataUrl(client, cardId, dataUrl, type, suffix) {
+    async function sbUploadDataUrl(client, cardId, dataUrl, type, suffix, uploadedPaths) {
         if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) return dataUrl;
         const blob = await fetch(dataUrl).then(r => {
             if (!r.ok) throw new Error('Не вдалося прочитати медіафайл.');
@@ -3889,21 +3896,22 @@
             cacheControl: '31536000'
         });
         if (error) throw error;
+        if (Array.isArray(uploadedPaths)) uploadedPaths.push(path);
         const { data } = client.storage.from(SB_MEDIA_BUCKET).getPublicUrl(path);
         if (!data || !data.publicUrl) throw new Error('Supabase не повернув публічне посилання на файл.');
         return data.publicUrl;
     }
-    async function sbPrepareCardMedia(client, card) {
+    async function sbPrepareCardMedia(client, card, uploadedPaths) {
         const media = [];
         for (let i = 0; i < (card.media || []).length; i++) {
             const item = card.media[i];
             if (!item || typeof item !== 'object') { media.push(item); continue; }
             const m = { ...item };
             if (typeof m.data === 'string' && m.data.startsWith('data:')) {
-                m.data = await sbUploadDataUrl(client, card.id, m.data, m.type, 'original_' + i);
+                m._cloudData = m._cloudData || await sbUploadDataUrl(client, card.id, m.data, m.type, 'original_' + i, uploadedPaths);
             }
             if (typeof m.thumb === 'string' && m.thumb.startsWith('data:')) {
-                m.thumb = await sbUploadDataUrl(client, card.id, m.thumb, 'image/jpeg', 'thumb_' + i);
+                m._cloudThumb = m._cloudThumb || await sbUploadDataUrl(client, card.id, m.thumb, 'image/jpeg', 'thumb_' + i, uploadedPaths);
             }
             media.push(m);
         }
@@ -3959,12 +3967,30 @@
             }, { onConflict: 'id' });
             if (initialError) throw initialError;
         }
-        const media = await sbPrepareCardMedia(client, card);
-        const payload = sbCardPayload({ ...card, media });
-        const { error } = await client.from('sanmaryna_places').upsert({
-            id: String(card.id), source, owner_id: ownerId, payload
-        }, { onConflict: 'id' });
-        if (error) throw error;
+        const uploadedPaths = [];
+        let media;
+        try {
+            media = await sbPrepareCardMedia(client, card, uploadedPaths);
+            const payload = sbCardPayload({ ...card, media });
+            const { error } = await client.from('sanmaryna_places').upsert({
+                id: String(card.id), source, owner_id: ownerId, payload
+            }, { onConflict: 'id' });
+            if (error) throw error;
+        } catch (e) {
+            // Якщо завантаження або запис картки не вдався, прибираємо лише файли,
+            // створені саме цією невдалою спробою. Локальні Base64-копії не чіпаємо.
+            if (uploadedPaths.length) {
+                try { await sbRemoveMediaFiles(client, uploadedPaths); }
+                catch (cleanupError) { console.warn('Failed upload cleanup:', cleanupError); }
+            }
+            if (card._wasNew) {
+                try {
+                    await client.from('sanmaryna_places').delete()
+                        .eq('id', String(card.id)).eq('source', 'user').eq('owner_id', userId);
+                } catch (cleanupError) { console.warn('Empty card cleanup failed:', cleanupError); }
+            }
+            throw e;
+        }
         const retained = new Set();
         for (const m of media) {
             if (m && typeof m === 'object') {
@@ -3987,6 +4013,9 @@
         }
         const live = places.find(p => String(p.id) === String(card.id));
         if (live) {
+            // Зберігаємо Base64 у локальному кеші для офлайн-режиму, але додаємо
+            // URL хмарних копій, щоб під час наступного збереження не завантажувати їх повторно.
+            live.media = media;
             live.source = source; live.ownerId = ownerId || undefined; live.dirty = false;
             persistPlaces(true);
         }
