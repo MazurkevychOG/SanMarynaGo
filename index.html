@@ -774,6 +774,9 @@
         .pf-field > span { display: block; font-size: 13px; color: #718096; margin-bottom: 4px; }
         .pf-input { width: 100%; box-sizing: border-box; padding: 12px; font-size: 16px; border: 1px solid #cbd5e0; border-radius: 10px; background: #fff; color: #2d3748; }
         .pf-input:focus { outline: none; border-color: #4285F4; box-shadow: 0 0 0 3px rgba(66,133,244,.2); }
+        .pf-password-wrap { position: relative; display: flex; align-items: center; }
+        .pf-password-wrap .pf-input { padding-right: 48px; }
+        .pf-password-toggle { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; border: 0; border-radius: 8px; background: transparent; color: #64748b; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 19px; }
         .pf-grid { display: grid; grid-template-columns: 1fr 1fr 90px; gap: 10px; }
         .pf-grid .pf-field { margin-bottom: 0; }
         .pf-btn { display: flex; width: 100%; justify-content: center; align-items: center; gap: 6px; padding: 13px; margin-top: 12px; border: none; border-radius: 10px; font-size: 16px; font-weight: 600; color: #fff; background: #27ae60; cursor: pointer; }
@@ -2238,8 +2241,9 @@
             <h3>Account (cloud)</h3>
             <div id="sbAuthStatus" class="set-note" style="margin:0 0 10px">Checking Supabase connection…</div>
             <div id="sbAuthLoggedOut">
+                <label class="pf-field"><span>Display name</span><input class="pf-input" id="sbAuthDisplayName" type="text" maxlength="60" autocomplete="nickname" placeholder="Name shown on the site"></label>
                 <label class="pf-field"><span>Email</span><input class="pf-input" id="sbAuthEmail" type="email" maxlength="254" autocomplete="email" placeholder="name@example.com"></label>
-                <label class="pf-field"><span>Password</span><input class="pf-input" id="sbAuthPassword" type="password" minlength="6" autocomplete="current-password" placeholder="At least 6 characters"></label>
+                <label class="pf-field"><span>Password</span><div class="pf-password-wrap"><input class="pf-input" id="sbAuthPassword" type="password" minlength="6" autocomplete="current-password" placeholder="At least 6 characters"><button type="button" class="pf-password-toggle" id="sbAuthPasswordToggle" onclick="sbToggleAuthPassword()" aria-label="Show password" title="Show password">👁</button></div></label>
                 <div style="display:flex;gap:8px;flex-wrap:wrap">
                     <button type="button" class="pf-btn blue" id="sbSignInBtn" onclick="sbSignIn()">Sign in</button>
                     <button type="button" class="pf-btn" id="sbSignUpBtn" onclick="sbSignUp()">Create account</button>
@@ -8137,6 +8141,22 @@
             sbAuthSetStatus('Could not update password: ' + (e.message || 'unknown error'), true);
         } finally { if (btn) btn.disabled = false; }
     }
+    function sbToggleAuthPassword() {
+        const input = document.getElementById('sbAuthPassword');
+        const button = document.getElementById('sbAuthPasswordToggle');
+        if (!input || !button) return;
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        button.textContent = show ? '🙈' : '👁';
+        button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        button.title = show ? 'Hide password' : 'Show password';
+    }
+    (function bindAuthEnterKey() {
+        const password = document.getElementById('sbAuthPassword');
+        if (password) password.addEventListener('keydown', e => {
+            if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sbSignIn(); }
+        });
+    })();
     async function sbSignIn() {
         const client = window.SANMARYNA_SUPABASE;
         if (!client) { sbAuthSetStatus('Supabase is not initialized.', true); return; }
@@ -8159,14 +8179,17 @@
     async function sbSignUp() {
         const client = window.SANMARYNA_SUPABASE;
         if (!client) { sbAuthSetStatus('Supabase is not initialized.', true); return; }
+        const displayName = document.getElementById('sbAuthDisplayName').value.trim().replace(/\s+/g, ' ');
         const email = document.getElementById('sbAuthEmail').value.trim();
         const password = document.getElementById('sbAuthPassword').value;
+        if (!displayName) { sbAuthSetStatus('Enter the name to display on the site.', true); document.getElementById('sbAuthDisplayName').focus(); return; }
+        if (displayName.length > 60) { sbAuthSetStatus('Display name must be 60 characters or fewer.', true); return; }
         if (!email || !password) { sbAuthSetStatus('Enter email and password.', true); return; }
         if (password.length < 6) { sbAuthSetStatus('Password must contain at least 6 characters.', true); return; }
         const btn = document.getElementById('sbSignUpBtn');
         btn.disabled = true;
         try {
-            const { data, error } = await client.auth.signUp({ email, password });
+            const { data, error } = await client.auth.signUp({ email, password, options: { data: { display_name: displayName } } });
             if (error) throw error;
             if (data.session) {
                 sbAuthSetSession(data.session);
