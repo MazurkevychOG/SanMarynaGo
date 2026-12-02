@@ -2181,9 +2181,6 @@
         <div class="settings-section">
             <h3>Exchange file</h3>
             <div class="set-note" id="localInfo"></div>
-            <button type="button" class="set-btn" id="updDataBtn" onclick="settingsAction('update')">⟳ Update Data <span class="upd-new">new</span></button>
-            <button type="button" class="set-btn" id="updSoftBtn" onclick="settingsAction('software')">⟳ Update Software <span class="upd-new">new</span></button>
-            <div class="set-note" id="appVersion" style="text-align:center;margin-top:6px;">v.</div>
             <div class="set-duo">
                 <button type="button" class="set-btn" onclick="settingsAction('export')">⬇ Export</button>
                 <button type="button" class="set-btn" onclick="settingsAction('import')">⬆ Import</button>
@@ -5096,22 +5093,8 @@
         } finally { _updating = false; }
     }
     // Версія = місцевий час (де ви зараз) останнього оновлення чи зміни: Update, додавання, редагування, видалення, порядок, імпорт.
-    const VER_KEY = 'appVersionTs';
-    function touchVersion() {
-        try { localStorage.setItem(VER_KEY, String(Date.now())); } catch (e) { }
-        refreshAppVersion();
-    }
-    function refreshAppVersion() {
-        const el = document.getElementById('appVersion');
-        if (!el) return;
-        let ts = NaN;
-        try { ts = Number(localStorage.getItem(VER_KEY)); } catch (e) { }
-        const d = ts > 0 ? new Date(ts) : new Date(document.lastModified);   // ще не було змін — час файлу
-        if (Number.isNaN(d.getTime())) { el.textContent = 'v.'; return; }
-        const pad = n => String(n).padStart(2, '0');
-        el.textContent = `v.${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}.${pad(d.getMinutes())}.${pad(d.getSeconds())}`;
-    }
-    function openSettings() { closeCtx(); refreshLocalInfo(); refreshAppVersion(); document.body.classList.add('settings-open'); }
+    function touchVersion() { /* версія застосунку більше не відображається в налаштуваннях */ }
+    function openSettings() { closeCtx(); refreshLocalInfo(); document.body.classList.add('settings-open'); }
     function closeSettings() { document.body.classList.remove('settings-open'); }
 
     // ===== Оновлення самого додатку з обходом кешу =====
@@ -5246,9 +5229,7 @@
         }
     }
     function settingsAction(kind) {
-        if (kind === 'update') runUpdate();
-        else if (kind === 'software') runSoftwareUpdate();
-        else if (kind === 'export') exportData();
+        if (kind === 'export') exportData();
         else if (kind === 'import') document.getElementById('importFile').click();
     }
     function testSounds() { playStamp(); setTimeout(playSnap, 950); }
