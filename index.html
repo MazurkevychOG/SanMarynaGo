@@ -7542,7 +7542,7 @@
                 .select('profile_data,updated_at').eq('user_id', userId).maybeSingle();
             if (error) throw error;
             const m = usersAll();
-            const metaName = String((window.__SANMARYNA_AUTH_USER && window.__SANMARYNA_AUTH_USER.user_metadata || {}).display_name || '').trim().replace(/\\s+/g, ' ');
+            const metaName = String((window.__SANMARYNA_AUTH_USER && window.__SANMARYNA_AUTH_USER.user_metadata || {}).display_name || '').trim().replace(/\s+/g, ' ');
             let localId = curUserId() || ANON;
             if (localId === ANON && metaName) {
                 const found = Object.keys(m).find(k => k !== ANON && userKey(m[k].name) === userKey(metaName));
@@ -7550,7 +7550,10 @@
             }
             let local = m[localId] || newUserRec(localId, '');
             const remote = data && data.profile_data && typeof data.profile_data === 'object' ? data.profile_data : null;
-            let merged = remote ? mergeUserRec(local, { ...remote, updated: data.updated_at }) : { ...local };
+            // mergeUserRec historically allows a one-day timestamp tolerance for date-only records;
+            // shift this precise timestamp back one day so cloud-vs-local comparison is exact.
+            const cloudUpdatedForMerge = data && data.updated_at ? new Date(Date.parse(data.updated_at) - 864e5).toISOString() : '';
+            let merged = remote ? mergeUserRec(local, { ...remote, updated: cloudUpdatedForMerge }) : { ...local };
             if (!merged.name && metaName) merged.name = metaName;
             if (localId === ANON && merged.name) {
                 let targetId = Object.keys(m).find(k => k !== ANON && userKey(m[k].name) === userKey(merged.name));
