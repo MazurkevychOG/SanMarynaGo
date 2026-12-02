@@ -3859,7 +3859,7 @@
     function sbCardPayload(card) {
         const payload = { ...card, dirty: false };
         delete payload.selected; delete payload.order; delete payload.ownerId;
-        delete payload.source; delete payload._at; delete payload.mediaKey; delete payload._wasNew;
+        delete payload.source; delete payload._at; delete payload.mediaKey; delete payload._wasNew; delete payload._previousMedia;
         if (Array.isArray(payload.media)) payload.media = payload.media.map(m => m && typeof m === 'object' ? { ...m } : m);
         return payload;
     }
@@ -3936,7 +3936,7 @@
                 limit: 100, offset, sortBy: { column: 'name', order: 'asc' }
             });
             if (error) throw error;
-            const files = (data || []).filter(x => x && x.name && !x.id && !x.metadata?.isDirectory);
+            const files = (data || []).filter(x => x && x.name && (x.id || x.metadata));
             paths.push(...files.map(x => folder + '/' + x.name));
             if (!data || data.length < 100) break;
             offset += data.length;
