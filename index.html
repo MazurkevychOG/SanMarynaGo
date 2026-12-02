@@ -3854,15 +3854,66 @@
         try { if (navigator.vibrate) navigator.vibrate([12, 40, 14]); } catch (e) { }
     }
 
+    // ===== Запис карток у Supabase =====
+    function sbCardPayload(card) {
+        const payload = { ...card, dirty: false };
+        delete payload.selected; delete payload.order; delete payload.ownerId;
+        delete payload.source; delete payload._at; delete payload.mediaKey;
+        if (Array.isArray(payload.media)) {
+            payload.media = payload.media.map(m => {
+                if (!m || typeof m !== 'object') return m;
+                if (typeof m.data === 'string' && m.data.startsWith('data:')) {
+                    throw new Error('Фото або відео ще не можна синхронізувати: Supabase Storage буде підключено окремим етапом. Видаліть локальні файли з картки або зачекайте наступного оновлення.');
+                }
+                return { ...m };
+            });
+        }
+        return payload;
+    }
+    async function sbSaveCardToCloud(card) {
+        const client = window.SANMARYNA_SUPABASE;
+        const userId = await sbCurrentUserId();
+        if (!client || !userId) throw new Error('Потрібно увійти до хмарного облікового запису Supabase.');
+        const source = card.source || (card.ownerId ? 'user' : 'user');
+        const ownerId = source === 'user' ? (card.ownerId || userId) : null;
+        if (source === 'user' && ownerId !== userId && !_sbCardIsAdmin) throw new Error('Можна змінювати лише власні картки.');
+        const payload = sbCardPayload(card);
+        const { error } = await client.from('sanmaryna_places').upsert({
+            id: String(card.id), source, owner_id: ownerId, payload
+        }, { onConflict: 'id' });
+        if (error) throw error;
+        const live = places.find(p => String(p.id) === String(card.id));
+        if (live) {
+            live.source = source; live.ownerId = ownerId || undefined; live.dirty = false;
+            persistPlaces(true);
+        }
+        sbActivityLog(card._wasNew ? 'place_created' : 'place_saved', { place_id: String(card.id), source });
+        return true;
+    }
+    async function sbDeleteCardFromCloud(card) {
+        const client = window.SANMARYNA_SUPABASE;
+        const userId = await sbCurrentUserId();
+        if (!client || !userId) throw new Error('Потрібно увійти до хмарного облікового запису Supabase.');
+        const { data, error } = await client.from('sanmaryna_places')
+            .delete().eq('id', String(card.id)).select('id');
+        if (error) throw error;
+        if (!Array.isArray(data) || !data.length) throw new Error('Supabase не підтвердив видалення. Перевірте права доступу.');
+        sbActivityLog('place_deleted', { place_id: String(card.id), source: card.source || 'user' });
+        return true;
+    }
+
     function handleSave(opts) {
         opts = opts || {};
         if (!validateForm()) return;
+        const eIdx = document.getElementById('editIndex').value;
+        const existing = eIdx !== '' ? places[Number(eIdx)] : null;
+        if (!_sbCardAccessUserId) { toast('Увійдіть у хмарний обліковий запис, щоб створювати або змінювати картки.'); return; }
+        if (existing && !canEditCard(existing)) { toast('Немає прав на редагування цієї картки.'); return; }
         if (!opts.silent) playStamp();            // штамп — лише коли збереження підтверджено
         const name = document.getElementById('placeName').value.trim();
         let coords = document.getElementById('placeCoords').value.trim();
         { const dd = parseCoordsDetailed(coords); if (dd && dd.kind !== 'dec') coords = coordsToString(dd.c); }
-        const eIdx = document.getElementById('editIndex').value;
-        const old = eIdx !== '' ? places[Number(eIdx)] : null;
+        const old = existing;
         const data = {
             id: old ? old.id : uid(),
             name, coords,
@@ -3873,7 +3924,9 @@
             dirty: true,
             types: formTypes.filter(id => typeDefs.some(t => t.id === id)),
             aliases: old ? [...(old.aliases || [])] : [],
-            owner: old ? old.owner : myName(),                    // who created the card
+            owner: old ? old.owner : myName(),                    // display name only; permissions use Supabase UUID
+            source: old ? (old.source || 'user') : 'user',
+            ownerId: old ? old.ownerId : _sbCardAccessUserId,
             near: old ? (old.coords === coords ? old.near : undefined) : opts.near,   // нові/змінені координати — шукаємо селище заново
             country: (document.getElementById('placeCountry').value.trim()) || (old ? (old.coords === coords ? old.country : undefined) : opts.country)
         };
@@ -3887,6 +3940,14 @@
             data._at = at;
         }
         sync();
+        const cloudCard = { ...data, _wasNew: !old };
+        delete cloudCard._at;
+        sbSaveCardToCloud(cloudCard).then(() => {
+            toast('Картку збережено в Supabase');
+        }).catch(err => {
+            console.error('Supabase card save failed:', err);
+            toast('Локально збережено, але Supabase не оновлено: ' + (err.message || 'помилка'));
+        });
         closeFormDissolve();
         if (data._at !== undefined) { delete data._at; const at = places.indexOf(data); setTimeout(() => flashRow(at), 120); }
     }
@@ -4380,6 +4441,13 @@
         if (!canEditCard(p)) { toast('Only the owner of the card and Alex can delete it'); return; }
         const ok = await confirmDialog('Delete place?', '«' + p.name + '» will be deleted with all photos and videos.', 'Delete');
         if (!ok) return;
+        try {
+            await sbDeleteCardFromCloud(p);
+        } catch (err) {
+            console.error('Supabase card delete failed:', err);
+            toast('Картку не видалено з хмари: ' + (err.message || 'помилка'));
+            return;
+        }
         const ed = document.getElementById('editIndex').value;
         if (nameKey(p.name) && !deletedNames.includes(nameKey(p.name))) deletedNames.push(nameKey(p.name));
         logDeleted('place', p);
