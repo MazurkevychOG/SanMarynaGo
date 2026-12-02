@@ -2275,18 +2275,6 @@
                 <div class="set-note" style="margin:8px 0 0">Cloud account connected. Your existing local data remains on this device.</div>
             </div>
         </div>
-        <div class="settings-section" id="pfUserBox">
-            <h3>User</h3>
-            <div id="pfLoggedIn" hidden>
-                <div class="pf-user-row"><span class="pf-user-name" id="pfUserName"></span><button type="button" class="pf-out" onclick="pfLogout()">Log out</button></div>
-                <div class="set-note" style="margin:8px 0 0">After logging out, sign in as another user or create a new one.</div>
-            </div>
-            <div id="pfLoggedOut">
-                <label class="pf-field"><span>Username</span><input class="pf-input" id="pfLoginName" type="text" maxlength="40" autocomplete="username" autocapitalize="words" enterkeyhint="go" placeholder="Enter name"></label>
-                <button type="button" class="pf-btn blue" id="pfLoginBtn" onclick="pfLogin()">Log in</button>
-                <div class="set-note" style="margin:10px 0 0">Users are stored only in this browser. If the name exists, its data opens (fuel, routes, screen settings); otherwise a new user is created.</div>
-            </div>
-        </div>
         <div class="settings-section">
             <h3>Fuel</h3>
             <div class="pf-grid">
@@ -5478,7 +5466,8 @@
     function closeProfile() { document.body.classList.remove('profile-open'); }
     (function initProfile() {
         ['pfCons', 'pfPrice', 'pfCur'].forEach(id => pf$(id).addEventListener('input', pfRender));   // розрахунок палива оновлюється під час набору
-        pf$('pfLoginName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pfLogin(); } });
+        const loginName = pf$('pfLoginName');
+        if (loginName) loginName.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pfLogin(); } });
     })();
 
     // ===== Лічильник у шапці та кнопка «Йти на старт» =====
@@ -8364,6 +8353,17 @@
         document.head.appendChild(s);
     }
 
+    function sbShowPasswordRecovery() {
+        const loginBox = document.getElementById('sbAuthLoggedOut');
+        const loggedInBox = document.getElementById('sbAuthLoggedIn');
+        const recoveryBox = document.getElementById('sbPasswordRecoveryBox');
+        if (loginBox) loginBox.hidden = true;
+        if (loggedInBox) loggedInBox.hidden = true;
+        if (recoveryBox) recoveryBox.hidden = false;
+        sbAuthSetStatus('Enter and confirm your new password.');
+        const profile = document.getElementById('profilePage');
+        if (profile) profile.classList.add('recovery-active');
+    }
     async function sbAuthInit() {
         const client = window.SANMARYNA_SUPABASE;
         if (!client) {
@@ -8373,26 +8373,23 @@
             return;
         }
         try {
+            // Subscribe before getSession: the PASSWORD_RECOVERY event can arrive during URL/code exchange.
+            if (!_sbAuthBound) {
+                _sbAuthBound = true;
+                client.auth.onAuthStateChange((event, session) => {
+                    sbAuthSetSession(session);
+                    if (event === 'PASSWORD_RECOVERY') sbShowPasswordRecovery();
+                    if (session && session.user) setTimeout(sbFlushActivityQueue, 0);
+                });
+            }
             const { data, error } = await client.auth.getSession();
             if (error) throw error;
             sbAuthSetSession(data.session);
-            if (!_sbAuthBound) {                                                       // one listener only, however many times the init runs
-                _sbAuthBound = true;
-                client.auth.onAuthStateChange((event, session) => {
-                    sbAuthSetSession(session);                                         // keeps the screen in step with the session (also from another tab)
-                    if (event === 'PASSWORD_RECOVERY') {
-                        const loginBox = document.getElementById('sbAuthLoggedOut');
-                        const loggedInBox = document.getElementById('sbAuthLoggedIn');
-                        const recoveryBox = document.getElementById('sbPasswordRecoveryBox');
-                        if (loginBox) loginBox.hidden = true;
-                        if (loggedInBox) loggedInBox.hidden = true;
-                        if (recoveryBox) recoveryBox.hidden = false;
-                        sbAuthSetStatus('Enter and confirm your new password.');
-                    }
-                    if (session && session.user) setTimeout(sbFlushActivityQueue, 0);  // never call Supabase inside this callback — only schedule
-                });
+            // Recovery links include this flag; show the form when the recovery session is available.
+            if (new URLSearchParams(window.location.search).get('password_recovery') === '1' && data.session) {
+                sbShowPasswordRecovery();
             }
-            if (data.session) sbScheduleFlush(1500);                                   // a restored session: send what was saved offline
+            if (data.session) sbScheduleFlush(1500);
         } catch (e) {
             sbAuthSetStatus('Could not connect to Supabase: ' + (e.message || 'unknown error'), true);
         }
