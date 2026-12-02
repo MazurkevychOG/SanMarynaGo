@@ -53,13 +53,19 @@ async function trim(cacheName, limit) {
 
 async function appShell(request) {
     const c = await caches.open(APP_CACHE);
+    // Online: always ask the server for the newest app version, using a unique URL to bypass browser/CDN cache.
+    // Save the fresh response under the stable URL so it is available offline.
+    try {
+        const freshUrl = INDEX_URL + '?_=' + Date.now();
+        const r = await fetch(new Request(freshUrl, { cache: 'no-store' }));
+        if (r && r.ok) {
+            await c.put(INDEX_URL, r.clone());
+            return r;
+        }
+    } catch (e) { /* offline: use the saved app shell below */ }
     const hit = await c.match(INDEX_URL, { ignoreSearch: true });
     if (hit) return hit;
-    try {                                                   // nothing saved yet (should not happen): take the network and save it
-        const r = await fetch(new Request(INDEX_URL, { cache: 'reload' }));
-        if (r.ok) c.put(INDEX_URL, r.clone());
-        return r;
-    } catch (e) { return new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } }); }
+    return new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
 }
 
 async function networkFirst(request) {
