@@ -7668,10 +7668,16 @@
         const now = Date.now();
         if (now - _distAt > 4000 && (!_distRef || haversine(_distRef, ll) > 30)) { _distAt = now; _distRef = ll.slice(); refreshDistances(); refreshDrive(); }
         if (now - _posSavedAt > 20000) { _posSavedAt = now; cachedPos = ll.slice(); try { localStorage.setItem(POS_KEY, JSON.stringify([ll[0], ll[1], now])); } catch (e) { } }
-        if (sortMode === 'manual' && _freshPending) { _freshPending = false; if (!_defaultRef || haversine(_defaultRef, ll) > 1000) _defaultPending = true; }   // the first real GPS fix differs from the saved position → sort once more
+        // Автоматичне пересортування за GPS — лише на ПК (той самий breakpoint, що й повна карта).
+        // На телефонах зберігаємо поточний порядок карток, не змінюючи його через GPS.
+        if (window.innerWidth <= 700) return;
+        if (sortMode === 'manual' && _freshPending) {
+            _freshPending = false;
+            if (!_defaultRef || haversine(_defaultRef, ll) > 1000) _defaultPending = true;
+        }   // перша реальна GPS-позиція на ПК: уточнюємо початковий порядок відстаней
         if (_defaultPending && sortMode === 'manual') scheduleDefaultBuild();
         if (sortMode !== 'group') return;
-        if (_sortRef && haversine(_sortRef, ll) < SORT_MOVE_M) return;     // ще поруч із місцем останнього сортування
+        if (_sortRef && haversine(_sortRef, ll) < SORT_MOVE_M) return;
         scheduleAutoResort();
     }
     function scheduleAutoResort() {                          // перевпорядкування не під пальцем: лише коли ви нічого не робите й немає відкритих екранів
