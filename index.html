@@ -2179,6 +2179,7 @@
             <h3>Look & types</h3>
             <label class="set-row"><span>🌙 Dark mode</span><span class="switch"><input type="checkbox" id="themeDark"><i></i></span></label>
             <button type="button" class="set-btn" id="manageTypesBtn" onclick="closeSettings();openTypes()">🏷 Place types</button>
+            <a class="set-btn" id="adminPanelBtn" href="admin.html" hidden style="text-decoration:none">🛡 Admin panel</a>
         </div>
         <div class="settings-section">
             <h3>Sound</h3>
@@ -7821,6 +7822,8 @@
         });
         const typesBtn = document.getElementById('manageTypesBtn');
         if (typesBtn) { typesBtn.hidden = !admin; if (admin) typesBtn.style.removeProperty('display'); else typesBtn.style.setProperty('display', 'none', 'important'); }
+        const adminBtn = document.getElementById('adminPanelBtn');
+        if (adminBtn) { adminBtn.hidden = !admin; if (admin) adminBtn.style.removeProperty('display'); else adminBtn.style.setProperty('display', 'none', 'important'); }
     }
     // Hide only edit/delete controls offline; do not rebuild card rows or force image URLs to reload.
     window.addEventListener('offline', () => {
