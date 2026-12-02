@@ -2293,7 +2293,7 @@
     <div class="sticky-top">
         <div class="mobile-header">
         <div class="mh-left"><button type="button" class="btn-profile" onclick="openProfile()" title="Profile" aria-label="Profile"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4.3" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7.2 8-7.2s8 2.8 8 7.2z" fill="currentColor"/></svg><svg class="offline-ic" hidden viewBox="0 0 24 24" role="img" aria-label="Offline"><title>No internet — offline mode</title><path d="M2 8.8a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16.2a5 5 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="19.6" r="1.6" fill="currentColor"/><path d="M3.5 3.5l17 17" stroke="#e74c3c" stroke-width="2.6" stroke-linecap="round"/></svg></button>
-        <div class="app-brand" onclick="openProfile()"><span class="mobile-title"><span class="app-pin app-pin-t">📍 </span>SanMarynaGO</span><span class="app-urow"><span class="app-pin app-pin-u">📍</span><span class="app-user" hidden></span></span></div></div>
+        <div class="app-brand"><span class="mobile-title"><span class="app-pin app-pin-t">📍 </span>SanMarynaGO</span><span class="app-urow"><span class="app-pin app-pin-u">📍</span><span class="app-user" hidden onclick="openProfile()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProfile()}"></span></span></div></div>
         <div class="mobile-controls">
             <button type="button" class="spd-sq wait" id="speedoPill" onclick="openSpeedo()" title="Speedometer (GPS)" aria-label="Speedometer: speed unknown"><svg viewBox="0 0 48 48" width="32" height="32" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="22" fill="#fff"/><circle cx="24" cy="24" r="22" fill="none" stroke="#cbd5e0" stroke-width="1"/><path d="M13.75 34.25L10.85 37.15" stroke="#334155" stroke-width="2.2" stroke-linecap="round"/><path d="M8.74 28.09L6.03 28.81" stroke="#334155" stroke-width="1.5" stroke-linecap="round"/><path d="M8.74 19.91L6.03 19.19" stroke="#334155" stroke-width="1.5" stroke-linecap="round"/><path d="M13.75 13.75L10.85 10.85" stroke="#334155" stroke-width="2.2" stroke-linecap="round"/><path d="M19.91 8.74L19.19 6.03" stroke="#334155" stroke-width="1.5" stroke-linecap="round"/><path d="M28.09 8.74L28.81 6.03" stroke="#334155" stroke-width="1.5" stroke-linecap="round"/><path d="M34.25 13.75L37.15 10.85" stroke="#334155" stroke-width="2.2" stroke-linecap="round"/><path d="M39.26 19.91L41.97 19.19" stroke="#334155" stroke-width="1.5" stroke-linecap="round"/><path d="M39.26 28.09L41.97 28.81" stroke="#334155" stroke-width="1.5" stroke-linecap="round"/><path d="M34.25 34.25L37.15 37.15" stroke="#334155" stroke-width="2.2" stroke-linecap="round"/><g id="spdNeedle" style="transform-origin:24px 24px;transform:rotate(-135deg)"><path d="M24 24L24 9.4" stroke="#e74c3c" stroke-width="2.8" stroke-linecap="round"/></g><circle class="hub" cx="24" cy="24" r="7.2" stroke="#1b2430" stroke-width="1.6"/><circle cx="21.6" cy="21.6" r="2" fill="#fff" fill-opacity=".45"/></svg></button>
             <button class="btn-map-open sq-btn" onclick="openMobileMap()" data-tip="Map" aria-label="Map"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg></button>
@@ -2326,11 +2326,11 @@
 <div class="sidebar" id="sidebar">
     <button type="button" class="form-x" id="formX" onclick="closeFormDissolve()" aria-label="Close form">✕</button>
     <div class="sidebar-inner">
-        <div class="app-brand app-brand-desk" onclick="openProfile()"><span class="app-brand-title"><span class="app-pin app-pin-t">📍 </span>SanMarynaGO</span><span class="app-urow"><span class="app-pin app-pin-u">📍</span><span class="app-user" hidden></span></span></div>
+        <div class="app-brand app-brand-desk"><span class="app-brand-title"><span class="app-pin app-pin-t">📍 </span>SanMarynaGO</span><span class="app-urow"><span class="app-pin app-pin-u">📍</span><span class="app-user" hidden onclick="openProfile()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProfile()}"></span></span></div>
         <div class="header-top">
             <h1>📍 Add place</h1>
+            <button type="button" class="desk-add" id="deskAddBtn" hidden style="display:none!important" onclick="deskAddClick()" title="Add place" aria-label="Add place">＋</button>
             <div class="top-controls desktop-only">
-                <button type="button" class="desk-add" id="deskAddBtn" hidden style="display:none!important" onclick="deskAddClick()" title="Add place" aria-label="Add place">＋</button>
                 <button type="button" class="btn-profile" onclick="openProfile()" title="Profile" aria-label="Profile"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4.3" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7.2 8-7.2s8 2.8 8 7.2z" fill="currentColor"/></svg><svg class="offline-ic" hidden viewBox="0 0 24 24" role="img" aria-label="Offline"><title>No internet — offline mode</title><path d="M2 8.8a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16.2a5 5 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="19.6" r="1.6" fill="currentColor"/><path d="M3.5 3.5l17 17" stroke="#e74c3c" stroke-width="2.6" stroke-linecap="round"/></svg></button>
                 <a id="gmapsLinkDesktop" class="link-btn btn-export sq-btn" href="#" target="_blank" data-tip="Route" aria-label="Route"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="18" r="2.3" fill="#fff"/><circle cx="18" cy="6" r="2.3"/><path d="M8.3 18H14a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h5.7"/></svg></a><label class="return-toggle sq-btn" id="returnToggleDesk" data-tip="Return to start"><input type="checkbox" id="returnToStartDesktop" onchange="onReturnToggle(this)" aria-label="Return to start"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/><circle cx="12" cy="12" r="1.6" fill="#fff"/></svg></label><span class="route-parts"></span><button type="button" class="trip-cost-btn" onclick="showTripCost()" title="Trip cost" aria-label="Trip cost">€</button><button type="button" class="save-route-btn" onclick="openSaveRoute()" title="Save route" aria-label="Save route">💾</button>
                 <button class="btn-save-file" onclick="openSettings()" title="Settings" aria-label="Settings"><span class="gear-w"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></span></button>
@@ -5174,7 +5174,7 @@
     // ===== Особистий кабінет: ім'я, паливо, каталог збережених маршрутів =====
     const pf$ = id => document.getElementById(id);   // власний хелпер: глобальний $ оголошено нижче в скрипті
     const PF_KEY = 'cab_profile', PF_ROUTES_KEY = 'cab_routes';
-    function pfLoad() { const u = curRec(); return { name: curUserId() ? (u.name || '') : '', cons: u.cons || '', price: u.price || '', cur: u.cur || '€' }; }
+    function pfLoad() { const u = curRec(); return { name: curUserId() ? (u.name || '') : '', cons: u.cons || '', price: u.price || '', cur: u.cur ?? '€' }; }
     function pfRoutesLoad() { const r = curRec().routes; return Array.isArray(r) ? r.slice() : []; }
     function pfRoutesSave(a) {
         const u = curRec(), keep = new Set(a.map(r => r.id));
@@ -5195,7 +5195,7 @@
         return '⛽ ' + pfFmt(f.liters, 1) + ' L' + (isFinite(f.cost) ? ' · ' + pfFmt(f.cost, 2) + ' ' + cur : '');
     }
     function pfFormValues() {
-        return { name: pfLoad().name, cons: pf$('pfCons').value.trim(), price: pf$('pfPrice').value.trim(), cur: pf$('pfCur').value.trim() || '€' };
+        return { name: pfLoad().name, cons: pf$('pfCons').value.trim(), price: pf$('pfPrice').value.trim(), cur: pf$('pfCur').value.trim() };
     }
     function pfRefreshHeader(p) {
         // The site display name belongs to the signed-in cloud account only.
@@ -7969,12 +7969,19 @@
         if (loggedIn) sbAuthSetStatus('Cloud account connected');
         else if (window.SANMARYNA_SUPABASE) sbAuthSetStatus('Not signed in to a cloud account');
         const userId = loggedIn ? String(session.user.id || '') : null;
+        const hadCloudUser = !!window.__SANMARYNA_AUTH_USER;
         window.__SANMARYNA_AUTH_USER = loggedIn ? session.user : null;
         // Refresh the visible site name immediately when the cloud account changes or signs out.
         pfRefreshHeader(null);
         if (!userId) {
             _sbCardAccessUserId = null;
             _sbCardIsAdmin = false;
+            if (hadCloudUser) {
+                const activeProfile = curRec();
+                activeProfile.cons = ''; activeProfile.price = ''; activeProfile.cur = '';
+                usersPersist(); // Clear the local mirror only; the cloud account profile remains saved.
+                if (stateReady) pfFillForm();
+            }
             updatePermissionUI();
             if (stateReady) render();
         } else {
