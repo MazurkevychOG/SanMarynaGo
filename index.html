@@ -239,14 +239,11 @@
         button, a.link-btn { touch-action: manipulation; }
     
         /* ===== Експорт / імпорт ===== */
-        .btn-data { background-color: #16a085 !important; }
-        .btn-data:hover { background-color: #12846d !important; }
         .imp-modal { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,.5); z-index: 5000; display: flex; align-items: center; justify-content: center; padding: 16px; }
         .imp-box { background: #fff; border-radius: 12px; padding: 18px; max-width: 420px; width: 100%; display: flex; flex-direction: column; gap: 10px; }
         .imp-box h3 { margin: 0; }
         .imp-box p { margin: 0; font-size: 14px; color: #4a5568; }
         .imp-b { background: #718096; padding: 12px; font-size: 14px; justify-content: center; }
-        .imp-g { background: #27ae60; }
         .imp-r { background: #e74c3c; }
     
         /* ===== Перетягування ===== */
@@ -2377,14 +2374,13 @@
 <script id="appScript">
     // ===== Дані =====
     // База — каталог репозиторію: data/index.json + data/places/<id>.json (фото лежать файлами в data/photos/).
-    // Ваші зміни (нові, змінені й видалені місця, порядок) зберігаються ЛИШЕ в цьому браузері (IndexedDB) і в репозиторій
-    // не потрапляють, доки ви не зробите «⚙ → Експорт» і не вивантажите файл (див. README).
+    // Supabase є основним сховищем карток; локальне сховище браузера використовується для кешу та офлайн-роботи.
     const MAX_BYTES = 5 * 1024 * 1024; // максимальний розмір одного фото/відео
     const DATA_BASE = 'data/';
     let places = [];
     let deletedIds = [];                 // id карток каталогу, видалених локально (щоб оновлення каталогу їх не повертало)
     let catalogIds = new Set();
-    // What GitHub (data/places/*.json) contains right now. Export sends only places that are missing there or differ from it.
+    // Знімок GitHub-каталогу використовується лише як резервне джерело/для сумісності зі старими локальними даними.
     let catalogRaw = new Map();
     const _r6 = v => (Number.isFinite(+v) ? (+v).toFixed(6) : '');
     function rawSnap(c) {
@@ -2398,49 +2394,9 @@
         return { name: String(p.name || '').trim(), lat: _r6(ll[0]), lng: _r6(ll[1]), desc: String(p.desc || '').trim(), gmaps: String(p.gmapsUrl || '').trim(),
                  near: String(p.near || ''), country: String(p.country || ''),
                  types: (p.types || []).map(String).sort().join(','), aliases: (p.aliases || []).map(String).sort().join('|'),
-                 media: (p.media || []).map(m => (typeof m.data === 'string' && m.data.startsWith(DATA_BASE)) ? m.data : (ghSameMedia.get(m) || 'new')).join('|') };   // фото не з data/ = нове, якщо воно не збігається з файлом на GitHub
+                 media: (p.media || []).map(m => (typeof m.data === 'string' && m.data.startsWith(DATA_BASE)) ? m.data : 'new').join('|') };   // локальні фото поза каталогом вважаються локальними змінами
     }
-    // Локальне фото (data:) з імпорту/старої копії, яке байт-у-байт збігається з файлом картки на GitHub, — це НЕ зміна.
-    // Порівнюємо розмір у байтах із розміром файлу в репозиторії (HEAD-запит, без завантаження самого фото).
-    const ghSameMedia = new WeakMap(), ghSize = new Map();
-    let reconPromise = null;
-    function dataUriBytes(d) { const i = d.indexOf(','); if (i < 0 || !/;base64$/i.test(d.slice(0, i))) return -1; const n = d.length - i - 1; return Math.floor(n * 3 / 4) - (d.endsWith('==') ? 2 : d.endsWith('=') ? 1 : 0); }
-    async function ghFileSize(path) {
-        if (ghSize.has(path)) return ghSize.get(path);
-        let n = -1;
-        try {
-            let r = await fetch(path, { method: 'HEAD', cache: 'no-cache' });
-            const cl = r.ok ? r.headers.get('content-length') : null;
-            if (cl && +cl > 0) n = +cl;
-            else { r = await fetch(path, { cache: 'no-cache' }); if (r.ok) n = (await r.blob()).size; }
-        } catch (e) { }
-        if (n >= 0) ghSize.set(path, n);
-        return n;
-    }
-    function reconcileMedia() {
-        if (reconPromise) return reconPromise;
-        reconPromise = (async () => {
-            if (!catalogRaw.size) return false;
-            let changed = false;
-            for (const p of places) {
-                const r = catalogRaw.get(p.id); if (!r || !r.media) continue;
-                const todo = (p.media || []).filter(m => typeof m.data === 'string' && m.data.startsWith('data:') && !ghSameMedia.has(m));
-                if (!todo.length) continue;
-                const paths = r.media.split('|').filter(Boolean);
-                const used = new Set((p.media || []).filter(m => ghSameMedia.has(m) || (typeof m.data === 'string' && m.data.startsWith(DATA_BASE))).map(m => ghSameMedia.get(m) || m.data));
-                for (const m of todo) {
-                    const sz = dataUriBytes(m.data); if (sz < 0) continue;
-                    for (const path of paths) {
-                        if (used.has(path)) continue;
-                        if (await ghFileSize(path) === sz) { ghSameMedia.set(m, path); used.add(path); changed = true; break; }
-                    }
-                }
-            }
-            return changed;
-        })().finally(() => { reconPromise = null; });
-        return reconPromise;
-    }
-    // --- what was already exported from this device (photo fingerprints per place): such photos are in the repo, even if the repo re-encoded them
+    // Сумісність зі старими локальними даними: відбитки фото, раніше переданих у GitHub, допомагають уникати дублів під час оновлення каталогу.
     function fpOf(uri) {
         let h = 2166136261 >>> 0; const n = uri.length, step = Math.max(1, Math.floor(n / 4000));
         for (let i = 0; i < n; i += step) { h ^= uri.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
@@ -2449,16 +2405,6 @@
     }
     const LEDGER_KEY = 'mymaps_uploaded';
     const ledgerLoad = () => { try { return JSON.parse(localStorage.getItem(LEDGER_KEY) || '{}'); } catch (e) { return {}; } };
-    let _lastExportFp = null, _lastExportOrder = false, _lastExportReport = [];
-    function ledgerCommit() {                                 // called when the export files have been handed over
-        if (_lastExportFp) {
-            const l = ledgerLoad();
-            for (const id of Object.keys(_lastExportFp)) l[id] = [...new Set([...(l[id] || []), ..._lastExportFp[id]])];
-            try { localStorage.setItem(LEDGER_KEY, JSON.stringify(l)); } catch (e) { }
-        }
-        if (_lastExportOrder) { try { localStorage.removeItem('mymaps_order_dirty'); } catch (e) { } }       // the manual card order has been handed over
-        _lastExportFp = null; _lastExportOrder = false;
-    }
     const orderDirty = () => { try { return localStorage.getItem('mymaps_order_dirty') === '1'; } catch (e) { return false; } };
     // Photos that were exported from this device and are already in the repo are not a difference (the repo may have re-encoded / renamed them).
     function ledgerCovers(p, r) {
@@ -2485,23 +2431,7 @@
         if (own.length && own.every(m => led.includes(fpOf(m.data))) && repoList.length >= loc.length) { target.media = repoList; return true; }
         return false;
     }
-    function healFromRepo() {                                 // before an export / on Update: places that the repo already has stop being «changed»
-        const legacy = !localStorage.getItem('mymaps_adopt_legacy_v3');
-        let n = 0;
-        places.forEach(p => { try { if (adoptFromRepo(p, null, legacy) && !missingOnGithub(p)) { p.dirty = false; n++; } } catch (e) { } });
-        if (catalogRaw.size) { try { localStorage.setItem('mymaps_adopt_legacy_v3', '1'); } catch (e) { } }      // only after a pass against a really loaded catalog
-        if (n) { try { persistPlaces(true); } catch (e) { } }
-        return n;
-    }
     const gmNorm = u => String(u || '').replace(/([?&])(g_st|g_ep|entry|utm_[a-z]+)=[^&#]*/gi, '$1').replace(/[?&]+$/, '').replace(/\?&/, '?');
-    function diffFields(p) {                                  // why a place differs from the repo (for the export report)
-        const r = catalogRaw.get(p.id); if (!r) return ['not on GitHub'];
-        const l = localSnap(p), out = [];
-        if (l.name !== r.name) out.push('name'); if (l.lat !== r.lat || l.lng !== r.lng) out.push('coords'); if (l.desc !== r.desc) out.push('desc');
-        if (gmNorm(l.gmaps) !== gmNorm(r.gmaps)) out.push('link'); if (l.types !== r.types) out.push('types'); if (l.aliases !== r.aliases) out.push('aliases');
-        if (l.media !== r.media && !ledgerCovers(p, r)) out.push('photos'); if (l.near && l.near !== r.near) out.push('town'); if (l.country && l.country !== r.country) out.push('country');
-        return out;
-    }
     function missingOnGithub(p) {
         if (!catalogRaw.size) return !!p.dirty;                   // catalog not loaded (offline): all we know is the "changed by you" flag
         const r = catalogRaw.get(p.id);
@@ -4946,17 +4876,6 @@
         setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     }
 
-    // ===== Сторінка «Налаштування»: файли + звуки =====
-    function refreshLocalInfo() {
-        const el = document.getElementById('localInfo');
-        if (!el) return;
-        recomputeDeleted();
-        const dirty = places.filter(missingOnGithub).length;
-        el.textContent = (dirty || deletedIds.length)
-            ? `Local changes only in this browser: new or edited places — ${dirty}, removed from catalog — ${deletedIds.length}. To share them, use «Export».`
-            : 'No local changes: showing catalog from repo.';
-        reconcileMedia().then(ch => { if (ch) refreshLocalInfo(); }).catch(() => { });
-    }
     // Update: докачує каталог із репозиторію (GitHub) і ЗБАГАЧУЄ ним поточні картки — нічого з ваших даних не видаляє.
     // Картка каталогу й ваша картка — одне й те саме місце, якщо збігається id або назва (без урахування регістру).
     // У вашу картку додаються: фото, яких у ній ще немає, а також посилання на карту, опис, «найближче селище» — якщо у вас ці поля порожні.
@@ -5082,12 +5001,11 @@
                 ? `Update: added new ${added}, enriched ${enriched}` + (merged ? `, merged dupes ${merged}` : '') + (released ? `, already on GitHub ${released}` : '')
                 : 'Update: no new data — you are up to date');
             scheduleNear();
-            refreshLocalInfo();
         } finally { _updating = false; }
     }
     // Версія = місцевий час (де ви зараз) останнього оновлення чи зміни: Update, додавання, редагування, видалення, порядок, імпорт.
     function touchVersion() { /* версія застосунку більше не відображається в налаштуваннях */ }
-    function openSettings() { closeCtx(); refreshLocalInfo(); document.body.classList.add('settings-open'); }
+    function openSettings() { closeCtx(); document.body.classList.add('settings-open'); }
     function closeSettings() { document.body.classList.remove('settings-open'); }
 
     // ===== Оновлення самого додатку з обходом кешу =====
@@ -5936,320 +5854,6 @@
             nearBusy = false;
             if (done) persistPlaces();
             buildSplashCities();
-        }
-    }
-
-    // ===== Експорт / імпорт даних (лише місця й фото, без коду) =====
-    async function toDataUri(url) {                       // фото з каталогу (URL) → base64, щоб файл обміну був самодостатнім
-        if (String(url).startsWith('data:')) return url;
-        const r = await fetch(url);
-        if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + url);
-        const b = await r.blob();
-        return await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error); fr.readAsDataURL(b); });
-    }
-    // Жорсткий ліміт кожного файлу — 24 000 000 байтів, щоб гарантовано бути нижче 25 МБ.
-    const EXPORT_PART_MAX = 20_000_000;     // one export file (for the repo «inbox» folder) is never larger than 20 MB
-    async function deliverFiles(files) {                  // files: [{ blob, name }]
-        try {
-            if (isCoarse() && typeof File === 'function' && navigator.canShare && navigator.share) {
-                const fs = files.map(f => new File([f.blob], f.name, { type: f.blob.type }));
-                if (navigator.canShare({ files: fs })) { await navigator.share({ files: fs, title: files[0].name }); return; }
-            }
-        } catch (e) {
-            if (e && e.name === 'AbortError') return;      // користувач закрив меню
-            console.warn('Share failed, falling back to download:', e);
-        }
-        for (let k = 0; k < files.length; k++) {           // усі файли підряд, з короткою паузою, щоб браузер не відсіяв завантаження
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(files[k].blob);
-            a.download = files[k].name;
-            document.body.appendChild(a); a.click(); a.remove();
-            setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-            if (k < files.length - 1) await new Promise(r => setTimeout(r, 400));
-        }
-    }
-    async function exportBuild() {                         // compares the browser data with the repository and returns the files to hand over (or null)
-        setWaitText('Comparing with the repository…');
-        toast('Preparing export…');
-        try {
-            recomputeDeleted();
-            const items = [];                              // each place = ready JSON string and its size in bytes
-            await reconcileMedia();                                   // photos already on GitHub are not changes
-            healFromRepo();                                           // places that GitHub already has are not changes either
-            const d = new Date(), pad = n => String(n).padStart(2, '0');
-            const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-            const when = d.toISOString();
-            const typesNew = catalogTypesLoaded ? typeDefs.filter(t => !catalogTypes.some(c => c.id === t.id && c.name === t.name && (c.icon || '') === (t.icon || ''))) : typeDefs.filter(t => t.dirty);
-            const typesOut = typesNew.map(t => ({ id: t.id, name: t.name, icon: t.icon || '' })), usersOut = usersForExport();
-            // card order (card №): sent only when it differs from the order in data/index.json
-            let orderOut = null;
-            if (catalogRaw.size && orderDirty()) {                  // the order is sent only if YOU dragged cards (nearest-first sorting is not a data change)
-                const cat = [...catalogRaw.keys()].filter(id => places.some(p => p.id === id)), loc = places.map(p => p.id).filter(id => catalogRaw.has(id));
-                if (cat.length !== loc.length || cat.some((id, i) => id !== loc[i])) orderOut = places.map(p => p.id);
-            }
-            // Room for ONE card inside a package: the whole file must stay ≤ EXPORT_PART_MAX (20 MB).
-            const envBytes = new Blob([`{"format":"maps-places","version":3,"part":999,"parts":999,"exportedAt":${JSON.stringify(when)},"places":[`,
-                `],"deleted":${JSON.stringify(deletedIds)},"types":${JSON.stringify(typesOut)},"typesDeleted":${JSON.stringify(typesDeleted)},"users":${JSON.stringify(usersOut)}${orderOut ? ',"order":' + JSON.stringify(orderOut) : ''}}`]).size;
-            const CAP = EXPORT_PART_MAX - envBytes - 2048;
-            if (CAP < 1_000_000) throw new Error('Profile/types data alone is almost 20 MB — nothing is left for the photos.');
-            const missing = places.filter(missingOnGithub);          // only places that are not on GitHub yet or differ from it
-            const deferred = [], tooBig = [];                         // photos that did not fit into this package / can never fit
-            const _expFp = {}; _lastExportFp = _expFp; _lastExportOrder = !!orderOut;
-            const why = {}; missing.forEach(p => diffFields(p).forEach(f => { why[f] = (why[f] || 0) + 1; }));
-            _lastExportReport = missing.map(p => ({ id: p.id, name: p.name, fields: diffFields(p) }));
-            console.info('Export: places that differ from GitHub →', Object.fromEntries(missing.map(p => [p.name, diffFields(p).join(', ')])));
-            for (const p of missing) {
-                const base = { id: p.id, order: places.indexOf(p) + 1, name: p.name, coords: p.coords, desc: p.desc || '', gmapsUrl: p.gmapsUrl || '', ...(p.near ? { near: p.near } : {}), ...(p.country ? { country: p.country } : {}), types: p.types || [], ...(p.owner ? { owner: p.owner } : {}), ...((p.aliases || []).length ? { aliases: p.aliases } : {}) };
-                let used = JSON.stringify({ ...base, media: [] }).length;
-                const media = [];
-                for (const m of p.media) {
-                    // a photo that is already in the catalog goes as a reference (ref) — the file stays light; own photos go in full
-                    if (typeof m.data === 'string' && m.data.startsWith(DATA_BASE) && !m.data.includes('..')) { const e = { type: m.type, ref: m.data.slice(DATA_BASE.length) }; media.push(e); used += JSON.stringify(e).length + 1; continue; }
-                    if (ghSameMedia.has(m)) { const e = { type: m.type, ref: ghSameMedia.get(m).slice(DATA_BASE.length) }; media.push(e); used += JSON.stringify(e).length + 1; continue; }   // same photo is already on GitHub — reference only
-                    let uri;
-                    try { uri = await toDataUri(m.data); }
-                    catch (e) { throw new Error(`photo of place «${p.name}» could not read (${e.message})`); }
-                    const add = uri.length + 48;
-                    if (used + add > CAP) { (add + JSON.stringify({ ...base, media: [] }).length > CAP ? tooBig : deferred).push(p.name); continue; }   // does not fit this package: the next export compares with GitHub again and takes the rest
-                    media.push({ type: m.type, data: uri }); used += add;
-                    if (m.data.startsWith('data:')) (_expFp[p.id] = _expFp[p.id] || []).push(fpOf(uri));
-                }
-                const s = JSON.stringify({ ...base, media });
-                items.push({ s, size: new Blob([s]).size });
-            }
-            // Пакуємо картки послідовно, перевіряючи фактичний розмір у байтах усього JSON-файлу.
-            // Якщо додавання картки перевищує ліміт, вона переноситься в наступний пакет.
-            if (!items.length && !deletedIds.length && !typesOut.length && !typesDeleted.length && !orderOut) { toast('Nothing new to export — GitHub already has everything'); return null; }
-            setWaitText('Packing ' + items.length + ' changed place' + (items.length === 1 ? '' : 's') + '…');
-            const makeBlob = (g, part, total) => new Blob([
-                `{"format":"maps-places","version":3,"part":${part},"parts":${total},"exportedAt":${JSON.stringify(when)},"places":[`,
-                g.map(it => it.s).join(','),
-                `],"deleted":${JSON.stringify(part === 1 ? deletedIds : [])},"types":${JSON.stringify(part === 1 ? typesOut : [])},"typesDeleted":${JSON.stringify(part === 1 ? typesDeleted : [])},"users":${JSON.stringify(part === 1 ? usersOut : [])}${part === 1 && orderOut ? ',"order":' + JSON.stringify(orderOut) : ''}}`
-            ], { type: 'application/json' });
-            const groups = [];
-            let cur = [];
-            for (const it of items) {
-                const candidate = cur.concat(it);
-                // Перевірка повного JSON, а не лише суми розмірів карток.
-                if (candidate.length && makeBlob(candidate, groups.length + 1, 999).size > EXPORT_PART_MAX) {
-                    if (!cur.length) {
-                        throw new Error(`Card «${it.s ? JSON.parse(it.s).name : 'untitled'}» alone exceeds 20 MB. Shrink/remove some photos or videos and export again.`);
-                    }
-                    groups.push(cur);
-                    cur = [it];
-                    if (makeBlob(cur, groups.length + 1, 999).size > EXPORT_PART_MAX) {
-                        throw new Error(`Card «${JSON.parse(it.s).name}» alone exceeds 20 MB. Shrink/remove some photos or videos and export again.`);
-                    }
-                } else {
-                    cur = candidate;
-                }
-            }
-            if (cur.length || !groups.length) groups.push(cur);
-            // Фінальна перевірка вже з точною кількістю частин; якщо ліміт перевищено,
-            // остання картка переноситься в наступний пакет і перевірка повторюється.
-            let changed = true;
-            while (changed) {
-                changed = false;
-                const total = groups.length;
-                for (let i = 0; i < groups.length; i++) {
-                    if (makeBlob(groups[i], i + 1, total).size > EXPORT_PART_MAX) {
-                        if (groups[i].length <= 1) throw new Error(`One card in part ${i + 1} exceeds 20 MB. Shrink/remove some photos or videos.`);
-                        const moved = groups[i].pop();
-                        if (i + 1 === groups.length) groups.push([]);
-                        groups[i + 1].unshift(moved);
-                        changed = true;
-                        break;
-                    }
-                }
-            }
-            const N = groups.length, w = String(N).length;
-            const files = groups.map((g, k) => {
-                const blob = makeBlob(g, k + 1, N);
-                if (blob.size > EXPORT_PART_MAX) throw new Error(`Could not fit part ${k + 1} into 20 MB limit.`);
-                return { blob, name: `mymaps-${day}-${String(k + 1).padStart(w, '0')}.json` };
-            });
-            toast(`Export: ${items.length} of ${places.length} places are new or changed` + (orderOut ? ', card order' : '') + (typesOut.length ? `, types ${typesOut.length}` : '') + (deletedIds.length ? `, deleted ${deletedIds.length}` : '') + (usersOut.length ? `, profiles ${usersOut.length}` : '') + (N > 1 ? ` · ${N} files (each under 20 MB)` : '') + (Object.keys(why).length ? ` · differs in: ${Object.entries(why).map(([k, v]) => k + ' ' + v).join(', ')}` : '') + (deferred.length ? ` · ${deferred.length} photo(s) did not fit — export again after uploading these files` : '') + (tooBig.length ? ` · ${tooBig.length} photo(s) are bigger than 20 MB and were skipped — shrink them` : ''));
-            return files;
-        } catch (err) { throw err; }
-    }
-    // Export: sonar sound + green snake while the data is compared and packed; when the files have been handed over (share sheet / downloads closed)
-    // every window collapses and the user is back on the Settings page.
-    let _runExp = false;
-    function collapseToSettings() {
-        const t = f => { try { f(); } catch (e) { } };
-        const bc = document.body.classList;
-        t(closeCtx);
-        if (bc.contains('map-open')) t(closeMobileMap);
-        if (bc.contains('profile-open')) t(closeProfile);
-        if (bc.contains('speedo-open')) t(closeSpeedo);
-        if (bc.contains('mdl-open')) { t(closeTypes); t(closeFilter); }
-        ['saveRouteModal', 'editRouteModal', 'navPickModal', 'stopModal'].forEach(id => { const m = document.getElementById(id); if (m) m.classList.remove('open'); });
-        ['logsModal', 'trkModal', 'tripCostModal'].forEach(id => { const m = document.getElementById(id); if (m) m.remove(); });
-        const mm = document.getElementById('mediaModal'); if (mm && mm.style.display && mm.style.display !== 'none') t(closeGallery);
-        t(openSettings);
-    }
-    // After an export: say WHY each place was exported; for places that differ only in photos offer «GitHub already has them».
-    async function explainExport() {
-        const rep = _lastExportReport.filter(x => x.fields.length); _lastExportReport = [];
-        if (!rep.length) return;
-        const lines = rep.slice(0, 12).map(x => '• ' + x.name + ' — ' + x.fields.join(', ')).join('\n') + (rep.length > 12 ? '\n… +' + (rep.length - 12) : '');
-        const photoOnly = rep.filter(x => x.fields.includes('photos'));
-        let msg = 'Exported places and what differs from GitHub:\n' + lines;
-        if (photoOnly.length) msg += '\n\nIf the photos of these places are ALREADY on GitHub (you uploaded them before), press OK: the app takes GitHub’s photos for them and will not export them again. Cancel = keep local photos.';
-        let ok = false; try { ok = photoOnly.length ? confirm(msg) : (alert(msg), false); } catch (e) { }
-        if (!ok) return;
-        let n = 0;
-        for (const x of photoOnly) {
-            const p = places.find(q => q.id === x.id), r = catalogRaw.get(x.id); if (!p || !r) continue;
-            p.media = mediaFromRaw(r);
-            if (!missingOnGithub(p)) p.dirty = false;
-            n++;
-        }
-        if (n) { try { persistPlaces(true); render(); } catch (e) { } toast('GitHub photos taken for ' + n + ' place' + (n === 1 ? '' : 's')); }
-    }
-    async function exportData() {
-        if (_runExp) return;
-        _runExp = true;
-        showWait('Exporting…'); startWaitSound();
-        const t0 = Date.now(); let files = null, failed = null;
-        try { files = await exportBuild(); }
-        catch (err) { console.error(err); failed = err; }
-        const left = 1200 - (Date.now() - t0);
-        if (left > 0) await new Promise(r => setTimeout(r, left));
-        hideWait(); stopWaitSound();
-        try {
-            if (failed) alert('Could not prepare export: ' + failed.message);
-            else if (files) {
-                await deliverFiles(files); ledgerCommit();
-                await explainExport();
-            }
-        } finally { _runExp = false; collapseToSettings(); }
-    }
-
-    function applyImportedTypes(defs, del) {                 // → Map(id із файлу → id у вашому списку)
-        const map = new Map();
-        for (const t of defs) {
-            if (!t || !String(t.name || '').trim()) continue;
-            const name = String(t.name).trim().slice(0, 40), icon = String(t.icon || '').trim().slice(0, 8);
-            const ex = (t.id && typeById(String(t.id))) || typeDefs.find(x => normText(x.name).trim() === normText(name).trim());
-            if (ex) { if (t.id) map.set(String(t.id), ex.id); if (ex.name !== name || (ex.icon || '') !== icon) { ex.name = name; ex.icon = icon; ex.dirty = true; } }
-            else { const id = (t.id && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(t.id) && !typesDeleted.includes(t.id)) ? String(t.id) : newTypeId(name); typeDefs.push({ id, name, icon, dirty: true }); if (t.id) map.set(String(t.id), id); }
-        }
-        for (const id of del) { const i = typeDefs.findIndex(t => t.id === id); if (i >= 0) { typeDefs.splice(i, 1); if (catalogTypes.some(t => t.id === id) && !typesDeleted.includes(id)) typesDeleted.push(id); } }
-        renderFormTypes();
-        return map;
-    }
-    function readFileAsText(file) {
-        return new Promise((resolve, reject) => {
-            const r = new FileReader();
-            r.onload = () => resolve(r.result);
-            r.onerror = () => reject(r.error);
-            r.readAsText(file);
-        });
-    }
-
-    function sanitizeImported(list) {
-        const out = [];
-        list.forEach(p => {
-            if (!p || typeof p !== 'object') return;
-            const name = String(p.name ?? '').trim();
-            let coords = String(p.coords ?? '').trim();
-            const dd = parseCoordsDetailed(coords);
-            if (!name || !dd) return;
-            if (dd.kind !== 'dec') coords = coordsToString(dd.c);
-            const media = (Array.isArray(p.media) ? p.media : [])
-                .map(m => (m && typeof m.ref === 'string' && !m.data && /^photos\/[^.][^:]*$/.test(m.ref) && !m.ref.includes('..')) ? { type: String(m.type || 'image/webp'), data: DATA_BASE + m.ref } : m)   // ref = фото каталогу
-                .filter(m => m && typeof m.data === 'string' && (/^data:(image|video)\//.test(m.data) || m.data.startsWith(DATA_BASE + 'photos/')))
-                .map(m => ({ type: String(m.type || m.data.slice(5, m.data.indexOf(';'))), data: m.data }));
-            out.push({
-                id: (typeof p.id === 'string' && p.id) ? p.id : uid(),
-                name, coords,
-                desc: String(p.desc ?? ''),
-                gmapsUrl: String(p.gmapsUrl ?? ''),
-                ...(p.near ? { near: String(p.near) } : {}),
-                ...(p.country ? { country: String(p.country).trim() } : {}),
-                types: Array.isArray(p.types) ? p.types.map(String) : [],
-                aliases: Array.isArray(p.aliases) ? p.aliases.map(String).slice(0, 8) : [],
-                ...(p.owner ? { owner: String(p.owner).trim() } : {}),
-                ...(Number.isFinite(Number(p.order)) && p.order !== null && p.order !== '' ? { order: Number(p.order) } : {}),
-                selected: !!p.selected,
-                media
-            });
-        });
-        if (out.length && out.every(x => 'order' in x)) out.sort((a, b) => a.order - b.order);   // файл містить порядок — відновлюємо його
-        return out;
-    }
-
-    function askImportMode(n, skipped) {
-        return new Promise(resolve => {
-            const wrap = document.createElement('div');
-            wrap.className = 'imp-modal';
-            wrap.innerHTML = `<div class="imp-box">
-                <h3>Import data</h3>
-                <p>Places in file: <b>${n}</b>${skipped ? ` (skipped invalid: ${skipped})` : ''}. Currently in registry: <b>${places.length}</b>.</p>
-                <button type="button" class="imp-b imp-g" data-m="merge">Merge: add new, update existing</button>
-                <button type="button" class="imp-b imp-r" data-m="replace">Replace all with file data</button>
-                <button type="button" class="imp-b" data-m="cancel">Cancel</button>
-            </div>`;
-            wrap.addEventListener('click', e => {
-                const m = e.target && e.target.dataset && e.target.dataset.m;
-                if (!m) return;
-                wrap.remove(); resolve(m);
-            });
-            document.body.appendChild(wrap);
-        });
-    }
-
-    async function importData(input) {
-        const fl = Array.from(input.files || []).sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
-        input.value = '';
-        if (!fl.length) return;
-        try {
-            let list = [], impTypes = [], impTypesDel = [], impUsers = [], impOrder = [];                    // кілька частин експорту зливаються в один список
-            for (const f of fl) {
-                const raw = JSON.parse(await readFileAsText(f));
-                const part = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.places) ? raw.places : null);
-                if (!part) throw new Error('in file «' + f.name + '» no places list');
-                list = list.concat(part);
-                if (raw && !Array.isArray(raw)) {
-                    if (Array.isArray(raw.types)) impTypes = impTypes.concat(raw.types);
-                    if (Array.isArray(raw.typesDeleted)) impTypesDel = impTypesDel.concat(raw.typesDeleted);
-                    if (Array.isArray(raw.users)) impUsers = impUsers.concat(raw.users);
-                    if (Array.isArray(raw.order) && raw.order.length) impOrder = raw.order.map(String);
-                }
-            }
-            const items = sanitizeImported(list);
-            if (!items.length && !impOrder.length && !impTypes.length && !impTypesDel.length && !impUsers.length) throw new Error('no valid places found');
-            const mode = items.length ? await askImportMode(items.length, list.length - items.length) : 'merge';   // файл лише з порядком/типами/профілями — без запиту режиму
-            if (mode === 'cancel') return;
-            items.forEach(it => { it.dirty = true; });
-            const tmap = applyImportedTypes(impTypes, impTypesDel);
-            items.forEach(it => { it.types = [...new Set((it.types || []).map(id => tmap.get(id) || id))].filter(id => typeById(id)); });
-            if (mode === 'replace') {
-                places = items;
-            } else {
-                items.forEach(it => {
-                    let idx = places.findIndex(p => samePlace(p, it));                     // за id, аліасом або назвою поряд — без дублів
-                    if (idx < 0) idx = places.findIndex(p => p.name === it.name && p.coords === it.coords);
-                    if (idx >= 0) { it.id = places[idx].id; it.aliases = [...new Set([...(places[idx].aliases || []), ...(it.aliases || [])])]; places[idx] = it; } else places.push(it);
-                });
-            }
-            if (impOrder.length) {                                                         // card order from the exported file
-                const pos = new Map(impOrder.map((id, i) => [id, i]));
-                places = places.map((p, i) => ({ p, k: pos.has(p.id) ? pos.get(p.id) : 1e9 + i })).sort((a, b) => a.k - b.k).map(x => x.p);
-            }
-            for (const u of impUsers) {                                                   // кабінети з файлу обміну: об'єднуємо з локальними
-                const nm = String(u && u.name || '').trim(); if (!nm) continue;
-                const m = usersAll(), key = userKey(nm), id = Object.keys(m).find(k => k !== ANON && userKey(m[k].name) === key) || slugName(nm);
-                m[id] = { ...mergeUserRec(m[id] || newUserRec(id, nm), { ...u, updated: new Date().toISOString().slice(0, 10) }), id, name: m[id] ? m[id].name : nm };
-            }
-            if (impUsers.length) { usersPersist(); applyUserSettings(); pfFillForm(); }
-            clearForm();
-            sync();
-            toast('Places imported: ' + items.length);
-        } catch (err) {
-            console.error(err);
-            alert('Could not import file: ' + err.message);
         }
     }
 
