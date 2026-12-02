@@ -7488,7 +7488,13 @@
         }
         return _usersMem = m;
     }
-    function usersPersist() { try { localStorage.setItem(USERS_KEY, JSON.stringify(_usersMem || {})); return true; } catch (e) { toast('Could not save (browser blocks it)'); return false; } }
+    function usersPersist() {
+        try {
+            localStorage.setItem(USERS_KEY, JSON.stringify(_usersMem || {}));
+            if (!_cloudProfileApplying && _sbCardAccessUserId) scheduleCloudProfileSync();
+            return true;
+        } catch (e) { toast('Could not save (browser blocks it)'); return false; }
+    }
     function curUserId() { usersAll(); try { return localStorage.getItem(CUR_USER_KEY) || ''; } catch (e) { return ''; } }
     function curRec() { const m = usersAll(), id = curUserId() || ANON; if (!m[id]) m[id] = newUserRec(id, ''); return m[id]; }
     function touchUser(rec) { rec.ts = Date.now(); return usersPersist(); }
@@ -7518,6 +7524,65 @@
         }
         if (!out.name) out.name = db.name || '';
         return out;
+    }
+    // ===== Per-account profile sync (Supabase user_profiles) =====
+    let _cloudProfileApplying = false, _cloudProfileSyncing = false, _cloudProfilePending = false, _cloudProfileTimer = null;
+    function scheduleCloudProfileSync() {
+        if (!_sbCardAccessUserId || _cloudProfileApplying) return;
+        clearTimeout(_cloudProfileTimer);
+        _cloudProfileTimer = setTimeout(() => sbSyncUserProfile(_sbCardAccessUserId), 900);
+    }
+    async function sbSyncUserProfile(userId) {
+        const client = window.SANMARYNA_SUPABASE;
+        if (!client || !userId || userId !== _sbCardAccessUserId) return;
+        if (_cloudProfileSyncing) { _cloudProfilePending = true; return; }
+        _cloudProfileSyncing = true;
+        try {
+            const { data, error } = await client.from('user_profiles')
+                .select('profile_data,updated_at').eq('user_id', userId).maybeSingle();
+            if (error) throw error;
+            const m = usersAll();
+            const metaName = String((window.__SANMARYNA_AUTH_USER && window.__SANMARYNA_AUTH_USER.user_metadata || {}).display_name || '').trim().replace(/\\s+/g, ' ');
+            let localId = curUserId() || ANON;
+            if (localId === ANON && metaName) {
+                const found = Object.keys(m).find(k => k !== ANON && userKey(m[k].name) === userKey(metaName));
+                if (found) localId = found;
+            }
+            let local = m[localId] || newUserRec(localId, '');
+            const remote = data && data.profile_data && typeof data.profile_data === 'object' ? data.profile_data : null;
+            let merged = remote ? mergeUserRec(local, { ...remote, updated: data.updated_at }) : { ...local };
+            if (!merged.name && metaName) merged.name = metaName;
+            if (localId === ANON && merged.name) {
+                let targetId = Object.keys(m).find(k => k !== ANON && userKey(m[k].name) === userKey(merged.name));
+                if (!targetId) {
+                    targetId = slugName(merged.name);
+                    let n = 2; while (m[targetId]) targetId = slugName(merged.name) + '-' + (n++);
+                }
+                localId = targetId;
+                try { localStorage.setItem(CUR_USER_KEY, localId); } catch (e) { }
+            }
+            merged.id = localId;
+            m[localId] = merged;
+            _cloudProfileApplying = true;
+            usersPersist();
+            _cloudProfileApplying = false;
+            if (stateReady) { applyUserSettings(); pfFillForm(); }
+            const { error: saveError } = await client.from('user_profiles').upsert({
+                user_id: userId,
+                profile_data: m[localId],
+                updated_at: new Date().toISOString()
+            }, { onConflict: 'user_id' });
+            if (saveError) throw saveError;
+        } catch (e) {
+            _cloudProfileApplying = false;
+            console.warn('Could not sync account profile:', e);
+        } finally {
+            _cloudProfileSyncing = false;
+            if (_cloudProfilePending) {
+                _cloudProfilePending = false;
+                scheduleCloudProfileSync();
+            }
+        }
     }
     let _loginBusy = false;
     async function pfLogin() {
@@ -7874,6 +7939,7 @@
         if (loggedIn) sbAuthSetStatus('Cloud account connected');
         else if (window.SANMARYNA_SUPABASE) sbAuthSetStatus('Not signed in to a cloud account');
         const userId = loggedIn ? String(session.user.id || '') : null;
+        window.__SANMARYNA_AUTH_USER = loggedIn ? session.user : null;
         if (!userId) {
             _sbCardAccessUserId = null;
             _sbCardIsAdmin = false;
@@ -7884,7 +7950,7 @@
             _sbCardIsAdmin = false;
             updatePermissionUI();
             // Supabase auth callbacks must stay synchronous; resolve the role after this callback returns.
-            setTimeout(() => sbLoadCardAccess(userId), 0);
+            setTimeout(() => { sbLoadCardAccess(userId); sbSyncUserProfile(userId); }, 0);
         }
     }
     async function sbLoadCardAccess(userId) {
