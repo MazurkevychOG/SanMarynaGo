@@ -7852,8 +7852,8 @@
         }, SORT_DEBOUNCE);
     }
 
-    // ===== Старт: каталог + ваші локальні зміни =====
-    async function loadCatalog() {
+    // ===== Каталог: Supabase — основне джерело, GitHub — резервне =====
+    async function loadCatalogFromGitHub() {
         const r = await fetch(DATA_BASE + 'index.json', { cache: 'no-cache' });
         if (!r.ok) throw new Error('data/index.json: HTTP ' + r.status);
         const idxJson = await r.json();
@@ -7863,11 +7863,11 @@
             if (!rr.ok) throw new Error(`data/places/${e.id}.json: HTTP ${rr.status}`);
             return rr.json();
         }));
-        try {                                                  // довідник типів (необов'язковий файл)
+        try {
             const tr = await fetch(DATA_BASE + 'types.json', { cache: 'no-cache' });
             if (tr.ok) { const tj = await tr.json(); if (tj && Array.isArray(tj.types)) catalogTypesLoaded = true, catalogTypes = tj.types.filter(t => t && t.id && t.name).map(t => ({ id: String(t.id), name: String(t.name), icon: t.icon ? String(t.icon) : '' })); }
         } catch (e) { console.warn('data/types.json:', e); }
-        catalogRaw = new Map(cards.map(c => [c.id, rawSnap(c)]));      // remember exactly what GitHub has
+        catalogRaw = new Map(cards.map(c => [c.id, rawSnap(c)]));
         const near = nearCache(), ctry = countryCache();
         return cards.map(c => ({
             id: c.id, name: c.name, coords: c.lat + ', ' + c.lng, desc: c.desc || '', gmapsUrl: c.gmapsUrl || '',
@@ -7876,8 +7876,57 @@
             types: Array.isArray(c.types) ? c.types.slice() : [], aliases: Array.isArray(c.aliases) ? c.aliases.slice() : [],
             ...(c.owner ? { owner: String(c.owner) } : {}),
             media: (c.media || []).map(m => ({ type: m.type === 'video' ? (m.mime || 'video/mp4') : 'image/webp', data: DATA_BASE + m.file, ...(m.thumb ? { thumb: DATA_BASE + m.thumb } : {}) })),
-            selected: false, dirty: false
+            selected: false, dirty: false, source: 'catalog'
         }));
+    }
+    async function loadCatalogFromSupabase() {
+        const client = window.SANMARYNA_SUPABASE;
+        if (!client) throw new Error('Supabase client is not initialized');
+        const { data, error } = await client.from('sanmaryna_places')
+            .select('id, source, owner_id, payload')
+            .order('id', { ascending: true });
+        if (error) throw error;
+        if (!Array.isArray(data) || !data.length) throw new Error('Supabase returned no cards');
+        const near = nearCache(), ctry = countryCache();
+        const rows = data.filter(row => row && row.payload && typeof row.payload === 'object');
+        if (!rows.length) throw new Error('Supabase returned no valid card payloads');
+        const mapped = rows.map(row => {
+            const c = row.payload;
+            const media = Array.isArray(c.media) ? c.media.map(m => {
+                if (!m || typeof m !== 'object') return null;
+                if (m.data) return { ...m };
+                if (m.file) return { type: m.type === 'video' ? (m.mime || 'video/mp4') : 'image/webp', data: DATA_BASE + m.file, ...(m.thumb ? { thumb: DATA_BASE + m.thumb } : {}) };
+                return null;
+            }).filter(Boolean) : [];
+            const coords = c.coords || (c.lat != null && c.lng != null ? c.lat + ', ' + c.lng : '');
+            return {
+                ...c, id: String(row.id), name: String(c.name || row.id), coords,
+                desc: c.desc || '', gmapsUrl: c.gmapsUrl || '',
+                ...((c.near || near[row.id]) ? { near: c.near || near[row.id] } : {}),
+                ...((c.country || ctry[row.id] !== undefined) ? { country: c.country || ctry[row.id] } : {}),
+                types: Array.isArray(c.types) ? c.types.slice() : [],
+                aliases: Array.isArray(c.aliases) ? c.aliases.slice() : [],
+                ...(row.owner_id ? { ownerId: String(row.owner_id) } : {}),
+                media, selected: false, dirty: false,
+                source: row.source
+            };
+        });
+        catalogRaw = new Map(rows.filter(row => row.source === 'catalog').map(row => [String(row.id), rawSnap(row.payload)]));
+        // Type definitions are still read from the optional GitHub file until they are migrated separately.
+        try {
+            const tr = await fetch(DATA_BASE + 'types.json', { cache: 'no-cache' });
+            if (tr.ok) { const tj = await tr.json(); if (tj && Array.isArray(tj.types)) catalogTypesLoaded = true, catalogTypes = tj.types.filter(t => t && t.id && t.name).map(t => ({ id: String(t.id), name: String(t.name), icon: t.icon ? String(t.icon) : '' })); }
+        } catch (e) { console.warn('data/types.json:', e); }
+        return mapped;
+    }
+    async function loadCatalog() {
+        try {
+            return await loadCatalogFromSupabase();
+        } catch (cloudError) {
+            console.warn('Supabase catalog unavailable; using GitHub backup:', cloudError);
+            const cards = await loadCatalogFromGitHub();
+            return cards;
+        }
     }
     function showLoadError(err) {
         const box = document.getElementById('placesTable');
@@ -8173,34 +8222,21 @@
         const _applyCat = !localList || !_appliedAtStart;        // first run or the one-time migration → the catalog is applied; otherwise it is only checked
         if (localList) localList.forEach(p => { if (!('base' in st) && p.dirty === undefined) p.dirty = true; });   // стан зі старої версії сайту — це ваші дані, лишаємо їх
         if (cat) {
-            catalogIds = new Set(cat.map(p => p.id));
-            let _appliedH = null; try { _appliedH = localStorage.getItem('cat_applied_hash'); } catch (e) { }
-            if (localList && _appliedH) {                       // only a CHECK: nothing from the catalog is applied before «Update Data»
-                deletedIds = Array.isArray(st.deleted) ? st.deleted : [];
-                places = localList;
-                {   // catalogIds = the catalog this state is based on (NOT the current repo), otherwise a brand-new card would look «deleted by you»
-                    let saved = null; try { saved = JSON.parse(localStorage.getItem('cat_applied_ids') || 'null'); } catch (e) { }
-                    catalogIds = new Set(Array.isArray(saved) ? saved : [...localList.flatMap(p => [p.id, ...(p.aliases || [])]), ...deletedIds]);
-                }
-            } else if (localList) {                             // one time (a version without the check): apply as before and remember what was applied
-                const byId = new Map(cat.map(p => [p.id, p]));
-                deletedIds = Array.isArray(st.deleted) ? st.deleted : [];
-                places = [];
+            catalogIds = new Set(cat.filter(p => p.source !== 'user').map(p => p.id));
+            deletedIds = Array.isArray(st.deleted) ? st.deleted : [];
+            if (localList) {
+                // Cloud payload is authoritative. Keep only local dirty cards not yet present in Supabase,
+                // and use the server copy for every card already stored in the cloud.
+                const localById = new Map(localList.map(p => [String(p.id), p]));
+                places = cat.map(cp => {
+                    const lp = localById.get(String(cp.id));
+                    return lp && lp.dirty ? lp : cp;
+                });
+                const cloudIds = new Set(cat.map(p => String(p.id)));
                 for (const lp of localList) {
-                    normalize(lp, 0);
-                    if (lp.dirty) places.push(lp);                      // ваша версія
-                    else if (byId.has(lp.id)) places.push(byId.get(lp.id));   // незмінена картка — завжди свіжа з каталогу
-                    // незмінена, але зникла з каталогу — прибираємо
+                    if (lp && lp.dirty && !cloudIds.has(String(lp.id)) && !isDeletedCard(lp)) places.push(lp);
                 }
-                const have = new Set(places.map(p => p.id));
-                for (const cp of cat) {
-                    if (have.has(cp.id) || isDeletedCard(cp)) continue;
-                    // ваша картка могла жити під іншим id (створена на сайті й імпортована в репозиторій) — тоді це та сама картка: збагачуємо, а не дублюємо
-                    const m = findPlaceMatch(cp, places);
-                    if (m) { const old = m.id; quickEnrich(m, cp); if (old !== m.id) idRemap.set(old, m.id); have.add(m.id); }
-                    else places.push(cp);                                // справді нова в каталозі — в кінець
-                }
-            } else places = cat;
+            } else places = cat.slice();
         } else if (localList) {
             places = localList; places.forEach(normalize);
             toast('Catalog unavailable — showing your local copy');
