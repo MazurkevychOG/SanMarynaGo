@@ -4523,7 +4523,7 @@
             const cb = rows[i].querySelector('.c-chk input');
             if (cb && cb.checked !== !!places[i].selected) cb.checked = !!places[i].selected;
         }
-        syncMainToggle(); updateListCount(); updateLinks(); refreshMarkerStates();
+        syncMainToggle(); syncResetControl(); updateListCount(); updateLinks(); refreshMarkerStates();
     }
     // Flag of the card's country (the country is stored by name, e.g. «Shqipëri»): names of all countries in several languages → ISO code → flag emoji
     let _countryCodes = null;
@@ -6166,7 +6166,7 @@
         markersLayer = L.layerGroup().addTo(map);
 
         setupWheelAndGestures(el);
-        addLocateControl();
+        // GPS location is detected automatically; no manual location button is needed.
         addResetControl();
         addFilterControl();
         addMapSearch(el);
@@ -6358,15 +6358,21 @@
         });
         new Ctl().addTo(map);
     }
+    let resetControlBox = null;
+    function syncResetControl() {
+        if (resetControlBox) resetControlBox.hidden = !places.some(p => p.selected);
+    }
     function addResetControl() {
         const Ctl = L.Control.extend({
             options: { position: 'topleft' },
             onAdd() {
                 const box = L.DomUtil.create('div', 'leaflet-bar map-reset');
+                resetControlBox = box;
                 const a = L.DomUtil.create('a', '', box);
                 a.href = '#'; a.textContent = '⟲'; a.title = 'Reset all points'; a.setAttribute('role', 'button'); a.setAttribute('aria-label', 'Reset all points');
                 L.DomEvent.disableClickPropagation(box);
                 L.DomEvent.on(a, 'click', ev => { L.DomEvent.stop(ev); resetAllPoints(); });
+                syncResetControl();
                 return box;
             }
         });
