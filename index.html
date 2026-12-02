@@ -8124,12 +8124,21 @@
         return mapped;
     }
     async function loadCatalog() {
+        let timer;
         try {
-            return await loadCatalogFromSupabase();
+            // Do not leave the whole app on "Loading places…" if the cloud request stalls.
+            const cloudCards = await Promise.race([
+                loadCatalogFromSupabase(),
+                new Promise((_, reject) => {
+                    timer = setTimeout(() => reject(new Error('Supabase catalog request timed out after 10 seconds')), 10000);
+                })
+            ]);
+            return cloudCards;
         } catch (cloudError) {
             console.warn('Supabase catalog unavailable; using GitHub backup:', cloudError);
-            const cards = await loadCatalogFromGitHub();
-            return cards;
+            return await loadCatalogFromGitHub();
+        } finally {
+            if (timer) clearTimeout(timer);
         }
     }
     function showLoadError(err) {
