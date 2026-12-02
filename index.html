@@ -3909,6 +3909,40 @@
         }
         return media;
     }
+    function sbStoragePathFromUrl(value) {
+        if (typeof value !== 'string' || !/^https?:\\/\\//i.test(value)) return null;
+        try {
+            const u = new URL(value);
+            const marker = '/storage/v1/object/public/' + SB_MEDIA_BUCKET + '/';
+            const at = u.pathname.indexOf(marker);
+            if (at < 0) return null;
+            return decodeURIComponent(u.pathname.slice(at + marker.length));
+        } catch (e) { return null; }
+    }
+    async function sbRemoveMediaFiles(client, paths) {
+        const unique = [...new Set((paths || []).filter(Boolean))];
+        for (let i = 0; i < unique.length; i += 100) {
+            const { error } = await client.storage.from(SB_MEDIA_BUCKET).remove(unique.slice(i, i + 100));
+            if (error) throw error;
+        }
+        return unique.length;
+    }
+    async function sbRemoveCardMedia(client, cardId) {
+        const folder = 'cards/' + String(cardId).replace(/[^a-zA-Z0-9_-]/g, '_');
+        const paths = [];
+        let offset = 0;
+        while (true) {
+            const { data, error } = await client.storage.from(SB_MEDIA_BUCKET).list(folder, {
+                limit: 100, offset, sortBy: { column: 'name', order: 'asc' }
+            });
+            if (error) throw error;
+            const files = (data || []).filter(x => x && x.name && !x.id && !x.metadata?.isDirectory);
+            paths.push(...files.map(x => folder + '/' + x.name));
+            if (!data || data.length < 100) break;
+            offset += data.length;
+        }
+        return await sbRemoveMediaFiles(client, paths);
+    }
     async function sbSaveCardToCloud(card) {
         const client = window.SANMARYNA_SUPABASE;
         const userId = await sbCurrentUserId();
@@ -3928,6 +3962,26 @@
             id: String(card.id), source, owner_id: ownerId, payload
         }, { onConflict: 'id' });
         if (error) throw error;
+        const retained = new Set();
+        for (const m of media) {
+            if (m && typeof m === 'object') {
+                const a = sbStoragePathFromUrl(m.data), b = sbStoragePathFromUrl(m.thumb);
+                if (a) retained.add(a);
+                if (b) retained.add(b);
+            }
+        }
+        const obsolete = [];
+        for (const m of (card._previousMedia || [])) {
+            if (!m || typeof m !== 'object') continue;
+            for (const value of [m.data, m.thumb]) {
+                const path = sbStoragePathFromUrl(value);
+                if (path && !retained.has(path)) obsolete.push(path);
+            }
+        }
+        if (obsolete.length) {
+            try { await sbRemoveMediaFiles(client, obsolete); }
+            catch (e) { console.warn('Old Supabase media cleanup failed:', e); }
+        }
         const live = places.find(p => String(p.id) === String(card.id));
         if (live) {
             live.source = source; live.ownerId = ownerId || undefined; live.dirty = false;
@@ -3940,6 +3994,8 @@
         const client = window.SANMARYNA_SUPABASE;
         const userId = await sbCurrentUserId();
         if (!client || !userId) throw new Error('Потрібно увійти до хмарного облікового запису Supabase.');
+        // Видаляємо Storage-файли ДО рядка картки: Storage RLS перевіряє власника через sanmaryna_places.
+        await sbRemoveCardMedia(client, card.id);
         const { data, error } = await client.from('sanmaryna_places')
             .delete().eq('id', String(card.id)).select('id');
         if (error) throw error;
@@ -3986,7 +4042,7 @@
             data._at = at;
         }
         sync();
-        const cloudCard = { ...data, _wasNew: !old };
+        const cloudCard = { ...data, _wasNew: !old, _previousMedia: old ? [...(old.media || [])] : [] };
         delete cloudCard._at;
         sbSaveCardToCloud(cloudCard).then(() => {
             toast('Картку збережено в Supabase');
