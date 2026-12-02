@@ -8431,9 +8431,9 @@
             const loggedInBox = document.getElementById('sbAuthLoggedIn');
             if (recoveryBox) recoveryBox.hidden = true;
             if (loggedInBox) loggedInBox.hidden = false;
+            await client.auth.signOut();
             sbAuthSetStatus('Password updated successfully. You can now sign in with your new password.');
             toast('Password updated');
-            await client.auth.signOut();
         } catch (e) {
             sbAuthSetStatus('Could not update password: ' + (e.message || 'unknown error'), true);
         } finally { if (btn) btn.disabled = false; }
