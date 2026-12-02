@@ -7962,7 +7962,26 @@
             _sbCardIsAdmin = false;
             updatePermissionUI();
             // Supabase auth callbacks must stay synchronous; resolve the role after this callback returns.
-            setTimeout(() => { sbLoadCardAccess(userId); sbSyncUserProfile(userId); }, 0);
+            setTimeout(async () => {
+                sbLoadCardAccess(userId);
+                // Fetch the authoritative user record from Supabase. A mobile browser can
+                // keep an older session.user_metadata value even when profile settings sync.
+                try {
+                    const client = window.SANMARYNA_SUPABASE;
+                    const { data, error } = await client.auth.getUser();
+                    if (!error && data && data.user && String(data.user.id) === userId && _sbCardAccessUserId === userId) {
+                        window.__SANMARYNA_AUTH_USER = data.user;
+                        const freshName = String((data.user.user_metadata || {}).display_name || '').trim().replace(/\\s+/g, ' ');
+                        const nameInput = document.getElementById('sbSettingsDisplayName');
+                        if (nameInput) nameInput.value = freshName;
+                        await sbSyncUserProfile(userId);
+                        return;
+                    }
+                } catch (e) {
+                    console.warn('Could not refresh cloud account details:', e);
+                }
+                sbSyncUserProfile(userId);
+            }, 0);
         }
     }
     async function sbLoadCardAccess(userId) {
