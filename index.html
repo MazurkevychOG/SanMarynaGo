@@ -8456,7 +8456,7 @@
         if (localList) localList.forEach(p => { if (!('base' in st) && p.dirty === undefined) p.dirty = true; });   // стан зі старої версії сайту — це ваші дані, лишаємо їх
         if (cat) {
             catalogIds = new Set(cat.filter(p => p.source !== 'user').map(p => p.id));
-            deletedIds = Array.isArray(st.deleted) ? st.deleted : [];
+            deletedIds = st && Array.isArray(st.deleted) ? st.deleted : [];
             if (localList) {
                 // Cloud payload is authoritative. Keep only local dirty cards not yet present in Supabase,
                 // and use the server copy for every card already stored in the cloud.
