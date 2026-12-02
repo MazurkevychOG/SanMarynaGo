@@ -7662,14 +7662,14 @@
     }
     (function initCardHeight() {                            // на телефоні рівно 4 картки на видимій частині екрана
         const fit = () => {
-            // Keep card and photo dimensions unchanged while the search bar is being pulled down or is open.
-            // The inline height changes during the swipe, before the "open" class is added.
-            // Focusing the search field may also resize the mobile viewport when the keyboard appears.
+            // The search bar is inside .sticky-top. Exclude its current height so opening,
+            // pulling or closing search never changes the height reserved for the cards.
             const searchBar = document.getElementById('searchBar');
-            if (searchBar && (searchBar.classList.contains('open') || searchBar.style.height)) return;
             const stt = document.querySelector('.sticky-top');
             const vh = window.innerHeight || document.documentElement.clientHeight;
-            const h = Math.floor((vh - (stt ? stt.offsetHeight : 100)) / 4) - 1;   // −1: нижня межа картки
+            const stickyH = stt ? stt.offsetHeight : 100;
+            const searchH = searchBar ? searchBar.offsetHeight : 0;
+            const h = Math.floor((vh - stickyH + searchH) / 4) - 1;   // −1: нижня межа картки
             document.documentElement.style.setProperty('--card-h', Math.max(110, h) + 'px');
         };
         fit();
