@@ -7214,8 +7214,16 @@
         const canManage = !!(_sbCardIsAdmin && _sbCardAccessUserId);
         const addButton = document.querySelector('#typesModal .tm-add');
         const saveButton = document.querySelector('#typesModal .srm-acts .ok');
-        if (addButton) addButton.hidden = !canManage;
-        if (saveButton) saveButton.hidden = !canManage;
+        if (addButton) {
+            addButton.hidden = !canManage;
+            if (canManage) addButton.style.removeProperty('display');
+            else addButton.style.setProperty('display', 'none', 'important');
+        }
+        if (saveButton) {
+            saveButton.hidden = !canManage;
+            if (canManage) saveButton.style.removeProperty('display');
+            else saveButton.style.setProperty('display', 'none', 'important');
+        }
         let note = document.getElementById('typesPermissionNote');
         if (!note) {
             note = document.createElement('div');
