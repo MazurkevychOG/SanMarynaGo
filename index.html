@@ -7207,9 +7207,27 @@
     function closeTypes() { document.getElementById('typesModal').classList.remove('open'); document.body.classList.remove('mdl-open'); }
     function renderTypesModal() {
         const box = document.getElementById('typesList');
+        const canManage = !!(_sbCardIsAdmin && _sbCardAccessUserId);
+        const addButton = document.querySelector('#typesModal .tm-add');
+        const saveButton = document.querySelector('#typesModal .srm-acts .ok');
+        if (addButton) addButton.hidden = !canManage;
+        if (saveButton) saveButton.hidden = !canManage;
+        let note = document.getElementById('typesPermissionNote');
+        if (!note) {
+            note = document.createElement('div');
+            note.id = 'typesPermissionNote';
+            note.className = 'srm-meta';
+            note.style.margin = '0 0 10px';
+            const heading = document.querySelector('#typesModal h3');
+            if (heading) heading.insertAdjacentElement('afterend', note);
+        }
+        if (note) {
+            note.hidden = canManage;
+            note.textContent = 'View only — only an administrator can add, edit or delete place types.';
+        }
         const used = id => places.filter(p => (p.types || []).includes(id)).length;
-        box.innerHTML = _tmRows.map((r, i) => r.del ? '' : `<div class="tm-row" data-i="${i}"><input class="tm-ico" maxlength="4" value="${esc(r.icon)}" placeholder="🙂" aria-label="Icon"><input class="tm-name" maxlength="40" value="${esc(r.name)}" placeholder="Type name" aria-label="Type name">${r.id ? `<span class="tm-cnt" title="Places with this type">${used(r.id)}</span>` : '<span class="tm-cnt"></span>'}<button type="button" class="tm-del" title="Delete type" aria-label="Delete type">🗑</button></div>`).join('')
-            || '<div class="tm-empty">No types. Press «＋ Add type».</div>';
+        box.innerHTML = _tmRows.map((r, i) => r.del ? '' : `<div class="tm-row" data-i="${i}"><input class="tm-ico" maxlength="4" value="${esc(r.icon)}" placeholder="🙂" aria-label="Icon" ${canManage ? '' : 'readonly'}><input class="tm-name" maxlength="40" value="${esc(r.name)}" placeholder="Type name" aria-label="Type name" ${canManage ? '' : 'readonly'}>${r.id ? `<span class="tm-cnt" title="Places with this type">${used(r.id)}</span>` : '<span class="tm-cnt"></span>'}${canManage ? '<button type="button" class="tm-del" title="Delete type" aria-label="Delete type">🗑</button>' : ''}</div>`).join('')
+            || '<div class="tm-empty">No types yet.</div>';
         box.querySelectorAll('.tm-row').forEach(row => {
             const i = +row.dataset.i;
             row.querySelector('.tm-ico').oninput = e => { _tmRows[i].icon = e.target.value.trim(); _tmRows[i].autoIcon = false; };       // your own icon is never replaced
@@ -7229,7 +7247,7 @@
             };
         });
     }
-    function addTypeRow() { _tmRows.push({ id: null, name: '', icon: '', del: false }); renderTypesModal(); const ins = document.querySelectorAll('#typesList .tm-name'); if (ins.length) ins[ins.length - 1].focus(); }
+    function addTypeRow() { if (!_sbCardIsAdmin || !_sbCardAccessUserId) { toast('Only an administrator can manage place types.'); return; } _tmRows.push({ id: null, name: '', icon: '', del: false }); renderTypesModal(); const ins = document.querySelectorAll('#typesList .tm-name'); if (ins.length) ins[ins.length - 1].focus(); }
     async function saveTypesModal() {
         if (!_sbCardIsAdmin || !_sbCardAccessUserId) { toast('Only an administrator can manage place types.'); return; }
         const client = window.SANMARYNA_SUPABASE;
@@ -7818,6 +7836,8 @@
             _sbCardIsAdmin = false;
         }
         if (stateReady) render();
+        const typesModal = document.getElementById('typesModal');
+        if (typesModal && typesModal.classList.contains('open')) renderTypesModal();
     }
     // ===== Supabase activity logging with an IndexedDB offline queue =====
     // • Events are queued only when a cloud account is signed in; the user_id is fixed at the moment of the event, so a guest's events are never
