@@ -7822,8 +7822,14 @@
         const typesBtn = document.getElementById('manageTypesBtn');
         if (typesBtn) { typesBtn.hidden = !admin; if (admin) typesBtn.style.removeProperty('display'); else typesBtn.style.setProperty('display', 'none', 'important'); }
     }
-    // Re-render card actions when connectivity changes so offline mode never leaves stale edit/delete buttons visible.
-    window.addEventListener('offline', () => { if (stateReady) render(); });
+    // Hide only edit/delete controls offline; do not rebuild card rows or force image URLs to reload.
+    window.addEventListener('offline', () => {
+        document.querySelectorAll('.swipe-actions').forEach(el => {
+            el.style.display = 'none';
+            el.setAttribute('aria-hidden', 'true');
+        });
+    });
+    // Once online, rebuild rows so each card's current ownership permissions are applied.
     window.addEventListener('online', () => { if (stateReady) render(); });
 
     function sbAuthSetStatus(message, isError = false) {
