@@ -3858,7 +3858,7 @@
     function sbCardPayload(card) {
         const payload = { ...card, dirty: false };
         delete payload.selected; delete payload.order; delete payload.ownerId;
-        delete payload.source; delete payload._at; delete payload.mediaKey;
+        delete payload.source; delete payload._at; delete payload.mediaKey; delete payload._wasNew;
         if (Array.isArray(payload.media)) {
             payload.media = payload.media.map(m => {
                 if (!m || typeof m !== 'object') return m;
@@ -3874,7 +3874,7 @@
         const client = window.SANMARYNA_SUPABASE;
         const userId = await sbCurrentUserId();
         if (!client || !userId) throw new Error('Потрібно увійти до хмарного облікового запису Supabase.');
-        const source = card.source || (card.ownerId ? 'user' : 'user');
+        const source = card.source || 'user';
         const ownerId = source === 'user' ? (card.ownerId || userId) : null;
         if (source === 'user' && ownerId !== userId && !_sbCardIsAdmin) throw new Error('Можна змінювати лише власні картки.');
         const payload = sbCardPayload(card);
@@ -4438,7 +4438,7 @@
     async function handleDelete(i) {
         const p = places[i];
         if (!p) return;
-        if (!canEditCard(p)) { toast('Only the owner of the card and Alex can delete it'); return; }
+        if (!canEditCard(p)) { toast('Немає прав на видалення цієї картки.'); return; }
         const ok = await confirmDialog('Delete place?', '«' + p.name + '» will be deleted with all photos and videos.', 'Delete');
         if (!ok) return;
         try {
