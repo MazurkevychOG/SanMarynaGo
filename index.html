@@ -7557,7 +7557,8 @@
             // shift this precise timestamp back one day so cloud-vs-local comparison is exact.
             const cloudUpdatedForMerge = data && data.updated_at ? new Date(Date.parse(data.updated_at) - 864e5).toISOString() : '';
             let merged = remote ? mergeUserRec(local, { ...remote, updated: cloudUpdatedForMerge }) : { ...local };
-            if (!merged.name && metaName) merged.name = metaName;
+            // Ім'я хмарного акаунта — головне: оновлюємо його на кожному пристрої.
+            if (metaName) merged.name = metaName;
             if (localId === ANON && merged.name) {
                 let targetId = Object.keys(m).find(k => k !== ANON && userKey(m[k].name) === userKey(merged.name));
                 if (!targetId) {
