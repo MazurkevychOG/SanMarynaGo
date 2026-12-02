@@ -6173,7 +6173,7 @@
         markersLayer = L.layerGroup().addTo(map);
 
         setupWheelAndGestures(el);
-        // GPS location is detected automatically; no manual location button is needed.
+        addLocateControl();
         addResetControl();
         addFilterControl();
         addMapSearch(el);
