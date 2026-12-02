@@ -3854,21 +3854,60 @@
         try { if (navigator.vibrate) navigator.vibrate([12, 40, 14]); } catch (e) { }
     }
 
-    // ===== Запис карток у Supabase =====
+    // ===== Запис карток і медіа у Supabase =====
+    const SB_MEDIA_BUCKET = 'sanmaryna-media';
     function sbCardPayload(card) {
         const payload = { ...card, dirty: false };
         delete payload.selected; delete payload.order; delete payload.ownerId;
         delete payload.source; delete payload._at; delete payload.mediaKey; delete payload._wasNew;
-        if (Array.isArray(payload.media)) {
-            payload.media = payload.media.map(m => {
-                if (!m || typeof m !== 'object') return m;
-                if (typeof m.data === 'string' && m.data.startsWith('data:')) {
-                    throw new Error('Фото або відео ще не можна синхронізувати: Supabase Storage буде підключено окремим етапом. Видаліть локальні файли з картки або зачекайте наступного оновлення.');
-                }
-                return { ...m };
-            });
-        }
+        if (Array.isArray(payload.media)) payload.media = payload.media.map(m => m && typeof m === 'object' ? { ...m } : m);
         return payload;
+    }
+    function sbMediaExtension(type) {
+        const t = String(type || '').toLowerCase();
+        if (t === 'image/jpeg') return 'jpg';
+        if (t === 'image/png') return 'png';
+        if (t === 'image/webp') return 'webp';
+        if (t === 'image/gif') return 'gif';
+        if (t === 'video/webm') return 'webm';
+        if (t === 'video/quicktime') return 'mov';
+        if (t === 'video/mp4') return 'mp4';
+        return t.startsWith('video/') ? 'mp4' : 'jpg';
+    }
+    async function sbUploadDataUrl(client, cardId, dataUrl, type, suffix) {
+        if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) return dataUrl;
+        const blob = await fetch(dataUrl).then(r => {
+            if (!r.ok) throw new Error('Не вдалося прочитати медіафайл.');
+            return r.blob();
+        });
+        const safeId = String(cardId).replace(/[^a-zA-Z0-9_-]/g, '_');
+        const random = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now() + '_' + Math.random().toString(36).slice(2));
+        const path = 'cards/' + safeId + '/' + random + (suffix ? '_' + suffix : '') + '.' + sbMediaExtension(type || blob.type);
+        const { error } = await client.storage.from(SB_MEDIA_BUCKET).upload(path, blob, {
+            contentType: type || blob.type || 'application/octet-stream',
+            upsert: false,
+            cacheControl: '31536000'
+        });
+        if (error) throw error;
+        const { data } = client.storage.from(SB_MEDIA_BUCKET).getPublicUrl(path);
+        if (!data || !data.publicUrl) throw new Error('Supabase не повернув публічне посилання на файл.');
+        return data.publicUrl;
+    }
+    async function sbPrepareCardMedia(client, card) {
+        const media = [];
+        for (let i = 0; i < (card.media || []).length; i++) {
+            const item = card.media[i];
+            if (!item || typeof item !== 'object') { media.push(item); continue; }
+            const m = { ...item };
+            if (typeof m.data === 'string' && m.data.startsWith('data:')) {
+                m.data = await sbUploadDataUrl(client, card.id, m.data, m.type, 'original_' + i);
+            }
+            if (typeof m.thumb === 'string' && m.thumb.startsWith('data:')) {
+                m.thumb = await sbUploadDataUrl(client, card.id, m.thumb, 'image/jpeg', 'thumb_' + i);
+            }
+            media.push(m);
+        }
+        return media;
     }
     async function sbSaveCardToCloud(card) {
         const client = window.SANMARYNA_SUPABASE;
@@ -3877,7 +3916,14 @@
         const source = card.source || 'user';
         const ownerId = source === 'user' ? (card.ownerId || userId) : null;
         if (source === 'user' && ownerId !== userId && !_sbCardIsAdmin) throw new Error('Можна змінювати лише власні картки.');
-        const payload = sbCardPayload(card);
+        // Спершу створюємо/оновлюємо рядок картки: Storage RLS перевіряє власника саме через нього.
+        const initialPayload = sbCardPayload({ ...card, media: [] });
+        const { error: initialError } = await client.from('sanmaryna_places').upsert({
+            id: String(card.id), source, owner_id: ownerId, payload: initialPayload
+        }, { onConflict: 'id' });
+        if (initialError) throw initialError;
+        const media = await sbPrepareCardMedia(client, card);
+        const payload = sbCardPayload({ ...card, media });
         const { error } = await client.from('sanmaryna_places').upsert({
             id: String(card.id), source, owner_id: ownerId, payload
         }, { onConflict: 'id' });
@@ -3887,7 +3933,7 @@
             live.source = source; live.ownerId = ownerId || undefined; live.dirty = false;
             persistPlaces(true);
         }
-        sbActivityLog(card._wasNew ? 'place_created' : 'place_saved', { place_id: String(card.id), source });
+        sbActivityLog(card._wasNew ? 'place_created' : 'place_saved', { place_id: String(card.id), source, media_count: media.length });
         return true;
     }
     async function sbDeleteCardFromCloud(card) {
