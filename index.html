@@ -239,14 +239,11 @@
         button, a.link-btn { touch-action: manipulation; }
     
         /* ===== Експорт / імпорт ===== */
-        .btn-data { background-color: #16a085 !important; }
-        .btn-data:hover { background-color: #12846d !important; }
         .imp-modal { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,.5); z-index: 5000; display: flex; align-items: center; justify-content: center; padding: 16px; }
         .imp-box { background: #fff; border-radius: 12px; padding: 18px; max-width: 420px; width: 100%; display: flex; flex-direction: column; gap: 10px; }
         .imp-box h3 { margin: 0; }
         .imp-box p { margin: 0; font-size: 14px; color: #4a5568; }
         .imp-b { background: #718096; padding: 12px; font-size: 14px; justify-content: center; }
-        .imp-g { background: #27ae60; }
         .imp-r { background: #e74c3c; }
     
         /* ===== Перетягування ===== */
@@ -559,15 +556,8 @@
         .set-btn { display: flex; width: 100%; justify-content: flex-start; background: #f1f4f8; color: #2d3748; padding: 14px; margin-bottom: 8px; font-size: 16px; font-weight: 600; border-radius: 10px; text-align: left; }
         /* software update: red star on the gear, the «Update Software» button glows when the settings are open */
         .btn-save-file { position: relative; }
-        .upd-badge { display: none !important; position: absolute; top: -7px; right: -7px; gap: 2px; pointer-events: none; }
-        body.app-update .upd-badge:not(:empty), body.data-update .upd-badge:not(:empty) { display: flex !important; }   /* no number = no badge, nothing reserved */
         /* gear is centred in the button on its own, whatever the badge does */
         .btn-save-file[aria-label="Settings"] .gear-w { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
-        .upd-badge i { font-style: normal; background: #e53e3e; color: #fff; border-radius: 9px; min-width: 17px; height: 17px; line-height: 17px; text-align: center; font-size: 12px; font-weight: 800; box-shadow: 0 0 0 1.5px #fff; }
-        .upd-new { display: none; margin-left: 6px; background: #e53e3e; color: #fff; border-radius: 9px; padding: 1px 7px; font-size: 12px; font-weight: 700; }
-        body.app-update #updSoftBtn .upd-new, body.data-update #updDataBtn .upd-new { display: inline-block; }
-        body.app-update.settings-open #updSoftBtn, body.data-update.settings-open #updDataBtn { box-shadow: 0 0 0 3px rgba(229, 62, 62, .65); animation: updPulse 1.3s ease-in-out infinite; }
-        @keyframes updPulse { 0%, 100% { box-shadow: 0 0 0 2px rgba(229, 62, 62, .35); } 50% { box-shadow: 0 0 0 6px rgba(229, 62, 62, .7); } }
         .set-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; font-size: 16px; }
         .set-row > span:first-child { flex: none; width: 92px; }
         .set-row input[type="range"] { flex: 1; min-width: 0; height: 32px; }
@@ -673,6 +663,8 @@
         .tm-cnt { min-width: 22px; text-align: center; font-size: 12px; color: #718096; }
         .tm-del { border: none; background: #fde8e8; color: #c0392b; border-radius: 10px; width: 42px; height: 42px; font-size: 18px; cursor: pointer; flex: none; padding: 0; }
         .tm-add { display: block; width: 100%; padding: 11px; border: 1.5px dashed #a0aec0; background: transparent; color: #4285F4; font-size: 15px; font-weight: 700; border-radius: 10px; cursor: pointer; margin-top: 2px; }
+        /* Respect hidden on admin-only type controls despite explicit button display styles */
+        #typesModal .tm-add[hidden], #typesModal .srm-acts button[hidden] { display: none !important; }
         .filter-btn { margin-left: auto; position: relative; flex: none; width: 42px; height: 38px; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 10px; background: #e2e8f0; color: #4a5568; cursor: pointer; padding: 0; }
         .filter-btn.on { background: #4285F4; color: #fff; }
         .fbadge { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; border-radius: 9px; background: #e74c3c; color: #fff; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; padding: 0 4px; box-sizing: border-box; }
@@ -2132,7 +2124,6 @@
 </div>
 
 <!-- FAB кнопка для мобільного -->
-<input type="file" id="importFile" accept=".json,application/json,text/plain" multiple style="display:none" onchange="importData(this)">
 <div id="mapOverlay">
     <div class="map-bar">
         <span class="map-bar-title">🗺 Map</span>
@@ -2179,15 +2170,6 @@
     <div class="settings-box">
         <div class="settings-bar"><span class="settings-gear" aria-hidden="true">⚙</span><button type="button" class="settings-close" onclick="closeSettings()" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
         <div class="settings-section">
-            <h3>Exchange file</h3>
-            <div class="set-note" id="localInfo"></div>
-            <button type="button" class="set-btn" id="updDataBtn" onclick="settingsAction('update')">⟳ Update Data <span class="upd-new">new</span></button>
-            <button type="button" class="set-btn" id="updSoftBtn" onclick="settingsAction('software')">⟳ Update Software <span class="upd-new">new</span></button>
-            <div class="set-note" id="appVersion" style="text-align:center;margin-top:6px;">v.</div>
-            <div class="set-duo">
-                <button type="button" class="set-btn" onclick="settingsAction('export')">⬇ Export</button>
-                <button type="button" class="set-btn" onclick="settingsAction('import')">⬆ Import</button>
-            </div>
             <div class="set-duo">
                 <button type="button" class="set-btn" onclick="openShare()">🔗 Share</button>
                 <button type="button" class="set-btn" onclick="openQr()">▦ QR code</button>
@@ -2196,7 +2178,7 @@
         <div class="settings-section">
             <h3>Look & types</h3>
             <label class="set-row"><span>🌙 Dark mode</span><span class="switch"><input type="checkbox" id="themeDark"><i></i></span></label>
-            <button type="button" class="set-btn" onclick="closeSettings();openTypes()">🏷 Place types</button>
+            <button type="button" class="set-btn" id="manageTypesBtn" onclick="closeSettings();openTypes()">🏷 Place types</button>
         </div>
         <div class="settings-section">
             <h3>Sound</h3>
@@ -2261,23 +2243,18 @@
                     <button type="button" class="pf-btn blue" id="sbSignInBtn" onclick="sbSignIn()">Sign in</button>
                     <button type="button" class="pf-btn" id="sbSignUpBtn" onclick="sbSignUp()">Create account</button>
                 </div>
+                <button type="button" class="pf-btn" id="sbForgotPasswordBtn" onclick="sbRequestPasswordReset()" style="margin-top:9px">Forgot password?</button>
                 <div class="set-note" style="margin:10px 0 0">Cloud account is separate from the local profile below. Signing in does not move, replace or upload your existing routes and settings.</div>
+            </div>
+            <div id="sbPasswordRecoveryBox" hidden>
+                <div class="set-note" style="margin:0 0 10px">Choose a new password for your cloud account.</div>
+                <label class="pf-field"><span>New password</span><input class="pf-input" id="sbNewPassword" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters"></label>
+                <label class="pf-field"><span>Confirm new password</span><input class="pf-input" id="sbNewPasswordConfirm" type="password" minlength="8" autocomplete="new-password" placeholder="Repeat new password"></label>
+                <button type="button" class="pf-btn blue" id="sbSaveNewPasswordBtn" onclick="sbCompletePasswordRecovery()">Save new password</button>
             </div>
             <div id="sbAuthLoggedIn" hidden>
                 <div class="pf-user-row"><span class="pf-user-name" id="sbAuthUserEmail"></span><button type="button" class="pf-out" onclick="sbSignOut()">Sign out</button></div>
                 <div class="set-note" style="margin:8px 0 0">Cloud account connected. Your existing local data remains on this device.</div>
-            </div>
-        </div>
-        <div class="settings-section" id="pfUserBox">
-            <h3>User</h3>
-            <div id="pfLoggedIn" hidden>
-                <div class="pf-user-row"><span class="pf-user-name" id="pfUserName"></span><button type="button" class="pf-out" onclick="pfLogout()">Log out</button></div>
-                <div class="set-note" style="margin:8px 0 0">After logging out, sign in as another user or create a new one.</div>
-            </div>
-            <div id="pfLoggedOut">
-                <label class="pf-field"><span>Username</span><input class="pf-input" id="pfLoginName" type="text" maxlength="40" autocomplete="username" autocapitalize="words" enterkeyhint="go" placeholder="Enter name"></label>
-                <button type="button" class="pf-btn blue" id="pfLoginBtn" onclick="pfLogin()">Log in</button>
-                <div class="set-note" style="margin:10px 0 0">Users are stored only in this browser. If the name exists, its data opens (fuel, routes, screen settings); otherwise a new user is created.</div>
             </div>
         </div>
         <div class="settings-section">
@@ -2296,7 +2273,7 @@
         </div>
     </div>
 </div>
-<button class="fab-add finger-btn finger-green" id="fabBtn" onclick="fabClick()" aria-label="Add place"><span class="finger fp-green" role="img"></span></button>
+<button class="fab-add finger-btn finger-green" id="fabBtn" hidden style="display:none!important" onclick="fabClick()" aria-label="Add place"><span class="finger fp-green" role="img"></span></button>
 
 <div class="content-area" id="contentArea">
     <div class="sticky-top">
@@ -2308,7 +2285,7 @@
             <button class="btn-map-open sq-btn" onclick="openMobileMap()" data-tip="Map" aria-label="Map"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg></button>
             <a id="gmapsLink" class="link-btn btn-export sq-btn" href="#" target="_blank" data-tip="Route" aria-label="Route"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="18" r="2.3" fill="#fff"/><circle cx="18" cy="6" r="2.3"/><path d="M8.3 18H14a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h5.7"/></svg></a><span class="route-parts"></span>
             <label class="return-toggle sq-btn" id="returnToggle" data-tip="Return to start"><input type="checkbox" id="returnToStart" onchange="onReturnToggle(this)" aria-label="Return to start"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/><circle cx="12" cy="12" r="1.6" fill="#fff"/></svg></label>
-            <button class="btn-save-file" onclick="openSettings()" title="Settings" aria-label="Settings"><span class="gear-w"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></span><span class="upd-badge" aria-hidden="true"></span></button>
+            <button class="btn-save-file" onclick="openSettings()" title="Settings" aria-label="Settings"><span class="gear-w"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></span></button>
         </div>
     </div>
         <div class="search-bar" id="searchBar">
@@ -2339,10 +2316,10 @@
         <div class="header-top">
             <h1>📍 Add place</h1>
             <div class="top-controls desktop-only">
-                <button type="button" class="desk-add" id="deskAddBtn" onclick="deskAddClick()" title="Add place" aria-label="Add place">＋</button>
+                <button type="button" class="desk-add" id="deskAddBtn" hidden style="display:none!important" onclick="deskAddClick()" title="Add place" aria-label="Add place">＋</button>
                 <button type="button" class="btn-profile" onclick="openProfile()" title="Profile" aria-label="Profile"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4.3" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7.2 8-7.2s8 2.8 8 7.2z" fill="currentColor"/></svg><svg class="offline-ic" hidden viewBox="0 0 24 24" role="img" aria-label="Offline"><title>No internet — offline mode</title><path d="M2 8.8a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16.2a5 5 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="19.6" r="1.6" fill="currentColor"/><path d="M3.5 3.5l17 17" stroke="#e74c3c" stroke-width="2.6" stroke-linecap="round"/></svg></button>
                 <a id="gmapsLinkDesktop" class="link-btn btn-export sq-btn" href="#" target="_blank" data-tip="Route" aria-label="Route"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="18" r="2.3" fill="#fff"/><circle cx="18" cy="6" r="2.3"/><path d="M8.3 18H14a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h5.7"/></svg></a><label class="return-toggle sq-btn" id="returnToggleDesk" data-tip="Return to start"><input type="checkbox" id="returnToStartDesktop" onchange="onReturnToggle(this)" aria-label="Return to start"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/><circle cx="12" cy="12" r="1.6" fill="#fff"/></svg></label><span class="route-parts"></span><button type="button" class="trip-cost-btn" onclick="showTripCost()" title="Trip cost" aria-label="Trip cost">€</button><button type="button" class="save-route-btn" onclick="openSaveRoute()" title="Save route" aria-label="Save route">💾</button>
-                <button class="btn-save-file" onclick="openSettings()" title="Settings" aria-label="Settings"><span class="gear-w"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></span><span class="upd-badge" aria-hidden="true"></span></button>
+                <button class="btn-save-file" onclick="openSettings()" title="Settings" aria-label="Settings"><span class="gear-w"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></span></button>
             </div>
         </div>
         <div class="form-container">
@@ -2392,14 +2369,13 @@
 <script id="appScript">
     // ===== Дані =====
     // База — каталог репозиторію: data/index.json + data/places/<id>.json (фото лежать файлами в data/photos/).
-    // Ваші зміни (нові, змінені й видалені місця, порядок) зберігаються ЛИШЕ в цьому браузері (IndexedDB) і в репозиторій
-    // не потрапляють, доки ви не зробите «⚙ → Експорт» і не вивантажите файл (див. README).
+    // Supabase є основним сховищем карток; локальне сховище браузера використовується для кешу та офлайн-роботи.
     const MAX_BYTES = 5 * 1024 * 1024; // максимальний розмір одного фото/відео
     const DATA_BASE = 'data/';
     let places = [];
     let deletedIds = [];                 // id карток каталогу, видалених локально (щоб оновлення каталогу їх не повертало)
     let catalogIds = new Set();
-    // What GitHub (data/places/*.json) contains right now. Export sends only places that are missing there or differ from it.
+    // Знімок GitHub-каталогу використовується лише як резервне джерело/для сумісності зі старими локальними даними.
     let catalogRaw = new Map();
     const _r6 = v => (Number.isFinite(+v) ? (+v).toFixed(6) : '');
     function rawSnap(c) {
@@ -2413,49 +2389,9 @@
         return { name: String(p.name || '').trim(), lat: _r6(ll[0]), lng: _r6(ll[1]), desc: String(p.desc || '').trim(), gmaps: String(p.gmapsUrl || '').trim(),
                  near: String(p.near || ''), country: String(p.country || ''),
                  types: (p.types || []).map(String).sort().join(','), aliases: (p.aliases || []).map(String).sort().join('|'),
-                 media: (p.media || []).map(m => (typeof m.data === 'string' && m.data.startsWith(DATA_BASE)) ? m.data : (ghSameMedia.get(m) || 'new')).join('|') };   // фото не з data/ = нове, якщо воно не збігається з файлом на GitHub
+                 media: (p.media || []).map(m => (typeof m.data === 'string' && m.data.startsWith(DATA_BASE)) ? m.data : 'new').join('|') };   // локальні фото поза каталогом вважаються локальними змінами
     }
-    // Локальне фото (data:) з імпорту/старої копії, яке байт-у-байт збігається з файлом картки на GitHub, — це НЕ зміна.
-    // Порівнюємо розмір у байтах із розміром файлу в репозиторії (HEAD-запит, без завантаження самого фото).
-    const ghSameMedia = new WeakMap(), ghSize = new Map();
-    let reconPromise = null;
-    function dataUriBytes(d) { const i = d.indexOf(','); if (i < 0 || !/;base64$/i.test(d.slice(0, i))) return -1; const n = d.length - i - 1; return Math.floor(n * 3 / 4) - (d.endsWith('==') ? 2 : d.endsWith('=') ? 1 : 0); }
-    async function ghFileSize(path) {
-        if (ghSize.has(path)) return ghSize.get(path);
-        let n = -1;
-        try {
-            let r = await fetch(path, { method: 'HEAD', cache: 'no-cache' });
-            const cl = r.ok ? r.headers.get('content-length') : null;
-            if (cl && +cl > 0) n = +cl;
-            else { r = await fetch(path, { cache: 'no-cache' }); if (r.ok) n = (await r.blob()).size; }
-        } catch (e) { }
-        if (n >= 0) ghSize.set(path, n);
-        return n;
-    }
-    function reconcileMedia() {
-        if (reconPromise) return reconPromise;
-        reconPromise = (async () => {
-            if (!catalogRaw.size) return false;
-            let changed = false;
-            for (const p of places) {
-                const r = catalogRaw.get(p.id); if (!r || !r.media) continue;
-                const todo = (p.media || []).filter(m => typeof m.data === 'string' && m.data.startsWith('data:') && !ghSameMedia.has(m));
-                if (!todo.length) continue;
-                const paths = r.media.split('|').filter(Boolean);
-                const used = new Set((p.media || []).filter(m => ghSameMedia.has(m) || (typeof m.data === 'string' && m.data.startsWith(DATA_BASE))).map(m => ghSameMedia.get(m) || m.data));
-                for (const m of todo) {
-                    const sz = dataUriBytes(m.data); if (sz < 0) continue;
-                    for (const path of paths) {
-                        if (used.has(path)) continue;
-                        if (await ghFileSize(path) === sz) { ghSameMedia.set(m, path); used.add(path); changed = true; break; }
-                    }
-                }
-            }
-            return changed;
-        })().finally(() => { reconPromise = null; });
-        return reconPromise;
-    }
-    // --- what was already exported from this device (photo fingerprints per place): such photos are in the repo, even if the repo re-encoded them
+    // Сумісність зі старими локальними даними: відбитки фото, раніше переданих у GitHub, допомагають уникати дублів під час оновлення каталогу.
     function fpOf(uri) {
         let h = 2166136261 >>> 0; const n = uri.length, step = Math.max(1, Math.floor(n / 4000));
         for (let i = 0; i < n; i += step) { h ^= uri.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
@@ -2464,16 +2400,6 @@
     }
     const LEDGER_KEY = 'mymaps_uploaded';
     const ledgerLoad = () => { try { return JSON.parse(localStorage.getItem(LEDGER_KEY) || '{}'); } catch (e) { return {}; } };
-    let _lastExportFp = null, _lastExportOrder = false, _lastExportReport = [];
-    function ledgerCommit() {                                 // called when the export files have been handed over
-        if (_lastExportFp) {
-            const l = ledgerLoad();
-            for (const id of Object.keys(_lastExportFp)) l[id] = [...new Set([...(l[id] || []), ..._lastExportFp[id]])];
-            try { localStorage.setItem(LEDGER_KEY, JSON.stringify(l)); } catch (e) { }
-        }
-        if (_lastExportOrder) { try { localStorage.removeItem('mymaps_order_dirty'); } catch (e) { } }       // the manual card order has been handed over
-        _lastExportFp = null; _lastExportOrder = false;
-    }
     const orderDirty = () => { try { return localStorage.getItem('mymaps_order_dirty') === '1'; } catch (e) { return false; } };
     // Photos that were exported from this device and are already in the repo are not a difference (the repo may have re-encoded / renamed them).
     function ledgerCovers(p, r) {
@@ -2500,23 +2426,7 @@
         if (own.length && own.every(m => led.includes(fpOf(m.data))) && repoList.length >= loc.length) { target.media = repoList; return true; }
         return false;
     }
-    function healFromRepo() {                                 // before an export / on Update: places that the repo already has stop being «changed»
-        const legacy = !localStorage.getItem('mymaps_adopt_legacy_v3');
-        let n = 0;
-        places.forEach(p => { try { if (adoptFromRepo(p, null, legacy) && !missingOnGithub(p)) { p.dirty = false; n++; } } catch (e) { } });
-        if (catalogRaw.size) { try { localStorage.setItem('mymaps_adopt_legacy_v3', '1'); } catch (e) { } }      // only after a pass against a really loaded catalog
-        if (n) { try { persistPlaces(true); } catch (e) { } }
-        return n;
-    }
     const gmNorm = u => String(u || '').replace(/([?&])(g_st|g_ep|entry|utm_[a-z]+)=[^&#]*/gi, '$1').replace(/[?&]+$/, '').replace(/\?&/, '?');
-    function diffFields(p) {                                  // why a place differs from the repo (for the export report)
-        const r = catalogRaw.get(p.id); if (!r) return ['not on GitHub'];
-        const l = localSnap(p), out = [];
-        if (l.name !== r.name) out.push('name'); if (l.lat !== r.lat || l.lng !== r.lng) out.push('coords'); if (l.desc !== r.desc) out.push('desc');
-        if (gmNorm(l.gmaps) !== gmNorm(r.gmaps)) out.push('link'); if (l.types !== r.types) out.push('types'); if (l.aliases !== r.aliases) out.push('aliases');
-        if (l.media !== r.media && !ledgerCovers(p, r)) out.push('photos'); if (l.near && l.near !== r.near) out.push('town'); if (l.country && l.country !== r.country) out.push('country');
-        return out;
-    }
     function missingOnGithub(p) {
         if (!catalogRaw.size) return !!p.dirty;                   // catalog not loaded (offline): all we know is the "changed by you" flag
         const r = catalogRaw.get(p.id);
@@ -2650,7 +2560,7 @@
                 if (!_warned) {
                     _warned = true;
                     const hint = await storageHint();
-                    alert('Could not save changes in browser (' + ((err && err.name) || 'error') + (err && err.message ? ': ' + err.message : '') + ').' + hint + ' Use «⚙ → Export» to keep changes.');
+                    alert('Could not save changes in this browser (' + ((err && err.name) || 'error') + (err && err.message ? ': ' + err.message : '') + ').' + hint + ' Please check available browser storage.');
                 }
             }
         };
@@ -2695,15 +2605,13 @@
             row.dataset.id = p.id;
 
             const url = safeUrl(p.gmapsUrl);
+            const canManageCard = canEditCard(p);
             // Є власне посилання Google — відкриваємо його; немає — завжди карта за координатами картки
             // The chain (the card has its own Google link) stands BEFORE the name and is the only active element; the name itself is plain text
             const link = (url ? `<a href="${esc(url)}" target="_blank" rel="noopener" class="gm-chain-link" title="Google Maps" aria-label="Open the Google Maps link">🔗</a>` : '') + `<span class="place-name-link pn-static">${esc(p.name)}</span>`;
 
             row.innerHTML = `
-                <div class="swipe-actions">
-                    <button type="button" class="act act-edit" data-a="edit" title="Edit">✎<span>Edit</span></button>
-                    <button type="button" class="act act-del" data-a="del" title="Delete">🗑<span>Delete</span></button>
-                </div>
+                ${canManageCard ? '<div class="swipe-actions"><button type="button" class="act act-edit" data-a="edit" title="Edit">✎<span>Edit</span></button><button type="button" class="act act-del" data-a="del" title="Delete">🗑<span>Delete</span></button></div>' : '<div class="swipe-actions" aria-hidden="true"></div>'}
                 <div class="swipe-content">
                     <div class="c-left">
                         <div class="c-chk"><input type="checkbox" ${p.selected ? 'checked' : ''} onclick="handleRowToggle(${i}, this)"></div>
@@ -2719,8 +2627,10 @@
                 </div>`;
             tbody.appendChild(row);
 
-            row.querySelector('[data-a="edit"]').onclick = () => { closeOpenRow(true); hideRowActions(row); handleEdit(i); };
-            row.querySelector('[data-a="del"]').onclick = () => { closeOpenRow(true); handleDelete(i); };
+            const editAction = row.querySelector('[data-a="edit"]');
+            const deleteAction = row.querySelector('[data-a="del"]');
+            if (editAction) editAction.onclick = () => { closeOpenRow(true); hideRowActions(row); handleEdit(i); };
+            if (deleteAction) deleteAction.onclick = () => { closeOpenRow(true); handleDelete(i); };
 
             // Зміна порядку: утримуйте палець (або кнопку миші) на картці — фото чи назві — і тягніть
             initRowReorder(row, i, tbody);
@@ -3854,15 +3764,200 @@
         try { if (navigator.vibrate) navigator.vibrate([12, 40, 14]); } catch (e) { }
     }
 
+    // ===== Запис карток і медіа у Supabase =====
+    const SB_MEDIA_BUCKET = 'sanmaryna-media';
+    function sbCardPayload(card) {
+        const payload = { ...card, dirty: false };
+        delete payload.selected; delete payload.order; delete payload.ownerId;
+        delete payload.source; delete payload._at; delete payload.mediaKey; delete payload._wasNew; delete payload._previousMedia;
+        if (Array.isArray(payload.media)) payload.media = payload.media.map(m => {
+            if (!m || typeof m !== 'object') return m;
+            const copy = { ...m };
+            if (copy._cloudData) copy.data = copy._cloudData;
+            if (copy._cloudThumb) copy.thumb = copy._cloudThumb;
+            delete copy._cloudData; delete copy._cloudThumb;
+            return copy;
+        });
+        return payload;
+    }
+    function sbMediaExtension(type) {
+        const t = String(type || '').toLowerCase();
+        if (t === 'image/jpeg') return 'jpg';
+        if (t === 'image/png') return 'png';
+        if (t === 'image/webp') return 'webp';
+        if (t === 'image/gif') return 'gif';
+        if (t === 'video/webm') return 'webm';
+        if (t === 'video/quicktime') return 'mov';
+        if (t === 'video/mp4') return 'mp4';
+        return t.startsWith('video/') ? 'mp4' : 'jpg';
+    }
+    async function sbUploadDataUrl(client, cardId, dataUrl, type, suffix, uploadedPaths) {
+        if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) return dataUrl;
+        const blob = await fetch(dataUrl).then(r => {
+            if (!r.ok) throw new Error('Не вдалося прочитати медіафайл.');
+            return r.blob();
+        });
+        const safeId = String(cardId).replace(/[^a-zA-Z0-9_-]/g, '_');
+        const random = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now() + '_' + Math.random().toString(36).slice(2));
+        const path = 'cards/' + safeId + '/' + random + (suffix ? '_' + suffix : '') + '.' + sbMediaExtension(type || blob.type);
+        const { error } = await client.storage.from(SB_MEDIA_BUCKET).upload(path, blob, {
+            contentType: type || blob.type || 'application/octet-stream',
+            upsert: false,
+            cacheControl: '31536000'
+        });
+        if (error) throw error;
+        if (Array.isArray(uploadedPaths)) uploadedPaths.push(path);
+        const { data } = client.storage.from(SB_MEDIA_BUCKET).getPublicUrl(path);
+        if (!data || !data.publicUrl) throw new Error('Supabase не повернув публічне посилання на файл.');
+        return data.publicUrl;
+    }
+    async function sbPrepareCardMedia(client, card, uploadedPaths) {
+        const media = [];
+        for (let i = 0; i < (card.media || []).length; i++) {
+            const item = card.media[i];
+            if (!item || typeof item !== 'object') { media.push(item); continue; }
+            const m = { ...item };
+            if (typeof m.data === 'string' && m.data.startsWith('data:')) {
+                m._cloudData = m._cloudData || await sbUploadDataUrl(client, card.id, m.data, m.type, 'original_' + i, uploadedPaths);
+            }
+            if (typeof m.thumb === 'string' && m.thumb.startsWith('data:')) {
+                m._cloudThumb = m._cloudThumb || await sbUploadDataUrl(client, card.id, m.thumb, 'image/jpeg', 'thumb_' + i, uploadedPaths);
+            }
+            media.push(m);
+        }
+        return media;
+    }
+    function sbStoragePathFromUrl(value) {
+        if (typeof value !== 'string' || !(value.startsWith('https://') || value.startsWith('http://'))) return null;
+        try {
+            const u = new URL(value);
+            const marker = '/storage/v1/object/public/' + SB_MEDIA_BUCKET + '/';
+            const at = u.pathname.indexOf(marker);
+            if (at < 0) return null;
+            return decodeURIComponent(u.pathname.slice(at + marker.length));
+        } catch (e) { return null; }
+    }
+    async function sbRemoveMediaFiles(client, paths) {
+        const unique = [...new Set((paths || []).filter(Boolean))];
+        for (let i = 0; i < unique.length; i += 100) {
+            const { error } = await client.storage.from(SB_MEDIA_BUCKET).remove(unique.slice(i, i + 100));
+            if (error) throw error;
+        }
+        return unique.length;
+    }
+    async function sbRemoveCardMedia(client, cardId) {
+        const folder = 'cards/' + String(cardId).replace(/[^a-zA-Z0-9_-]/g, '_');
+        const paths = [];
+        let offset = 0;
+        while (true) {
+            const { data, error } = await client.storage.from(SB_MEDIA_BUCKET).list(folder, {
+                limit: 100, offset, sortBy: { column: 'name', order: 'asc' }
+            });
+            if (error) throw error;
+            const files = (data || []).filter(x => x && x.name && (x.id || x.metadata));
+            paths.push(...files.map(x => folder + '/' + x.name));
+            if (!data || data.length < 100) break;
+            offset += data.length;
+        }
+        return await sbRemoveMediaFiles(client, paths);
+    }
+    async function sbSaveCardToCloud(card) {
+        const client = window.SANMARYNA_SUPABASE;
+        const userId = await sbCurrentUserId();
+        if (!client || !userId) throw new Error('Потрібно увійти до хмарного облікового запису Supabase.');
+        const source = card.source || 'user';
+        const ownerId = source === 'user' ? (card.ownerId || userId) : null;
+        if (source === 'user' && ownerId !== userId && !_sbCardIsAdmin) throw new Error('Можна змінювати лише власні картки.');
+        // Для нової картки спершу створюємо рядок: Storage RLS перевіряє власника саме через нього.
+        // Для існуючої картки не перезаписуємо payload до успішного завантаження нових медіафайлів.
+        if (card._wasNew) {
+            const initialPayload = sbCardPayload({ ...card, media: [] });
+            const { error: initialError } = await client.from('sanmaryna_places').upsert({
+                id: String(card.id), source, owner_id: ownerId, payload: initialPayload
+            }, { onConflict: 'id' });
+            if (initialError) throw initialError;
+        }
+        const uploadedPaths = [];
+        let media;
+        try {
+            media = await sbPrepareCardMedia(client, card, uploadedPaths);
+            const payload = sbCardPayload({ ...card, media });
+            const { error } = await client.from('sanmaryna_places').upsert({
+                id: String(card.id), source, owner_id: ownerId, payload
+            }, { onConflict: 'id' });
+            if (error) throw error;
+        } catch (e) {
+            // Якщо завантаження або запис картки не вдався, прибираємо лише файли,
+            // створені саме цією невдалою спробою. Локальні Base64-копії не чіпаємо.
+            if (uploadedPaths.length) {
+                try { await sbRemoveMediaFiles(client, uploadedPaths); }
+                catch (cleanupError) { console.warn('Failed upload cleanup:', cleanupError); }
+            }
+            if (card._wasNew) {
+                try {
+                    await client.from('sanmaryna_places').delete()
+                        .eq('id', String(card.id)).eq('source', 'user').eq('owner_id', userId);
+                } catch (cleanupError) { console.warn('Empty card cleanup failed:', cleanupError); }
+            }
+            throw e;
+        }
+        const retained = new Set();
+        for (const m of media) {
+            if (m && typeof m === 'object') {
+                const a = sbStoragePathFromUrl(m._cloudData || m.data), b = sbStoragePathFromUrl(m._cloudThumb || m.thumb);
+                if (a) retained.add(a);
+                if (b) retained.add(b);
+            }
+        }
+        const obsolete = [];
+        for (const m of (card._previousMedia || [])) {
+            if (!m || typeof m !== 'object') continue;
+            for (const value of [m._cloudData || m.data, m._cloudThumb || m.thumb]) {
+                const path = sbStoragePathFromUrl(value);
+                if (path && !retained.has(path)) obsolete.push(path);
+            }
+        }
+        if (obsolete.length) {
+            try { await sbRemoveMediaFiles(client, obsolete); }
+            catch (e) { console.warn('Old Supabase media cleanup failed:', e); }
+        }
+        const live = places.find(p => String(p.id) === String(card.id));
+        if (live) {
+            // Зберігаємо Base64 у локальному кеші для офлайн-режиму, але додаємо
+            // URL хмарних копій, щоб під час наступного збереження не завантажувати їх повторно.
+            live.media = media;
+            live.source = source; live.ownerId = ownerId || undefined; live.dirty = false;
+            persistPlaces(true);
+        }
+        sbActivityLog(card._wasNew ? 'place_created' : 'place_saved', { place_id: String(card.id), source, media_count: media.length });
+        return true;
+    }
+    async function sbDeleteCardFromCloud(card) {
+        const client = window.SANMARYNA_SUPABASE;
+        const userId = await sbCurrentUserId();
+        if (!client || !userId) throw new Error('Потрібно увійти до хмарного облікового запису Supabase.');
+        // Видаляємо Storage-файли ДО рядка картки: Storage RLS перевіряє власника через sanmaryna_places.
+        await sbRemoveCardMedia(client, card.id);
+        const { data, error } = await client.from('sanmaryna_places')
+            .delete().eq('id', String(card.id)).select('id');
+        if (error) throw error;
+        if (!Array.isArray(data) || !data.length) throw new Error('Supabase не підтвердив видалення. Перевірте права доступу.');
+        sbActivityLog('place_deleted', { place_id: String(card.id), source: card.source || 'user' });
+        return true;
+    }
+
     function handleSave(opts) {
         opts = opts || {};
         if (!validateForm()) return;
+        const eIdx = document.getElementById('editIndex').value;
+        const existing = eIdx !== '' ? places[Number(eIdx)] : null;
+        if (!_sbCardAccessUserId) { toast('Увійдіть у хмарний обліковий запис, щоб створювати або змінювати картки.'); return; }
+        if (existing && !canEditCard(existing)) { toast('Немає прав на редагування цієї картки.'); return; }
         if (!opts.silent) playStamp();            // штамп — лише коли збереження підтверджено
         const name = document.getElementById('placeName').value.trim();
         let coords = document.getElementById('placeCoords').value.trim();
         { const dd = parseCoordsDetailed(coords); if (dd && dd.kind !== 'dec') coords = coordsToString(dd.c); }
-        const eIdx = document.getElementById('editIndex').value;
-        const old = eIdx !== '' ? places[Number(eIdx)] : null;
+        const old = existing;
         const data = {
             id: old ? old.id : uid(),
             name, coords,
@@ -3873,7 +3968,9 @@
             dirty: true,
             types: formTypes.filter(id => typeDefs.some(t => t.id === id)),
             aliases: old ? [...(old.aliases || [])] : [],
-            owner: old ? old.owner : myName(),                    // who created the card
+            owner: old ? old.owner : myName(),                    // display name only; permissions use Supabase UUID
+            source: old ? (old.source || 'user') : 'user',
+            ownerId: old ? old.ownerId : _sbCardAccessUserId,
             near: old ? (old.coords === coords ? old.near : undefined) : opts.near,   // нові/змінені координати — шукаємо селище заново
             country: (document.getElementById('placeCountry').value.trim()) || (old ? (old.coords === coords ? old.country : undefined) : opts.country)
         };
@@ -3887,6 +3984,14 @@
             data._at = at;
         }
         sync();
+        const cloudCard = { ...data, _wasNew: !old, _previousMedia: old ? [...(old.media || [])] : [] };
+        delete cloudCard._at;
+        sbSaveCardToCloud(cloudCard).then(() => {
+            toast('Картку збережено в Supabase');
+        }).catch(err => {
+            console.error('Supabase card save failed:', err);
+            toast('Локально збережено, але Supabase не оновлено: ' + (err.message || 'помилка'));
+        });
         closeFormDissolve();
         if (data._at !== undefined) { delete data._at; const at = places.indexOf(data); setTimeout(() => flashRow(at), 120); }
     }
@@ -3987,11 +4092,12 @@
     // Після перетягування кнопки не відкриваємо форму (клік, що йде слідом за відпусканням)
     let fabDragMoved = false;
     function deskAddClick() {                              // кнопка ＋ на комп'ютері: відкрити порожню форму або закрити її
+        if (!_sbCardAccessUserId) { toast('Sign in to add places.'); return; }
         if (document.body.classList.contains('form-open')) { closeFormDissolve(); return; }
         clearForm(); toggleMobileForm(true);
         setTimeout(() => { try { document.getElementById('placeName').focus({ preventScroll: true }); } catch (e) { } }, 60);
     }
-    function fabClick() { if (fabDragMoved) { fabDragMoved = false; return; } finishPendingClose(); toggleMobileForm(); }
+    function fabClick() { if (fabDragMoved) { fabDragMoved = false; return; } if (!_sbCardAccessUserId) { toast('Sign in to add places.'); return; } finishPendingClose(); toggleMobileForm(); }
 
     // ===== Плаваюча кнопка «Додати місце»: утримуй і перетягуй, відпустив — лишається на новому місці =====
     (function initFabDrag() {
@@ -4208,12 +4314,16 @@
 
     // ===== The full-screen card: a tap on the card (not on the map link, a review or the photo) opens it =====
     let cvId = null, cvEdit = false, cvMedia = 0, cvTypes = [], cvMediaEdit = [];
-    // Alex has exclusive rights: he edits / deletes any card (including old cards without an owner). Everybody else only the cards created by them (the owner = the cabinet name).
+    // Card permissions come from Supabase Auth + admin_roles, never from a display name.
+    // RLS on sanmaryna_places remains the final security boundary for every cloud write.
     function canEditCard(p) {
         try {
-            if (isOwner()) return true;
-            if (!p || !p.owner) return false;
-            return String(p.owner).trim().toLowerCase() === myName().toLowerCase();
+            // Offline permissions cannot be freshly verified against Supabase.
+            // Fail closed: browsing remains available, but edit/delete controls stay hidden.
+            if (!p || navigator.onLine === false) return false;
+            if (_sbCardIsAdmin && _sbCardAccessUserId) return true;
+            if (!_sbCardAccessUserId || !p.ownerId) return false;
+            return String(p.ownerId) === String(_sbCardAccessUserId);
         } catch (e) { return false; }
     }
     function openCardView(i) { const p = places[i]; if (!p) return; sbActivityLog('place_view', { place_id: String(p.id) }); cvId = p.id; cvEdit = false; cvMedia = 0; cvMediaEdit = []; cvTypes = [...(p.types || [])]; document.body.classList.add('card-open'); renderCardView(); }
@@ -4375,9 +4485,16 @@
     async function handleDelete(i) {
         const p = places[i];
         if (!p) return;
-        if (!canEditCard(p)) { toast('Only the owner of the card and Alex can delete it'); return; }
+        if (!canEditCard(p)) { toast('Немає прав на видалення цієї картки.'); return; }
         const ok = await confirmDialog('Delete place?', '«' + p.name + '» will be deleted with all photos and videos.', 'Delete');
         if (!ok) return;
+        try {
+            await sbDeleteCardFromCloud(p);
+        } catch (err) {
+            console.error('Supabase card delete failed:', err);
+            toast('Картку не видалено з хмари: ' + (err.message || 'помилка'));
+            return;
+        }
         const ed = document.getElementById('editIndex').value;
         if (nameKey(p.name) && !deletedNames.includes(nameKey(p.name))) deletedNames.push(nameKey(p.name));
         logDeleted('place', p);
@@ -4409,7 +4526,7 @@
             const cb = rows[i].querySelector('.c-chk input');
             if (cb && cb.checked !== !!places[i].selected) cb.checked = !!places[i].selected;
         }
-        syncMainToggle(); updateListCount(); updateLinks(); refreshMarkerStates();
+        syncMainToggle(); syncResetControl(); updateListCount(); updateLinks(); refreshMarkerStates();
     }
     // Flag of the card's country (the country is stored by name, e.g. «Shqipëri»): names of all countries in several languages → ISO code → flag emoji
     let _countryCodes = null;
@@ -4757,17 +4874,6 @@
         setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     }
 
-    // ===== Сторінка «Налаштування»: файли + звуки =====
-    function refreshLocalInfo() {
-        const el = document.getElementById('localInfo');
-        if (!el) return;
-        recomputeDeleted();
-        const dirty = places.filter(missingOnGithub).length;
-        el.textContent = (dirty || deletedIds.length)
-            ? `Local changes only in this browser: new or edited places — ${dirty}, removed from catalog — ${deletedIds.length}. To share them, use «Export».`
-            : 'No local changes: showing catalog from repo.';
-        reconcileMedia().then(ch => { if (ch) refreshLocalInfo(); }).catch(() => { });
-    }
     // Update: докачує каталог із репозиторію (GitHub) і ЗБАГАЧУЄ ним поточні картки — нічого з ваших даних не видаляє.
     // Картка каталогу й ваша картка — одне й те саме місце, якщо збігається id або назва (без урахування регістру).
     // У вашу картку додаються: фото, яких у ній ще немає, а також посилання на карту, опис, «найближче селище» — якщо у вас ці поля порожні.
@@ -4893,26 +4999,11 @@
                 ? `Update: added new ${added}, enriched ${enriched}` + (merged ? `, merged dupes ${merged}` : '') + (released ? `, already on GitHub ${released}` : '')
                 : 'Update: no new data — you are up to date');
             scheduleNear();
-            refreshLocalInfo();
         } finally { _updating = false; }
     }
     // Версія = місцевий час (де ви зараз) останнього оновлення чи зміни: Update, додавання, редагування, видалення, порядок, імпорт.
-    const VER_KEY = 'appVersionTs';
-    function touchVersion() {
-        try { localStorage.setItem(VER_KEY, String(Date.now())); } catch (e) { }
-        refreshAppVersion();
-    }
-    function refreshAppVersion() {
-        const el = document.getElementById('appVersion');
-        if (!el) return;
-        let ts = NaN;
-        try { ts = Number(localStorage.getItem(VER_KEY)); } catch (e) { }
-        const d = ts > 0 ? new Date(ts) : new Date(document.lastModified);   // ще не було змін — час файлу
-        if (Number.isNaN(d.getTime())) { el.textContent = 'v.'; return; }
-        const pad = n => String(n).padStart(2, '0');
-        el.textContent = `v.${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}.${pad(d.getMinutes())}.${pad(d.getSeconds())}`;
-    }
-    function openSettings() { closeCtx(); refreshLocalInfo(); refreshAppVersion(); document.body.classList.add('settings-open'); }
+    function touchVersion() { /* версія застосунку більше не відображається в налаштуваннях */ }
+    function openSettings() { closeCtx(); document.body.classList.add('settings-open'); }
     function closeSettings() { document.body.classList.remove('settings-open'); }
 
     // ===== Оновлення самого додатку з обходом кешу =====
@@ -4928,14 +5019,10 @@
     }
     // The check on load is SILENT: it only tells that a new version exists (red star on the gear, glowing «Update Software» button).
     // The page is reloaded with the new version only when the button «Update Software» is pressed (manual = true).
-    function renderUpdBadges() {                              // one red number = how many updates are waiting: software and/or data (1 or 2)
-        const sw = document.body.classList.contains('app-update'), dt = document.body.classList.contains('data-update');
-        const n = (sw ? 1 : 0) + (dt ? 1 : 0);                 // the number of pending updates (software + data)
-        document.querySelectorAll('.upd-badge').forEach(b => { b.innerHTML = n ? '<i>' + n + '</i>' : ''; });
-    }
-    function setAppUpdate(on) { document.body.classList.toggle('app-update', !!on); try { localStorage.setItem('app_update_avail', on ? '1' : '0'); } catch (e) { } renderUpdBadges(); }
-    function setDataUpdate(on) { document.body.classList.toggle('data-update', !!on); try { localStorage.setItem('data_update_avail', on ? '1' : '0'); } catch (e) { } renderUpdBadges(); }
-    try { if (APP_AUTO_UPDATE_DISABLED) localStorage.setItem('app_update_avail', '0'); document.body.classList.toggle('app-update', localStorage.getItem('app_update_avail') === '1'); document.body.classList.toggle('data-update', localStorage.getItem('data_update_avail') === '1'); renderUpdBadges(); } catch (e) { }
+    function setAppUpdate(on) { document.body.classList.remove('app-update'); try { localStorage.removeItem('app_update_avail'); } catch (e) { } }
+    // Update badges and their saved flags are retired; keep this no-op for legacy catalog checks.
+    function setDataUpdate(on) { }
+    try { localStorage.removeItem('data_update_avail'); localStorage.removeItem('app_update_avail'); document.body.classList.remove('app-update', 'data-update'); } catch (e) { }
     // fingerprint of the catalog (what GitHub has now): when it differs from the one that was applied by «Update Data», there is a data update
     function computeCatHash() { try { return hashText(JSON.stringify([[...catalogRaw.entries()], catalogTypes])); } catch (e) { return ''; } }
     function markDataApplied() { try { localStorage.setItem('cat_applied_hash', computeCatHash()); localStorage.setItem('cat_applied_ids', JSON.stringify([...catalogIds])); } catch (e) { } setDataUpdate(false); }
@@ -5002,7 +5089,20 @@
     //document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - _lastAppCheck > 30000) checkAppUpdate(false); });
     // Офлайн-режим: service worker (файл sw.js поруч з index.html) — спершу мережа (свіжа версія з GitHub), без інтернету — кеш
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-        window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(err => console.warn('Service worker:', err)); });
+        let _swPageReloaded = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+            // A newly activated worker now controls this page. Reload once to show its fresh app shell.
+            if (_swPageReloaded) return;
+            _swPageReloaded = true;
+            window.location.reload();
+        });
+        window.addEventListener('load', async () => {
+            try {
+                const reg = await navigator.serviceWorker.register('sw.js?v=20261202-3', { updateViaCache: 'none' });
+                // Force an update check instead of waiting for the browser's periodic check.
+                await reg.update();
+            } catch (err) { console.warn('Service worker:', err); }
+        });
     }
 
     // ===== Очікування під час Update: змійка + звук із файлу =====
@@ -5045,12 +5145,6 @@
             if (left > 0) await new Promise(r => setTimeout(r, left));
             hideWait(); stopWaitSound(); _runUpd = false;
         }
-    }
-    function settingsAction(kind) {
-        if (kind === 'update') runUpdate();
-        else if (kind === 'software') runSoftwareUpdate();
-        else if (kind === 'export') exportData();
-        else if (kind === 'import') document.getElementById('importFile').click();
     }
     function testSounds() { playStamp(); setTimeout(playSnap, 950); }
     (function initSettings() {
@@ -5267,7 +5361,8 @@
     function closeProfile() { document.body.classList.remove('profile-open'); }
     (function initProfile() {
         ['pfCons', 'pfPrice', 'pfCur'].forEach(id => pf$(id).addEventListener('input', pfRender));   // розрахунок палива оновлюється під час набору
-        pf$('pfLoginName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pfLogin(); } });
+        const loginName = pf$('pfLoginName');
+        if (loginName) loginName.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pfLogin(); } });
     })();
 
     // ===== Лічильник у шапці та кнопка «Йти на старт» =====
@@ -5756,320 +5851,6 @@
         }
     }
 
-    // ===== Експорт / імпорт даних (лише місця й фото, без коду) =====
-    async function toDataUri(url) {                       // фото з каталогу (URL) → base64, щоб файл обміну був самодостатнім
-        if (String(url).startsWith('data:')) return url;
-        const r = await fetch(url);
-        if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + url);
-        const b = await r.blob();
-        return await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error); fr.readAsDataURL(b); });
-    }
-    // Жорсткий ліміт кожного файлу — 24 000 000 байтів, щоб гарантовано бути нижче 25 МБ.
-    const EXPORT_PART_MAX = 20_000_000;     // one export file (for the repo «inbox» folder) is never larger than 20 MB
-    async function deliverFiles(files) {                  // files: [{ blob, name }]
-        try {
-            if (isCoarse() && typeof File === 'function' && navigator.canShare && navigator.share) {
-                const fs = files.map(f => new File([f.blob], f.name, { type: f.blob.type }));
-                if (navigator.canShare({ files: fs })) { await navigator.share({ files: fs, title: files[0].name }); return; }
-            }
-        } catch (e) {
-            if (e && e.name === 'AbortError') return;      // користувач закрив меню
-            console.warn('Share failed, falling back to download:', e);
-        }
-        for (let k = 0; k < files.length; k++) {           // усі файли підряд, з короткою паузою, щоб браузер не відсіяв завантаження
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(files[k].blob);
-            a.download = files[k].name;
-            document.body.appendChild(a); a.click(); a.remove();
-            setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-            if (k < files.length - 1) await new Promise(r => setTimeout(r, 400));
-        }
-    }
-    async function exportBuild() {                         // compares the browser data with the repository and returns the files to hand over (or null)
-        setWaitText('Comparing with the repository…');
-        toast('Preparing export…');
-        try {
-            recomputeDeleted();
-            const items = [];                              // each place = ready JSON string and its size in bytes
-            await reconcileMedia();                                   // photos already on GitHub are not changes
-            healFromRepo();                                           // places that GitHub already has are not changes either
-            const d = new Date(), pad = n => String(n).padStart(2, '0');
-            const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-            const when = d.toISOString();
-            const typesNew = catalogTypesLoaded ? typeDefs.filter(t => !catalogTypes.some(c => c.id === t.id && c.name === t.name && (c.icon || '') === (t.icon || ''))) : typeDefs.filter(t => t.dirty);
-            const typesOut = typesNew.map(t => ({ id: t.id, name: t.name, icon: t.icon || '' })), usersOut = usersForExport();
-            // card order (card №): sent only when it differs from the order in data/index.json
-            let orderOut = null;
-            if (catalogRaw.size && orderDirty()) {                  // the order is sent only if YOU dragged cards (nearest-first sorting is not a data change)
-                const cat = [...catalogRaw.keys()].filter(id => places.some(p => p.id === id)), loc = places.map(p => p.id).filter(id => catalogRaw.has(id));
-                if (cat.length !== loc.length || cat.some((id, i) => id !== loc[i])) orderOut = places.map(p => p.id);
-            }
-            // Room for ONE card inside a package: the whole file must stay ≤ EXPORT_PART_MAX (20 MB).
-            const envBytes = new Blob([`{"format":"maps-places","version":3,"part":999,"parts":999,"exportedAt":${JSON.stringify(when)},"places":[`,
-                `],"deleted":${JSON.stringify(deletedIds)},"types":${JSON.stringify(typesOut)},"typesDeleted":${JSON.stringify(typesDeleted)},"users":${JSON.stringify(usersOut)}${orderOut ? ',"order":' + JSON.stringify(orderOut) : ''}}`]).size;
-            const CAP = EXPORT_PART_MAX - envBytes - 2048;
-            if (CAP < 1_000_000) throw new Error('Profile/types data alone is almost 20 MB — nothing is left for the photos.');
-            const missing = places.filter(missingOnGithub);          // only places that are not on GitHub yet or differ from it
-            const deferred = [], tooBig = [];                         // photos that did not fit into this package / can never fit
-            const _expFp = {}; _lastExportFp = _expFp; _lastExportOrder = !!orderOut;
-            const why = {}; missing.forEach(p => diffFields(p).forEach(f => { why[f] = (why[f] || 0) + 1; }));
-            _lastExportReport = missing.map(p => ({ id: p.id, name: p.name, fields: diffFields(p) }));
-            console.info('Export: places that differ from GitHub →', Object.fromEntries(missing.map(p => [p.name, diffFields(p).join(', ')])));
-            for (const p of missing) {
-                const base = { id: p.id, order: places.indexOf(p) + 1, name: p.name, coords: p.coords, desc: p.desc || '', gmapsUrl: p.gmapsUrl || '', ...(p.near ? { near: p.near } : {}), ...(p.country ? { country: p.country } : {}), types: p.types || [], ...(p.owner ? { owner: p.owner } : {}), ...((p.aliases || []).length ? { aliases: p.aliases } : {}) };
-                let used = JSON.stringify({ ...base, media: [] }).length;
-                const media = [];
-                for (const m of p.media) {
-                    // a photo that is already in the catalog goes as a reference (ref) — the file stays light; own photos go in full
-                    if (typeof m.data === 'string' && m.data.startsWith(DATA_BASE) && !m.data.includes('..')) { const e = { type: m.type, ref: m.data.slice(DATA_BASE.length) }; media.push(e); used += JSON.stringify(e).length + 1; continue; }
-                    if (ghSameMedia.has(m)) { const e = { type: m.type, ref: ghSameMedia.get(m).slice(DATA_BASE.length) }; media.push(e); used += JSON.stringify(e).length + 1; continue; }   // same photo is already on GitHub — reference only
-                    let uri;
-                    try { uri = await toDataUri(m.data); }
-                    catch (e) { throw new Error(`photo of place «${p.name}» could not read (${e.message})`); }
-                    const add = uri.length + 48;
-                    if (used + add > CAP) { (add + JSON.stringify({ ...base, media: [] }).length > CAP ? tooBig : deferred).push(p.name); continue; }   // does not fit this package: the next export compares with GitHub again and takes the rest
-                    media.push({ type: m.type, data: uri }); used += add;
-                    if (m.data.startsWith('data:')) (_expFp[p.id] = _expFp[p.id] || []).push(fpOf(uri));
-                }
-                const s = JSON.stringify({ ...base, media });
-                items.push({ s, size: new Blob([s]).size });
-            }
-            // Пакуємо картки послідовно, перевіряючи фактичний розмір у байтах усього JSON-файлу.
-            // Якщо додавання картки перевищує ліміт, вона переноситься в наступний пакет.
-            if (!items.length && !deletedIds.length && !typesOut.length && !typesDeleted.length && !orderOut) { toast('Nothing new to export — GitHub already has everything'); return null; }
-            setWaitText('Packing ' + items.length + ' changed place' + (items.length === 1 ? '' : 's') + '…');
-            const makeBlob = (g, part, total) => new Blob([
-                `{"format":"maps-places","version":3,"part":${part},"parts":${total},"exportedAt":${JSON.stringify(when)},"places":[`,
-                g.map(it => it.s).join(','),
-                `],"deleted":${JSON.stringify(part === 1 ? deletedIds : [])},"types":${JSON.stringify(part === 1 ? typesOut : [])},"typesDeleted":${JSON.stringify(part === 1 ? typesDeleted : [])},"users":${JSON.stringify(part === 1 ? usersOut : [])}${part === 1 && orderOut ? ',"order":' + JSON.stringify(orderOut) : ''}}`
-            ], { type: 'application/json' });
-            const groups = [];
-            let cur = [];
-            for (const it of items) {
-                const candidate = cur.concat(it);
-                // Перевірка повного JSON, а не лише суми розмірів карток.
-                if (candidate.length && makeBlob(candidate, groups.length + 1, 999).size > EXPORT_PART_MAX) {
-                    if (!cur.length) {
-                        throw new Error(`Card «${it.s ? JSON.parse(it.s).name : 'untitled'}» alone exceeds 20 MB. Shrink/remove some photos or videos and export again.`);
-                    }
-                    groups.push(cur);
-                    cur = [it];
-                    if (makeBlob(cur, groups.length + 1, 999).size > EXPORT_PART_MAX) {
-                        throw new Error(`Card «${JSON.parse(it.s).name}» alone exceeds 20 MB. Shrink/remove some photos or videos and export again.`);
-                    }
-                } else {
-                    cur = candidate;
-                }
-            }
-            if (cur.length || !groups.length) groups.push(cur);
-            // Фінальна перевірка вже з точною кількістю частин; якщо ліміт перевищено,
-            // остання картка переноситься в наступний пакет і перевірка повторюється.
-            let changed = true;
-            while (changed) {
-                changed = false;
-                const total = groups.length;
-                for (let i = 0; i < groups.length; i++) {
-                    if (makeBlob(groups[i], i + 1, total).size > EXPORT_PART_MAX) {
-                        if (groups[i].length <= 1) throw new Error(`One card in part ${i + 1} exceeds 20 MB. Shrink/remove some photos or videos.`);
-                        const moved = groups[i].pop();
-                        if (i + 1 === groups.length) groups.push([]);
-                        groups[i + 1].unshift(moved);
-                        changed = true;
-                        break;
-                    }
-                }
-            }
-            const N = groups.length, w = String(N).length;
-            const files = groups.map((g, k) => {
-                const blob = makeBlob(g, k + 1, N);
-                if (blob.size > EXPORT_PART_MAX) throw new Error(`Could not fit part ${k + 1} into 20 MB limit.`);
-                return { blob, name: `mymaps-${day}-${String(k + 1).padStart(w, '0')}.json` };
-            });
-            toast(`Export: ${items.length} of ${places.length} places are new or changed` + (orderOut ? ', card order' : '') + (typesOut.length ? `, types ${typesOut.length}` : '') + (deletedIds.length ? `, deleted ${deletedIds.length}` : '') + (usersOut.length ? `, profiles ${usersOut.length}` : '') + (N > 1 ? ` · ${N} files (each under 20 MB)` : '') + (Object.keys(why).length ? ` · differs in: ${Object.entries(why).map(([k, v]) => k + ' ' + v).join(', ')}` : '') + (deferred.length ? ` · ${deferred.length} photo(s) did not fit — export again after uploading these files` : '') + (tooBig.length ? ` · ${tooBig.length} photo(s) are bigger than 20 MB and were skipped — shrink them` : ''));
-            return files;
-        } catch (err) { throw err; }
-    }
-    // Export: sonar sound + green snake while the data is compared and packed; when the files have been handed over (share sheet / downloads closed)
-    // every window collapses and the user is back on the Settings page.
-    let _runExp = false;
-    function collapseToSettings() {
-        const t = f => { try { f(); } catch (e) { } };
-        const bc = document.body.classList;
-        t(closeCtx);
-        if (bc.contains('map-open')) t(closeMobileMap);
-        if (bc.contains('profile-open')) t(closeProfile);
-        if (bc.contains('speedo-open')) t(closeSpeedo);
-        if (bc.contains('mdl-open')) { t(closeTypes); t(closeFilter); }
-        ['saveRouteModal', 'editRouteModal', 'navPickModal', 'stopModal'].forEach(id => { const m = document.getElementById(id); if (m) m.classList.remove('open'); });
-        ['logsModal', 'trkModal', 'tripCostModal'].forEach(id => { const m = document.getElementById(id); if (m) m.remove(); });
-        const mm = document.getElementById('mediaModal'); if (mm && mm.style.display && mm.style.display !== 'none') t(closeGallery);
-        t(openSettings);
-    }
-    // After an export: say WHY each place was exported; for places that differ only in photos offer «GitHub already has them».
-    async function explainExport() {
-        const rep = _lastExportReport.filter(x => x.fields.length); _lastExportReport = [];
-        if (!rep.length) return;
-        const lines = rep.slice(0, 12).map(x => '• ' + x.name + ' — ' + x.fields.join(', ')).join('\n') + (rep.length > 12 ? '\n… +' + (rep.length - 12) : '');
-        const photoOnly = rep.filter(x => x.fields.includes('photos'));
-        let msg = 'Exported places and what differs from GitHub:\n' + lines;
-        if (photoOnly.length) msg += '\n\nIf the photos of these places are ALREADY on GitHub (you uploaded them before), press OK: the app takes GitHub’s photos for them and will not export them again. Cancel = keep local photos.';
-        let ok = false; try { ok = photoOnly.length ? confirm(msg) : (alert(msg), false); } catch (e) { }
-        if (!ok) return;
-        let n = 0;
-        for (const x of photoOnly) {
-            const p = places.find(q => q.id === x.id), r = catalogRaw.get(x.id); if (!p || !r) continue;
-            p.media = mediaFromRaw(r);
-            if (!missingOnGithub(p)) p.dirty = false;
-            n++;
-        }
-        if (n) { try { persistPlaces(true); render(); } catch (e) { } toast('GitHub photos taken for ' + n + ' place' + (n === 1 ? '' : 's')); }
-    }
-    async function exportData() {
-        if (_runExp) return;
-        _runExp = true;
-        showWait('Exporting…'); startWaitSound();
-        const t0 = Date.now(); let files = null, failed = null;
-        try { files = await exportBuild(); }
-        catch (err) { console.error(err); failed = err; }
-        const left = 1200 - (Date.now() - t0);
-        if (left > 0) await new Promise(r => setTimeout(r, left));
-        hideWait(); stopWaitSound();
-        try {
-            if (failed) alert('Could not prepare export: ' + failed.message);
-            else if (files) {
-                await deliverFiles(files); ledgerCommit();
-                await explainExport();
-            }
-        } finally { _runExp = false; collapseToSettings(); }
-    }
-
-    function applyImportedTypes(defs, del) {                 // → Map(id із файлу → id у вашому списку)
-        const map = new Map();
-        for (const t of defs) {
-            if (!t || !String(t.name || '').trim()) continue;
-            const name = String(t.name).trim().slice(0, 40), icon = String(t.icon || '').trim().slice(0, 8);
-            const ex = (t.id && typeById(String(t.id))) || typeDefs.find(x => normText(x.name).trim() === normText(name).trim());
-            if (ex) { if (t.id) map.set(String(t.id), ex.id); if (ex.name !== name || (ex.icon || '') !== icon) { ex.name = name; ex.icon = icon; ex.dirty = true; } }
-            else { const id = (t.id && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(t.id) && !typesDeleted.includes(t.id)) ? String(t.id) : newTypeId(name); typeDefs.push({ id, name, icon, dirty: true }); if (t.id) map.set(String(t.id), id); }
-        }
-        for (const id of del) { const i = typeDefs.findIndex(t => t.id === id); if (i >= 0) { typeDefs.splice(i, 1); if (catalogTypes.some(t => t.id === id) && !typesDeleted.includes(id)) typesDeleted.push(id); } }
-        renderFormTypes();
-        return map;
-    }
-    function readFileAsText(file) {
-        return new Promise((resolve, reject) => {
-            const r = new FileReader();
-            r.onload = () => resolve(r.result);
-            r.onerror = () => reject(r.error);
-            r.readAsText(file);
-        });
-    }
-
-    function sanitizeImported(list) {
-        const out = [];
-        list.forEach(p => {
-            if (!p || typeof p !== 'object') return;
-            const name = String(p.name ?? '').trim();
-            let coords = String(p.coords ?? '').trim();
-            const dd = parseCoordsDetailed(coords);
-            if (!name || !dd) return;
-            if (dd.kind !== 'dec') coords = coordsToString(dd.c);
-            const media = (Array.isArray(p.media) ? p.media : [])
-                .map(m => (m && typeof m.ref === 'string' && !m.data && /^photos\/[^.][^:]*$/.test(m.ref) && !m.ref.includes('..')) ? { type: String(m.type || 'image/webp'), data: DATA_BASE + m.ref } : m)   // ref = фото каталогу
-                .filter(m => m && typeof m.data === 'string' && (/^data:(image|video)\//.test(m.data) || m.data.startsWith(DATA_BASE + 'photos/')))
-                .map(m => ({ type: String(m.type || m.data.slice(5, m.data.indexOf(';'))), data: m.data }));
-            out.push({
-                id: (typeof p.id === 'string' && p.id) ? p.id : uid(),
-                name, coords,
-                desc: String(p.desc ?? ''),
-                gmapsUrl: String(p.gmapsUrl ?? ''),
-                ...(p.near ? { near: String(p.near) } : {}),
-                ...(p.country ? { country: String(p.country).trim() } : {}),
-                types: Array.isArray(p.types) ? p.types.map(String) : [],
-                aliases: Array.isArray(p.aliases) ? p.aliases.map(String).slice(0, 8) : [],
-                ...(p.owner ? { owner: String(p.owner).trim() } : {}),
-                ...(Number.isFinite(Number(p.order)) && p.order !== null && p.order !== '' ? { order: Number(p.order) } : {}),
-                selected: !!p.selected,
-                media
-            });
-        });
-        if (out.length && out.every(x => 'order' in x)) out.sort((a, b) => a.order - b.order);   // файл містить порядок — відновлюємо його
-        return out;
-    }
-
-    function askImportMode(n, skipped) {
-        return new Promise(resolve => {
-            const wrap = document.createElement('div');
-            wrap.className = 'imp-modal';
-            wrap.innerHTML = `<div class="imp-box">
-                <h3>Import data</h3>
-                <p>Places in file: <b>${n}</b>${skipped ? ` (skipped invalid: ${skipped})` : ''}. Currently in registry: <b>${places.length}</b>.</p>
-                <button type="button" class="imp-b imp-g" data-m="merge">Merge: add new, update existing</button>
-                <button type="button" class="imp-b imp-r" data-m="replace">Replace all with file data</button>
-                <button type="button" class="imp-b" data-m="cancel">Cancel</button>
-            </div>`;
-            wrap.addEventListener('click', e => {
-                const m = e.target && e.target.dataset && e.target.dataset.m;
-                if (!m) return;
-                wrap.remove(); resolve(m);
-            });
-            document.body.appendChild(wrap);
-        });
-    }
-
-    async function importData(input) {
-        const fl = Array.from(input.files || []).sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
-        input.value = '';
-        if (!fl.length) return;
-        try {
-            let list = [], impTypes = [], impTypesDel = [], impUsers = [], impOrder = [];                    // кілька частин експорту зливаються в один список
-            for (const f of fl) {
-                const raw = JSON.parse(await readFileAsText(f));
-                const part = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.places) ? raw.places : null);
-                if (!part) throw new Error('in file «' + f.name + '» no places list');
-                list = list.concat(part);
-                if (raw && !Array.isArray(raw)) {
-                    if (Array.isArray(raw.types)) impTypes = impTypes.concat(raw.types);
-                    if (Array.isArray(raw.typesDeleted)) impTypesDel = impTypesDel.concat(raw.typesDeleted);
-                    if (Array.isArray(raw.users)) impUsers = impUsers.concat(raw.users);
-                    if (Array.isArray(raw.order) && raw.order.length) impOrder = raw.order.map(String);
-                }
-            }
-            const items = sanitizeImported(list);
-            if (!items.length && !impOrder.length && !impTypes.length && !impTypesDel.length && !impUsers.length) throw new Error('no valid places found');
-            const mode = items.length ? await askImportMode(items.length, list.length - items.length) : 'merge';   // файл лише з порядком/типами/профілями — без запиту режиму
-            if (mode === 'cancel') return;
-            items.forEach(it => { it.dirty = true; });
-            const tmap = applyImportedTypes(impTypes, impTypesDel);
-            items.forEach(it => { it.types = [...new Set((it.types || []).map(id => tmap.get(id) || id))].filter(id => typeById(id)); });
-            if (mode === 'replace') {
-                places = items;
-            } else {
-                items.forEach(it => {
-                    let idx = places.findIndex(p => samePlace(p, it));                     // за id, аліасом або назвою поряд — без дублів
-                    if (idx < 0) idx = places.findIndex(p => p.name === it.name && p.coords === it.coords);
-                    if (idx >= 0) { it.id = places[idx].id; it.aliases = [...new Set([...(places[idx].aliases || []), ...(it.aliases || [])])]; places[idx] = it; } else places.push(it);
-                });
-            }
-            if (impOrder.length) {                                                         // card order from the exported file
-                const pos = new Map(impOrder.map((id, i) => [id, i]));
-                places = places.map((p, i) => ({ p, k: pos.has(p.id) ? pos.get(p.id) : 1e9 + i })).sort((a, b) => a.k - b.k).map(x => x.p);
-            }
-            for (const u of impUsers) {                                                   // кабінети з файлу обміну: об'єднуємо з локальними
-                const nm = String(u && u.name || '').trim(); if (!nm) continue;
-                const m = usersAll(), key = userKey(nm), id = Object.keys(m).find(k => k !== ANON && userKey(m[k].name) === key) || slugName(nm);
-                m[id] = { ...mergeUserRec(m[id] || newUserRec(id, nm), { ...u, updated: new Date().toISOString().slice(0, 10) }), id, name: m[id] ? m[id].name : nm };
-            }
-            if (impUsers.length) { usersPersist(); applyUserSettings(); pfFillForm(); }
-            clearForm();
-            sync();
-            toast('Places imported: ' + items.length);
-        } catch (err) {
-            console.error(err);
-            alert('Could not import file: ' + err.message);
-        }
-    }
-
     // ===== Карта =====
     const $ = id => document.getElementById(id);
     let map = null, markersLayer = null, pendingMarker = null;
@@ -6203,23 +5984,26 @@
 
     function openMapMenu(ll, x, y) {
         const lat = ll.lat.toFixed(6), lng = ll.lng.toFixed(6), cs = lat + ', ' + lng;
-        openCtx(x, y, cs, [
-            { label: '➕ Add place here', action: () => addPlaceAt(ll) },
+        const items = [];
+        if (_sbCardAccessUserId) items.push({ label: '➕ Add place here', action: () => addPlaceAt(ll) });
+        items.push(
             { label: '📋 Copy coordinates', action: () => copyText(cs) },
             { label: '🗺 Open in Google Maps', action: () => isOfflineRoute() ? openApp(gmapsAppPoint([ll.lat, ll.lng])) : openUrl('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(cs)) },
             { label: '🧭 Route here (Google Maps)', action: () => isOfflineRoute() ? openApp(gmapsAppLeg(null, [ll.lat, ll.lng])) : openUrl('https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(cs) + '&travelmode=driving') },
             { label: '📍 Open in Maps.me', action: () => openMapsme(mapsmePointUrl(ll.lat, ll.lng, '')) }
-        ]);
+        );
+        openCtx(x, y, cs, items);
     }
     function openMarkerMenu(i, x, y) {
         const p = places[i];
-        openCtx(x, y, (i + 1) + '. ' + p.name, [
-            { label: p.selected ? '☐ Deselect' : '☑ Add to route', action: () => togglePlace(i) },
-            { label: '✎ Edit', action: () => handleEdit(i) },
+        const items = [{ label: p.selected ? '☐ Deselect' : '☑ Add to route', action: () => togglePlace(i) }];
+        if (canEditCard(p)) items.push({ label: '✎ Edit', action: () => handleEdit(i) });
+        items.push(
             { label: '🗺 Open in Google Maps', action: () => { const c = parseCoords(p.coords); if (isOfflineRoute() && c) openApp(gmapsAppPoint(c)); else openUrl(gUrl(p)); } },
-            { label: '📍 Open in Maps.me', action: () => { const c = parseCoords(p.coords); if (c) openMapsme(mapsmePointUrl(c[0], c[1], p.name)); } },
-            { label: '✕ Delete', danger: true, action: () => handleDelete(i) }
-        ]);
+            { label: '📍 Open in Maps.me', action: () => { const c = parseCoords(p.coords); if (c) openMapsme(mapsmePointUrl(c[0], c[1], p.name)); } }
+        );
+        if (canEditCard(p)) items.push({ label: '✕ Delete', danger: true, action: () => handleDelete(i) });
+        openCtx(x, y, (i + 1) + '. ' + p.name, items);
     }
 
     // ----- Вибір точки кліком по карті -----
@@ -6255,6 +6039,7 @@
         pendingMarker = null;
     }
     function addPlaceAt(ll) {
+        if (!_sbCardAccessUserId) { toast('Sign in to add places.'); return; }
         finishPendingClose();
         clearForm();
         $('placeCoords').value = ll.lat.toFixed(6) + ', ' + ll.lng.toFixed(6);
@@ -6580,15 +6365,21 @@
         });
         new Ctl().addTo(map);
     }
+    let resetControlBox = null;
+    function syncResetControl() {
+        if (resetControlBox) resetControlBox.hidden = !places.some(p => p.selected);
+    }
     function addResetControl() {
         const Ctl = L.Control.extend({
             options: { position: 'topleft' },
             onAdd() {
                 const box = L.DomUtil.create('div', 'leaflet-bar map-reset');
+                resetControlBox = box;
                 const a = L.DomUtil.create('a', '', box);
                 a.href = '#'; a.textContent = '⟲'; a.title = 'Reset all points'; a.setAttribute('role', 'button'); a.setAttribute('aria-label', 'Reset all points');
                 L.DomEvent.disableClickPropagation(box);
                 L.DomEvent.on(a, 'click', ev => { L.DomEvent.stop(ev); resetAllPoints(); });
+                syncResetControl();
                 return box;
             }
         });
@@ -7413,6 +7204,7 @@
     }
     let _tmRows = [];
     function openTypes() {
+        if (!_sbCardIsAdmin || !_sbCardAccessUserId) { toast('Only an administrator can manage place types.'); return; }
         _tmRows = typeDefs.map(t => ({ id: t.id, name: t.name, icon: t.icon || '', del: false }));
         renderTypesModal();
         document.getElementById('typesModal').classList.add('open'); document.body.classList.add('mdl-open');
@@ -7420,9 +7212,35 @@
     function closeTypes() { document.getElementById('typesModal').classList.remove('open'); document.body.classList.remove('mdl-open'); }
     function renderTypesModal() {
         const box = document.getElementById('typesList');
+        const canManage = !!(_sbCardIsAdmin && _sbCardAccessUserId);
+        const addButton = document.querySelector('#typesModal .tm-add');
+        const saveButton = document.querySelector('#typesModal .srm-acts .ok');
+        if (addButton) {
+            addButton.hidden = !canManage;
+            if (canManage) addButton.style.removeProperty('display');
+            else addButton.style.setProperty('display', 'none', 'important');
+        }
+        if (saveButton) {
+            saveButton.hidden = !canManage;
+            if (canManage) saveButton.style.removeProperty('display');
+            else saveButton.style.setProperty('display', 'none', 'important');
+        }
+        let note = document.getElementById('typesPermissionNote');
+        if (!note) {
+            note = document.createElement('div');
+            note.id = 'typesPermissionNote';
+            note.className = 'srm-meta';
+            note.style.margin = '0 0 10px';
+            const heading = document.querySelector('#typesModal h3');
+            if (heading) heading.insertAdjacentElement('afterend', note);
+        }
+        if (note) {
+            note.hidden = canManage;
+            note.textContent = 'View only — only an administrator can add, edit or delete place types.';
+        }
         const used = id => places.filter(p => (p.types || []).includes(id)).length;
-        box.innerHTML = _tmRows.map((r, i) => r.del ? '' : `<div class="tm-row" data-i="${i}"><input class="tm-ico" maxlength="4" value="${esc(r.icon)}" placeholder="🙂" aria-label="Icon"><input class="tm-name" maxlength="40" value="${esc(r.name)}" placeholder="Type name" aria-label="Type name">${r.id ? `<span class="tm-cnt" title="Places with this type">${used(r.id)}</span>` : '<span class="tm-cnt"></span>'}<button type="button" class="tm-del" title="Delete type" aria-label="Delete type">🗑</button></div>`).join('')
-            || '<div class="tm-empty">No types. Press «＋ Add type».</div>';
+        box.innerHTML = _tmRows.map((r, i) => r.del ? '' : `<div class="tm-row" data-i="${i}"><input class="tm-ico" maxlength="4" value="${esc(r.icon)}" placeholder="🙂" aria-label="Icon" ${canManage ? '' : 'readonly'}><input class="tm-name" maxlength="40" value="${esc(r.name)}" placeholder="Type name" aria-label="Type name" ${canManage ? '' : 'readonly'}>${r.id ? `<span class="tm-cnt" title="Places with this type">${used(r.id)}</span>` : '<span class="tm-cnt"></span>'}${canManage ? '<button type="button" class="tm-del" title="Delete type" aria-label="Delete type">🗑</button>' : ''}</div>`).join('')
+            || '<div class="tm-empty">No types yet.</div>';
         box.querySelectorAll('.tm-row').forEach(row => {
             const i = +row.dataset.i;
             row.querySelector('.tm-ico').oninput = e => { _tmRows[i].icon = e.target.value.trim(); _tmRows[i].autoIcon = false; };       // your own icon is never replaced
@@ -7434,7 +7252,8 @@
                     const inp = row.querySelector('.tm-ico'); if (inp) inp.value = ic;
                 }
             };
-            row.querySelector('.tm-del').onclick = () => {
+            const delButton = row.querySelector('.tm-del');
+            if (delButton) delButton.onclick = () => {
                 const r = _tmRows[i], n = r.id ? used(r.id) : 0;
                 if (n && !confirm('Delete type «' + (r.name || '') + '»? It will be removed from ' + n + ' places.')) return;
                 if (!r.id) _tmRows.splice(i, 1); else r.del = true;
@@ -7442,8 +7261,11 @@
             };
         });
     }
-    function addTypeRow() { _tmRows.push({ id: null, name: '', icon: '', del: false }); renderTypesModal(); const ins = document.querySelectorAll('#typesList .tm-name'); if (ins.length) ins[ins.length - 1].focus(); }
-    function saveTypesModal() {
+    function addTypeRow() { if (!_sbCardIsAdmin || !_sbCardAccessUserId) { toast('Only an administrator can manage place types.'); return; } _tmRows.push({ id: null, name: '', icon: '', del: false }); renderTypesModal(); const ins = document.querySelectorAll('#typesList .tm-name'); if (ins.length) ins[ins.length - 1].focus(); }
+    async function saveTypesModal() {
+        if (!_sbCardIsAdmin || !_sbCardAccessUserId) { toast('Only an administrator can manage place types.'); return; }
+        const client = window.SANMARYNA_SUPABASE;
+        if (!client) { toast('Supabase is unavailable. Types were not saved.'); return; }
         const live = _tmRows.filter(r => !r.del && r.name.trim());
         const seen = new Set();
         for (const r of live) { const k = normText(r.name).trim(); if (seen.has(k)) { toast('Type names must differ: «' + r.name.trim() + '»'); return; } seen.add(k); }
@@ -7451,20 +7273,41 @@
         for (const r of live) {
             const old = r.id ? typeById(r.id) : null;
             const name = r.name.trim().slice(0, 40), icon = (r.icon || '').trim() || defaultTypeIcon(name, r.id);
-            if (old) next.push(old.name === name && (old.icon || '') === icon ? old : { id: old.id, name, icon, dirty: true });
-            else next.push({ id: newTypeId(name), name, icon, dirty: true });
-            if (!old) typeDefs.push(next[next.length - 1]);   // щоб newTypeId не видав той самий id двічі
+            if (old) next.push(old.name === name && (old.icon || '') === icon ? { id: old.id, name: old.name, icon: old.icon || '' } : { id: old.id, name, icon });
+            else next.push({ id: newTypeId(name), name, icon });
+            if (!old) typeDefs.push(next[next.length - 1]);   // prevent duplicate IDs for multiple new rows
+        }
+        const nextIds = new Set(next.map(t => t.id));
+        const removedIds = catalogTypes.filter(t => !nextIds.has(t.id)).map(t => t.id);
+        try {
+            if (next.length) {
+                const { error } = await client.from('sanmaryna_types').upsert(
+                    next.map(t => ({ id: t.id, name: t.name, icon: t.icon || '', updated_at: new Date().toISOString(), updated_by: _sbCardAccessUserId })),
+                    { onConflict: 'id' }
+                );
+                if (error) throw error;
+            }
+            if (removedIds.length) {
+                const { error } = await client.from('sanmaryna_types').delete().in('id', removedIds);
+                if (error) throw error;
+            }
+        } catch (e) {
+            console.error('Could not save place types to Supabase:', e);
+            toast('Could not save types to Supabase: ' + (e.message || 'check permissions'));
+            return;
         }
         for (const r of _tmRows) if (r.id && r.del) {
             if (catalogTypes.some(t => t.id === r.id) && !typesDeleted.includes(r.id)) { typesDeleted.push(r.id); logDeleted('type', r.id); }
             places.forEach(p => { if ((p.types || []).includes(r.id)) { p.types = p.types.filter(x => x !== r.id); p.dirty = true; } });
         }
-        typeDefs = next;
+        catalogTypes = next.map(t => ({ id: t.id, name: t.name, icon: t.icon || '' }));
+        catalogTypesLoaded = true;
+        typeDefs = catalogTypes.map(t => ({ ...t }));
         places.forEach(p => { p.types = (p.types || []).filter(id => typeById(id)); });
         flt.types = flt.types.filter(id => id === '__none__' || typeById(id)); saveFilter();
         persistPlaces(); touchVersion();
         closeTypes(); renderFormTypes(); render();
-        toast('✅ Types saved');
+        toast('✅ Types saved to Supabase');
     }
 
     // ===== Країна за координатами (англійською), автоматично у формі =====
@@ -7701,12 +7544,11 @@
     function pfFillForm() {                                 // форма кабінету за даними поточного користувача
         const p = pfLoad(), li = !!curUserId();
         pf$('pfCons').value = p.cons; pf$('pfPrice').value = p.price; pf$('pfCur').value = p.cur;
-        pf$('pfLoggedIn').hidden = !li; pf$('pfLoggedOut').hidden = li;
-        pf$('pfUserName').textContent = p.name;
+        const loggedIn = pf$('pfLoggedIn'), loggedOut = pf$('pfLoggedOut'), userName = pf$('pfUserName');
+        if (loggedIn) loggedIn.hidden = !li;
+        if (loggedOut) loggedOut.hidden = li;
+        if (userName) userName.textContent = p.name;
         pfRefreshHeader(p); pfRender();
-    }
-    function usersForExport() {                             // DISABLED: personal profiles (name, routes, settings) are never written to the public GitHub repository
-        return [];
     }
 
     // ===== Тема: світла / темна (перемикач у ⚙) =====
@@ -7834,10 +7676,16 @@
         const now = Date.now();
         if (now - _distAt > 4000 && (!_distRef || haversine(_distRef, ll) > 30)) { _distAt = now; _distRef = ll.slice(); refreshDistances(); refreshDrive(); }
         if (now - _posSavedAt > 20000) { _posSavedAt = now; cachedPos = ll.slice(); try { localStorage.setItem(POS_KEY, JSON.stringify([ll[0], ll[1], now])); } catch (e) { } }
-        if (sortMode === 'manual' && _freshPending) { _freshPending = false; if (!_defaultRef || haversine(_defaultRef, ll) > 1000) _defaultPending = true; }   // the first real GPS fix differs from the saved position → sort once more
+        // Автоматичне пересортування за GPS — лише на ПК (той самий breakpoint, що й повна карта).
+        // На телефонах зберігаємо поточний порядок карток, не змінюючи його через GPS.
+        if (window.innerWidth <= 700) return;
+        if (sortMode === 'manual' && _freshPending) {
+            _freshPending = false;
+            if (!_defaultRef || haversine(_defaultRef, ll) > 1000) _defaultPending = true;
+        }   // перша реальна GPS-позиція на ПК: уточнюємо початковий порядок відстаней
         if (_defaultPending && sortMode === 'manual') scheduleDefaultBuild();
         if (sortMode !== 'group') return;
-        if (_sortRef && haversine(_sortRef, ll) < SORT_MOVE_M) return;     // ще поруч із місцем останнього сортування
+        if (_sortRef && haversine(_sortRef, ll) < SORT_MOVE_M) return;
         scheduleAutoResort();
     }
     function scheduleAutoResort() {                          // перевпорядкування не під пальцем: лише коли ви нічого не робите й немає відкритих екранів
@@ -7852,8 +7700,8 @@
         }, SORT_DEBOUNCE);
     }
 
-    // ===== Старт: каталог + ваші локальні зміни =====
-    async function loadCatalog() {
+    // ===== Каталог: Supabase — основне джерело, GitHub — резервне =====
+    async function loadCatalogFromGitHub() {
         const r = await fetch(DATA_BASE + 'index.json', { cache: 'no-cache' });
         if (!r.ok) throw new Error('data/index.json: HTTP ' + r.status);
         const idxJson = await r.json();
@@ -7863,11 +7711,11 @@
             if (!rr.ok) throw new Error(`data/places/${e.id}.json: HTTP ${rr.status}`);
             return rr.json();
         }));
-        try {                                                  // довідник типів (необов'язковий файл)
+        try {
             const tr = await fetch(DATA_BASE + 'types.json', { cache: 'no-cache' });
             if (tr.ok) { const tj = await tr.json(); if (tj && Array.isArray(tj.types)) catalogTypesLoaded = true, catalogTypes = tj.types.filter(t => t && t.id && t.name).map(t => ({ id: String(t.id), name: String(t.name), icon: t.icon ? String(t.icon) : '' })); }
         } catch (e) { console.warn('data/types.json:', e); }
-        catalogRaw = new Map(cards.map(c => [c.id, rawSnap(c)]));      // remember exactly what GitHub has
+        catalogRaw = new Map(cards.map(c => [c.id, rawSnap(c)]));
         const near = nearCache(), ctry = countryCache();
         return cards.map(c => ({
             id: c.id, name: c.name, coords: c.lat + ', ' + c.lng, desc: c.desc || '', gmapsUrl: c.gmapsUrl || '',
@@ -7876,8 +7724,85 @@
             types: Array.isArray(c.types) ? c.types.slice() : [], aliases: Array.isArray(c.aliases) ? c.aliases.slice() : [],
             ...(c.owner ? { owner: String(c.owner) } : {}),
             media: (c.media || []).map(m => ({ type: m.type === 'video' ? (m.mime || 'video/mp4') : 'image/webp', data: DATA_BASE + m.file, ...(m.thumb ? { thumb: DATA_BASE + m.thumb } : {}) })),
-            selected: false, dirty: false
+            selected: false, dirty: false, source: 'catalog'
         }));
+    }
+    async function loadCatalogFromSupabase() {
+        const client = window.SANMARYNA_SUPABASE;
+        if (!client) throw new Error('Supabase client is not initialized');
+        const { data, error } = await client.from('sanmaryna_places')
+            .select('id, source, owner_id, payload')
+            .order('id', { ascending: true });
+        if (error) throw error;
+        if (!Array.isArray(data) || !data.length) throw new Error('Supabase returned no cards');
+        const near = nearCache(), ctry = countryCache();
+        const rows = data.filter(row => row && row.payload && typeof row.payload === 'object');
+        if (!rows.length) throw new Error('Supabase returned no valid card payloads');
+        const mapped = rows.map(row => {
+            const c = row.payload;
+            const media = Array.isArray(c.media) ? c.media.map(m => {
+                if (!m || typeof m !== 'object') return null;
+                if (m.data) return { ...m };
+                if (m.file) return { type: m.type === 'video' ? (m.mime || 'video/mp4') : 'image/webp', data: DATA_BASE + m.file, ...(m.thumb ? { thumb: DATA_BASE + m.thumb } : {}) };
+                return null;
+            }).filter(Boolean) : [];
+            const coords = c.coords || (c.lat != null && c.lng != null ? c.lat + ', ' + c.lng : '');
+            return {
+                ...c, id: String(row.id), name: String(c.name || row.id), coords,
+                desc: c.desc || '', gmapsUrl: c.gmapsUrl || '',
+                ...((c.near || near[row.id]) ? { near: c.near || near[row.id] } : {}),
+                ...((c.country || ctry[row.id] !== undefined) ? { country: c.country || ctry[row.id] } : {}),
+                types: Array.isArray(c.types) ? c.types.slice() : [],
+                aliases: Array.isArray(c.aliases) ? c.aliases.slice() : [],
+                ...(row.owner_id ? { ownerId: String(row.owner_id) } : {}),
+                media, selected: false, dirty: false,
+                source: row.source
+            };
+        });
+        catalogRaw = new Map(rows.filter(row => row.source === 'catalog').map(row => [String(row.id), rawSnap(row.payload)]));
+        // Place types: Supabase is primary; GitHub data/types.json is the offline/backup source.
+        try {
+            const { data: typeRows, error: typeError } = await client.from('sanmaryna_types')
+                .select('id, name, icon').order('id', { ascending: true });
+            if (typeError) throw typeError;
+            if (Array.isArray(typeRows) && typeRows.length) {
+                catalogTypes = typeRows.filter(t => t && t.id && t.name)
+                    .map(t => ({ id: String(t.id), name: String(t.name), icon: t.icon ? String(t.icon) : '' }));
+                catalogTypesLoaded = catalogTypes.length > 0;
+            } else throw new Error('Supabase returned no place types');
+        } catch (typeCloudError) {
+            console.warn('Supabase place types unavailable; using GitHub backup:', typeCloudError);
+            try {
+                const tr = await fetch(DATA_BASE + 'types.json', { cache: 'no-cache' });
+                if (tr.ok) {
+                    const tj = await tr.json();
+                    if (tj && Array.isArray(tj.types)) {
+                        catalogTypes = tj.types.filter(t => t && t.id && t.name)
+                            .map(t => ({ id: String(t.id), name: String(t.name), icon: t.icon ? String(t.icon) : '' }));
+                        catalogTypesLoaded = catalogTypes.length > 0;
+                    }
+                }
+            } catch (e) { console.warn('data/types.json:', e); }
+        }
+        return mapped;
+    }
+    async function loadCatalog() {
+        let timer;
+        try {
+            // Do not leave the whole app on "Loading places…" if the cloud request stalls.
+            const cloudCards = await Promise.race([
+                loadCatalogFromSupabase(),
+                new Promise((_, reject) => {
+                    timer = setTimeout(() => reject(new Error('Supabase catalog request timed out after 10 seconds')), 10000);
+                })
+            ]);
+            return cloudCards;
+        } catch (cloudError) {
+            console.warn('Supabase catalog unavailable; using GitHub backup:', cloudError);
+            return await loadCatalogFromGitHub();
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
     }
     function showLoadError(err) {
         const box = document.getElementById('placesTable');
@@ -7886,12 +7811,34 @@
             <button type="button" class="load-retry" onclick="init()">Try again</button></div>`;
     }
     // ===== Supabase cloud authentication (separate from browser-local profiles) =====
+    function updatePermissionUI() {
+        const loggedIn = !!_sbCardAccessUserId;
+        const admin = loggedIn && !!_sbCardIsAdmin;
+        ['fabBtn', 'deskAddBtn'].forEach(id => {
+            const el = document.getElementById(id); if (!el) return;
+            el.hidden = !loggedIn;
+            if (loggedIn) el.style.removeProperty('display'); else el.style.setProperty('display', 'none', 'important');
+        });
+        const typesBtn = document.getElementById('manageTypesBtn');
+        if (typesBtn) { typesBtn.hidden = !admin; if (admin) typesBtn.style.removeProperty('display'); else typesBtn.style.setProperty('display', 'none', 'important'); }
+    }
+    // Hide only edit/delete controls offline; do not rebuild card rows or force image URLs to reload.
+    window.addEventListener('offline', () => {
+        document.querySelectorAll('.swipe-actions').forEach(el => {
+            el.style.display = 'none';
+            el.setAttribute('aria-hidden', 'true');
+        });
+    });
+    // Once online, rebuild rows so each card's current ownership permissions are applied.
+    window.addEventListener('online', () => { if (stateReady) render(); });
+
     function sbAuthSetStatus(message, isError = false) {
         const el = document.getElementById('sbAuthStatus');
         if (!el) return;
         el.textContent = message;
         el.style.color = isError ? '#c0392b' : '';
     }
+    let _sbCardAccessUserId = null, _sbCardIsAdmin = false, _sbCardAccessRequest = 0;
     function sbAuthSetSession(session) {
         const loggedIn = !!(session && session.user);
         const out = document.getElementById('sbAuthLoggedOut');
@@ -7902,6 +7849,41 @@
         if (email) email.textContent = loggedIn ? (session.user.email || 'Anonymous account') : '';
         if (loggedIn) sbAuthSetStatus('Cloud account connected');
         else if (window.SANMARYNA_SUPABASE) sbAuthSetStatus('Not signed in to a cloud account');
+        const userId = loggedIn ? String(session.user.id || '') : null;
+        if (!userId) {
+            _sbCardAccessUserId = null;
+            _sbCardIsAdmin = false;
+            updatePermissionUI();
+            if (stateReady) render();
+        } else {
+            _sbCardAccessUserId = userId;
+            _sbCardIsAdmin = false;
+            updatePermissionUI();
+            // Supabase auth callbacks must stay synchronous; resolve the role after this callback returns.
+            setTimeout(() => sbLoadCardAccess(userId), 0);
+        }
+    }
+    async function sbLoadCardAccess(userId) {
+        const request = ++_sbCardAccessRequest;
+        const client = window.SANMARYNA_SUPABASE;
+        _sbCardAccessUserId = userId;
+        _sbCardIsAdmin = false;
+        if (!client || !userId) return;
+        try {
+            const { data, error } = await client.from('admin_roles')
+                .select('user_id').eq('user_id', userId).maybeSingle();
+            if (error) throw error;
+            if (request !== _sbCardAccessRequest || _sbCardAccessUserId !== userId) return;
+            _sbCardIsAdmin = !!(data && String(data.user_id) === userId);
+        } catch (e) {
+            console.warn('Could not resolve Supabase card permissions:', e);
+            if (request !== _sbCardAccessRequest) return;
+            _sbCardIsAdmin = false;
+        }
+        updatePermissionUI();
+        if (stateReady) render();
+        const typesModal = document.getElementById('typesModal');
+        if (typesModal && typesModal.classList.contains('open')) renderTypesModal();
     }
     // ===== Supabase activity logging with an IndexedDB offline queue =====
     // • Events are queued only when a cloud account is signed in; the user_id is fixed at the moment of the event, so a guest's events are never
@@ -8066,6 +8048,17 @@
         document.head.appendChild(s);
     }
 
+    function sbShowPasswordRecovery() {
+        const loginBox = document.getElementById('sbAuthLoggedOut');
+        const loggedInBox = document.getElementById('sbAuthLoggedIn');
+        const recoveryBox = document.getElementById('sbPasswordRecoveryBox');
+        if (loginBox) loginBox.hidden = true;
+        if (loggedInBox) loggedInBox.hidden = true;
+        if (recoveryBox) recoveryBox.hidden = false;
+        sbAuthSetStatus('Enter and confirm your new password.');
+        const profile = document.getElementById('profilePage');
+        if (profile) profile.classList.add('recovery-active');
+    }
     async function sbAuthInit() {
         const client = window.SANMARYNA_SUPABASE;
         if (!client) {
@@ -8075,20 +8068,67 @@
             return;
         }
         try {
+            // Subscribe before getSession: the PASSWORD_RECOVERY event can arrive during URL/code exchange.
+            if (!_sbAuthBound) {
+                _sbAuthBound = true;
+                client.auth.onAuthStateChange((event, session) => {
+                    sbAuthSetSession(session);
+                    if (event === 'PASSWORD_RECOVERY') sbShowPasswordRecovery();
+                    if (session && session.user) setTimeout(sbFlushActivityQueue, 0);
+                });
+            }
             const { data, error } = await client.auth.getSession();
             if (error) throw error;
             sbAuthSetSession(data.session);
-            if (!_sbAuthBound) {                                                       // one listener only, however many times the init runs
-                _sbAuthBound = true;
-                client.auth.onAuthStateChange((event, session) => {
-                    sbAuthSetSession(session);                                         // keeps the screen in step with the session (also from another tab)
-                    if (session && session.user) setTimeout(sbFlushActivityQueue, 0);  // never call Supabase inside this callback — only schedule
-                });
+            // Recovery links include this flag; show the form when the recovery session is available.
+            if (new URLSearchParams(window.location.search).get('password_recovery') === '1' && data.session) {
+                sbShowPasswordRecovery();
             }
-            if (data.session) sbScheduleFlush(1500);                                   // a restored session: send what was saved offline
+            if (data.session) sbScheduleFlush(1500);
         } catch (e) {
             sbAuthSetStatus('Could not connect to Supabase: ' + (e.message || 'unknown error'), true);
         }
+    }
+    async function sbRequestPasswordReset() {
+        const client = window.SANMARYNA_SUPABASE;
+        if (!client) { sbAuthSetStatus('Supabase is not initialized.', true); return; }
+        const email = document.getElementById('sbAuthEmail').value.trim();
+        if (!email) { sbAuthSetStatus('Enter your email address first.', true); document.getElementById('sbAuthEmail').focus(); return; }
+        const btn = document.getElementById('sbForgotPasswordBtn');
+        if (btn) btn.disabled = true;
+        try {
+            const redirectTo = window.location.origin + window.location.pathname + '?password_recovery=1';
+            const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo });
+            if (error) throw error;
+            sbAuthSetStatus('If an account exists for this email, a password reset link has been sent. Check your inbox and spam folder.');
+        } catch (e) {
+            sbAuthSetStatus('Could not send password reset email: ' + (e.message || 'unknown error'), true);
+        } finally { if (btn) btn.disabled = false; }
+    }
+    async function sbCompletePasswordRecovery() {
+        const client = window.SANMARYNA_SUPABASE;
+        if (!client) { sbAuthSetStatus('Supabase is not initialized.', true); return; }
+        const password = document.getElementById('sbNewPassword').value;
+        const confirm = document.getElementById('sbNewPasswordConfirm').value;
+        if (password.length < 8) { sbAuthSetStatus('Password must contain at least 8 characters.', true); return; }
+        if (password !== confirm) { sbAuthSetStatus('The passwords do not match.', true); return; }
+        const btn = document.getElementById('sbSaveNewPasswordBtn');
+        if (btn) btn.disabled = true;
+        try {
+            const { error } = await client.auth.updateUser({ password });
+            if (error) throw error;
+            document.getElementById('sbNewPassword').value = '';
+            document.getElementById('sbNewPasswordConfirm').value = '';
+            const recoveryBox = document.getElementById('sbPasswordRecoveryBox');
+            const loggedInBox = document.getElementById('sbAuthLoggedIn');
+            if (recoveryBox) recoveryBox.hidden = true;
+            if (loggedInBox) loggedInBox.hidden = false;
+            await client.auth.signOut();
+            sbAuthSetStatus('Password updated successfully. You can now sign in with your new password.');
+            toast('Password updated');
+        } catch (e) {
+            sbAuthSetStatus('Could not update password: ' + (e.message || 'unknown error'), true);
+        } finally { if (btn) btn.disabled = false; }
     }
     async function sbSignIn() {
         const client = window.SANMARYNA_SUPABASE;
@@ -8173,34 +8213,35 @@
         const _applyCat = !localList || !_appliedAtStart;        // first run or the one-time migration → the catalog is applied; otherwise it is only checked
         if (localList) localList.forEach(p => { if (!('base' in st) && p.dirty === undefined) p.dirty = true; });   // стан зі старої версії сайту — це ваші дані, лишаємо їх
         if (cat) {
-            catalogIds = new Set(cat.map(p => p.id));
-            let _appliedH = null; try { _appliedH = localStorage.getItem('cat_applied_hash'); } catch (e) { }
-            if (localList && _appliedH) {                       // only a CHECK: nothing from the catalog is applied before «Update Data»
-                deletedIds = Array.isArray(st.deleted) ? st.deleted : [];
-                places = localList;
-                {   // catalogIds = the catalog this state is based on (NOT the current repo), otherwise a brand-new card would look «deleted by you»
-                    let saved = null; try { saved = JSON.parse(localStorage.getItem('cat_applied_ids') || 'null'); } catch (e) { }
-                    catalogIds = new Set(Array.isArray(saved) ? saved : [...localList.flatMap(p => [p.id, ...(p.aliases || [])]), ...deletedIds]);
-                }
-            } else if (localList) {                             // one time (a version without the check): apply as before and remember what was applied
-                const byId = new Map(cat.map(p => [p.id, p]));
-                deletedIds = Array.isArray(st.deleted) ? st.deleted : [];
-                places = [];
+            catalogIds = new Set(cat.filter(p => p.source !== 'user').map(p => p.id));
+            deletedIds = st && Array.isArray(st.deleted) ? st.deleted : [];
+            if (localList) {
+                // Cloud payload is authoritative. Keep only local dirty cards not yet present in Supabase,
+                // and use the server copy for every card already stored in the cloud.
+                const localById = new Map(localList.map(p => [String(p.id), p]));
+                places = cat.map(cp => {
+                    const lp = localById.get(String(cp.id));
+                    if (!lp) return cp;
+                    if (lp.dirty) return lp;
+                    // Cloud remains authoritative, but reuse matching local Base64 media
+                    // copies so previously cached photos remain available offline.
+                    if (Array.isArray(lp.media) && Array.isArray(cp.media) && lp.media.length === cp.media.length) {
+                        const media = cp.media.map((cm, i) => {
+                            const lm = lp.media[i];
+                            if (!lm || !cm) return cm;
+                            const localCloudData = lm._cloudData || lm.data;
+                            const localCloudThumb = lm._cloudThumb || lm.thumb;
+                            return localCloudData === cm.data && (localCloudThumb || '') === (cm.thumb || '') ? lm : cm;
+                        });
+                        return { ...cp, media };
+                    }
+                    return cp;
+                });
+                const cloudIds = new Set(cat.map(p => String(p.id)));
                 for (const lp of localList) {
-                    normalize(lp, 0);
-                    if (lp.dirty) places.push(lp);                      // ваша версія
-                    else if (byId.has(lp.id)) places.push(byId.get(lp.id));   // незмінена картка — завжди свіжа з каталогу
-                    // незмінена, але зникла з каталогу — прибираємо
+                    if (lp && lp.dirty && !cloudIds.has(String(lp.id)) && !isDeletedCard(lp)) places.push(lp);
                 }
-                const have = new Set(places.map(p => p.id));
-                for (const cp of cat) {
-                    if (have.has(cp.id) || isDeletedCard(cp)) continue;
-                    // ваша картка могла жити під іншим id (створена на сайті й імпортована в репозиторій) — тоді це та сама картка: збагачуємо, а не дублюємо
-                    const m = findPlaceMatch(cp, places);
-                    if (m) { const old = m.id; quickEnrich(m, cp); if (old !== m.id) idRemap.set(old, m.id); have.add(m.id); }
-                    else places.push(cp);                                // справді нова в каталозі — в кінець
-                }
-            } else places = cat;
+            } else places = cat.slice();
         } else if (localList) {
             places = localList; places.forEach(normalize);
             toast('Catalog unavailable — showing your local copy');

@@ -6,18 +6,27 @@
  *  • map tiles and CDN files (Leaflet…): the saved copy first, refreshed in the background.
  *  • the check «is there a new version?» (index.html?_=…) always goes to the network, it is never cached.
  */
-const APP_CACHE = 'smg-app-v1';        // index.html (the program)
-const DATA_CACHE = 'smg-data-v1';      // data, photos, other files of the site
-const TILE_CACHE = 'smg-tiles-v1';     // map tiles (images of other sites)
-const CDN_CACHE = 'smg-cdn-v1';        // scripts / styles of other sites
+const APP_CACHE = 'smg-app-v3';        // index.html (the program)
+const DATA_CACHE = 'smg-data-v2';      // data, photos, other files of the site
+const TILE_CACHE = 'smg-tiles-v2';     // map tiles (images of other sites)
+const CDN_CACHE = 'smg-cdn-v2';        // scripts / styles of other sites
 const TILE_LIMIT = 3000;
 const INDEX_URL = new URL('index.html', self.registration.scope).href;
 
 self.addEventListener('install', event => {
     event.waitUntil((async () => {
         const c = await caches.open(APP_CACHE);
-        if (!(await c.match(INDEX_URL))) {                  // the very first install: remember the current program once
-            try { await c.put(INDEX_URL, await fetch(new Request(INDEX_URL, { cache: 'reload' }))); } catch (e) { }
+        // Always seed a new app cache from a uniquely versioned network request.
+        // This prevents an older cached index.html from surviving a code update.
+        try {
+            const fresh = await fetch(new Request(INDEX_URL + '?sw_install=' + Date.now(), { cache: 'no-store' }));
+            if (fresh && fresh.ok) await c.put(INDEX_URL, fresh);
+        } catch (e) { }
+        if (!(await c.match(INDEX_URL))) {
+            try {
+                const fallback = await fetch(new Request(INDEX_URL, { cache: 'reload' }));
+                if (fallback && fallback.ok) await c.put(INDEX_URL, fallback);
+            } catch (e) { }
         }
         await self.skipWaiting();
     })());
@@ -53,13 +62,19 @@ async function trim(cacheName, limit) {
 
 async function appShell(request) {
     const c = await caches.open(APP_CACHE);
+    // Online: always ask the server for the newest app version, using a unique URL to bypass browser/CDN cache.
+    // Save the fresh response under the stable URL so it is available offline.
+    try {
+        const freshUrl = INDEX_URL + '?_=' + Date.now();
+        const r = await fetch(new Request(freshUrl, { cache: 'no-store' }));
+        if (r && r.ok) {
+            await c.put(INDEX_URL, r.clone());
+            return r;
+        }
+    } catch (e) { /* offline: use the saved app shell below */ }
     const hit = await c.match(INDEX_URL, { ignoreSearch: true });
     if (hit) return hit;
-    try {                                                   // nothing saved yet (should not happen): take the network and save it
-        const r = await fetch(new Request(INDEX_URL, { cache: 'reload' }));
-        if (r.ok) c.put(INDEX_URL, r.clone());
-        return r;
-    } catch (e) { return new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } }); }
+    return new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
 }
 
 async function networkFirst(request) {
@@ -89,6 +104,8 @@ self.addEventListener('fetch', event => {
     const req = event.request;
     if (req.method !== 'GET' || req.headers.has('range')) return;
     const url = new URL(req.url);
+    // Browser extensions may issue chrome-extension:// requests; Cache API accepts only HTTP(S).
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
     if (url.origin === self.location.origin) {
         if (url.pathname.endsWith('/sw.js')) return;
         const isIndex = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
