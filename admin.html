@@ -34,7 +34,6 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
   <section id="dashboard" class="hidden">
     <div class="panel">
       <div class="row" style="justify-content:space-between">
-        <div><b id="who"></b><div class="muted">Адміністративний доступ підтверджено</div></div>
         <div class="row">
           <button id="closeAdminBtn" type="button">Закрити адмін-панель</button>
           <button id="logoutBtn" type="button">Вийти</button>
@@ -142,7 +141,6 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
     }
     $('status').classList.add('hidden');
     $('dashboard').classList.remove('hidden');
-    $('who').textContent = session.user.email || 'Анонімний акаунт';
     await loadDashboard(session.user);
   }
 
