@@ -3994,7 +3994,7 @@
         const retained = new Set();
         for (const m of media) {
             if (m && typeof m === 'object') {
-                const a = sbStoragePathFromUrl(m.data), b = sbStoragePathFromUrl(m.thumb);
+                const a = sbStoragePathFromUrl(m._cloudData || m.data), b = sbStoragePathFromUrl(m._cloudThumb || m.thumb);
                 if (a) retained.add(a);
                 if (b) retained.add(b);
             }
@@ -4002,7 +4002,7 @@
         const obsolete = [];
         for (const m of (card._previousMedia || [])) {
             if (!m || typeof m !== 'object') continue;
-            for (const value of [m.data, m.thumb]) {
+            for (const value of [m._cloudData || m.data, m._cloudThumb || m.thumb]) {
                 const path = sbStoragePathFromUrl(value);
                 if (path && !retained.has(path)) obsolete.push(path);
             }
