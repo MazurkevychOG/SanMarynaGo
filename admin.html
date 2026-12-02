@@ -6,9 +6,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SanMarynaGo — Admin</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+<script>
+try {
+  const savedTheme = localStorage.getItem('theme');
+  document.documentElement.dataset.theme = savedTheme === 'dark' ? 'dark' : 'light';
+} catch (e) {
+  document.documentElement.dataset.theme = 'light';
+}
+</script>
 <style>
-:root{color-scheme:light dark;--bg:#f4f6f8;--panel:#fff;--text:#18212b;--muted:#667085;--line:#e3e8ef;--accent:#2878c7;--bad:#c0392b}
-@media(prefers-color-scheme:dark){:root{--bg:#111820;--panel:#1b2632;--text:#edf2f7;--muted:#aab6c3;--line:#344252;--accent:#69aef0}}
+:root{color-scheme:light;--bg:#f4f6f8;--panel:#fff;--text:#18212b;--muted:#667085;--line:#e3e8ef;--accent:#2878c7;--bad:#c0392b}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#111820;--panel:#1b2632;--text:#edf2f7;--muted:#aab6c3;--line:#344252;--accent:#69aef0}
+:root[data-theme="light"]{color-scheme:light;--bg:#f4f6f8;--panel:#fff;--text:#18212b;--muted:#667085;--line:#e3e8ef;--accent:#2878c7}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
 main{max-width:1200px;margin:auto;padding:24px 16px 48px}h1{font-size:25px;margin:0 0 6px}h2{font-size:18px;margin:0 0 14px}.muted{color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
 input,button,select{font:inherit;border-radius:9px;border:1px solid var(--line);padding:10px 12px;background:var(--panel);color:var(--text)}
