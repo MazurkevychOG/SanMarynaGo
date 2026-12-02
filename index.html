@@ -7575,6 +7575,10 @@
     }
     (function initCardHeight() {                            // на телефоні рівно 4 картки на видимій частині екрана
         const fit = () => {
+            // Keep card and photo dimensions unchanged while the search bar is open;
+            // focusing the search field may resize the mobile viewport when the keyboard appears.
+            const searchBar = document.getElementById('searchBar');
+            if (searchBar && searchBar.classList.contains('open')) return;
             const stt = document.querySelector('.sticky-top');
             const vh = window.innerHeight || document.documentElement.clientHeight;
             const h = Math.floor((vh - (stt ? stt.offsetHeight : 100)) / 4) - 1;   // −1: нижня межа картки
