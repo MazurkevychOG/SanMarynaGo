@@ -7901,8 +7901,10 @@
     function pfFillForm() {                                 // форма кабінету за даними поточного користувача
         const p = pfLoad(), li = !!curUserId();
         pf$('pfCons').value = p.cons; pf$('pfPrice').value = p.price; pf$('pfCur').value = p.cur;
-        pf$('pfLoggedIn').hidden = !li; pf$('pfLoggedOut').hidden = li;
-        pf$('pfUserName').textContent = p.name;
+        const loggedIn = pf$('pfLoggedIn'), loggedOut = pf$('pfLoggedOut'), userName = pf$('pfUserName');
+        if (loggedIn) loggedIn.hidden = !li;
+        if (loggedOut) loggedOut.hidden = li;
+        if (userName) userName.textContent = p.name;
         pfRefreshHeader(p); pfRender();
     }
     function usersForExport() {                             // DISABLED: personal profiles (name, routes, settings) are never written to the public GitHub repository
