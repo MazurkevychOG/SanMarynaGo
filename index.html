@@ -6167,7 +6167,6 @@
 
         setupWheelAndGestures(el);
         addLocateControl();
-        addReferenceControl();
         addResetControl();
         addFilterControl();
         addMapSearch(el);
@@ -6715,41 +6714,6 @@
                     try { document.dispatchEvent(new Event('trk-recenter')); } catch (e) { }
                     if (lastGps) map.setView(lastGps.ll, Math.max(map.getZoom(), 15));
                     else toast('Locating you… allow GPS access');
-                });
-                return box;
-            }
-        });
-        new Ctl().addTo(map);
-    }
-
-    function addReferenceControl() {
-        const Ctl = L.Control.extend({
-            options: { position: 'topleft' },
-            onAdd() {
-                const box = L.DomUtil.create('div', 'leaflet-bar');
-                const a = L.DomUtil.create('a', '', box);
-                a.href = '#'; a.title = 'Choose a point on the map as the distance origin';
-                a.setAttribute('role', 'button'); a.setAttribute('aria-label', 'Choose distance origin');
-                a.style.cssText = 'font-size:18px;line-height:30px;text-align:center;width:30px;color:#2563eb;';
-                a.textContent = '⌖';
-                let armed = false;
-                const choose = e => {
-                    if (!armed) return;
-                    armed = false; map.off('click', choose);
-                    a.textContent = '⌖'; a.style.background = '';
-                    setManualReference([e.latlng.lat, e.latlng.lng]);
-                };
-                L.DomEvent.disableClickPropagation(box);
-                L.DomEvent.on(a, 'click', ev => {
-                    L.DomEvent.stop(ev);
-                    armed = !armed;
-                    if (armed) {
-                        a.textContent = '…'; a.style.background = '#dbeafe';
-                        toast('Click the map to choose your starting point');
-                        map.on('click', choose);
-                    } else {
-                        map.off('click', choose); a.textContent = '⌖'; a.style.background = '';
-                    }
                 });
                 return box;
             }
@@ -7617,30 +7581,20 @@
     // ===== Сортування списку =====
     // За замовчуванням: за ГРУПОЮ (типом місця; порядок груп — як у списку типів, без типу — в кінець), а в межах групи — за відстанню до мого ПОТОЧНОГО місця
     // (GPS; поки його немає — остання відома позиція; якщо й її немає, у групі лишається попередній порядок). «Мій порядок» — ручне перетягування карток.
-    const SORT_KEY = 'mymaps_sort', POS_KEY = 'mymaps_lastpos', MANUAL_POS_KEY = 'mymaps_manualref';
+    const SORT_KEY = 'mymaps_sort', POS_KEY = 'mymaps_lastpos';
     // One-time switch: «By group & distance» that was only the old default (or an old choice) becomes «My order» now; an already saved «My order» is kept as is.
     try { if (!localStorage.getItem('mymaps_sort_def2')) { localStorage.setItem('mymaps_sort_def2', '1'); if (localStorage.getItem(SORT_KEY) === 'group') localStorage.removeItem(SORT_KEY); } } catch (e) { }
     let sortMode = 'manual', sortSaved = false;               // default: «My order» (a saved choice of the user is kept)
     try { const v = localStorage.getItem(SORT_KEY); if (v === 'manual' || v === 'group') { sortMode = v; sortSaved = true; } } catch (e) { }
     let _defaultPending = true, _defTimer = 0, _freshPending = true, _defaultRef = null;   // «My order» is rebuilt (nearest first) EVERY time the site is opened
-    let cachedPos = null, manualPos = null, _sortRef = null, _posSavedAt = 0, _sortTimer = 0, _lastTouch = 0, SORT_DEBOUNCE = 1500, SORT_IDLE = 3000, SORT_MOVE_M = 1000;
+    let cachedPos = null, _sortRef = null, _posSavedAt = 0, _sortTimer = 0, _lastTouch = 0, SORT_DEBOUNCE = 1500, SORT_IDLE = 3000, SORT_MOVE_M = 1000;
     try { const a = JSON.parse(localStorage.getItem(POS_KEY) || 'null'); if (Array.isArray(a) && isFinite(a[0]) && isFinite(a[1])) cachedPos = [a[0], a[1]]; } catch (e) { }
-    try { const a = JSON.parse(localStorage.getItem(MANUAL_POS_KEY) || 'null'); if (Array.isArray(a) && isFinite(a[0]) && isFinite(a[1]) && Math.abs(a[0]) <= 90 && Math.abs(a[1]) <= 180) manualPos = [a[0], a[1]]; } catch (e) { }
     ['pointerdown', 'touchmove', 'wheel', 'scroll'].forEach(ev => document.addEventListener(ev, () => { _lastTouch = Date.now(); }, { passive: true, capture: true }));
     function groupIndex(p) {                                 // група = перший за порядком у списку типів тип місця
         const ids = p.types || [], i = typeDefs.findIndex(t => ids.includes(t.id));
         return i < 0 ? typeDefs.length + 1 : i;
     }
-    function sortRef() { return lastGps ? lastGps.ll : (manualPos || cachedPos); }
-    function setManualReference(ll) {
-        if (!Array.isArray(ll) || !isFinite(ll[0]) || !isFinite(ll[1])) return;
-        manualPos = [Number(ll[0]), Number(ll[1])];
-        try { localStorage.setItem(MANUAL_POS_KEY, JSON.stringify(manualPos)); } catch (e) { }
-        driveMap.clear(); driveDist.clear(); driveEst.clear(); driveOrigin = null; driveAt = 0; driveFailAt = 0;
-        refreshDistances(); refreshDrive();
-        if (sortMode === 'group') scheduleAutoResort();
-        toast('Reference point saved. Calculating distance and driving time…');
-    }
+    function sortRef() { return lastGps ? lastGps.ll : cachedPos; }
     function sortDist(p, c, ref) {                           // the number the card shows: distance by road when known, else straight line
         const m = driveDist.get(p.id);
         if (m != null && !driveEst.has(p.id) && driveMap.has(p.id) && (!driveOrigin || haversine(ref, driveOrigin) <= 5000)) return m;
