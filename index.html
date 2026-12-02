@@ -4208,12 +4208,14 @@
 
     // ===== The full-screen card: a tap on the card (not on the map link, a review or the photo) opens it =====
     let cvId = null, cvEdit = false, cvMedia = 0, cvTypes = [], cvMediaEdit = [];
-    // Alex has exclusive rights: he edits / deletes any card (including old cards without an owner). Everybody else only the cards created by them (the owner = the cabinet name).
+    // Card permissions come from Supabase Auth + admin_roles, never from a display name.
+    // RLS on sanmaryna_places remains the final security boundary for every cloud write.
     function canEditCard(p) {
         try {
-            if (isOwner()) return true;
-            if (!p || !p.owner) return false;
-            return String(p.owner).trim().toLowerCase() === myName().toLowerCase();
+            if (!p) return false;
+            if (_sbCardIsAdmin && _sbCardAccessUserId) return true;
+            if (!_sbCardAccessUserId || !p.ownerId) return false;
+            return String(p.ownerId) === String(_sbCardAccessUserId);
         } catch (e) { return false; }
     }
     function openCardView(i) { const p = places[i]; if (!p) return; sbActivityLog('place_view', { place_id: String(p.id) }); cvId = p.id; cvEdit = false; cvMedia = 0; cvMediaEdit = []; cvTypes = [...(p.types || [])]; document.body.classList.add('card-open'); renderCardView(); }
@@ -7941,6 +7943,7 @@
         el.textContent = message;
         el.style.color = isError ? '#c0392b' : '';
     }
+    let _sbCardAccessUserId = null, _sbCardIsAdmin = false, _sbCardAccessRequest = 0;
     function sbAuthSetSession(session) {
         const loggedIn = !!(session && session.user);
         const out = document.getElementById('sbAuthLoggedOut');
@@ -7951,6 +7954,34 @@
         if (email) email.textContent = loggedIn ? (session.user.email || 'Anonymous account') : '';
         if (loggedIn) sbAuthSetStatus('Cloud account connected');
         else if (window.SANMARYNA_SUPABASE) sbAuthSetStatus('Not signed in to a cloud account');
+        const userId = loggedIn ? String(session.user.id || '') : null;
+        if (!userId) {
+            _sbCardAccessUserId = null;
+            _sbCardIsAdmin = false;
+            if (stateReady) render();
+        } else {
+            // Supabase auth callbacks must stay synchronous; resolve the role after this callback returns.
+            setTimeout(() => sbLoadCardAccess(userId), 0);
+        }
+    }
+    async function sbLoadCardAccess(userId) {
+        const request = ++_sbCardAccessRequest;
+        const client = window.SANMARYNA_SUPABASE;
+        _sbCardAccessUserId = userId;
+        _sbCardIsAdmin = false;
+        if (!client || !userId) return;
+        try {
+            const { data, error } = await client.from('admin_roles')
+                .select('user_id').eq('user_id', userId).maybeSingle();
+            if (error) throw error;
+            if (request !== _sbCardAccessRequest || _sbCardAccessUserId !== userId) return;
+            _sbCardIsAdmin = !!(data && String(data.user_id) === userId);
+        } catch (e) {
+            console.warn('Could not resolve Supabase card permissions:', e);
+            if (request !== _sbCardAccessRequest) return;
+            _sbCardIsAdmin = false;
+        }
+        if (stateReady) render();
     }
     // ===== Supabase activity logging with an IndexedDB offline queue =====
     // • Events are queued only when a cloud account is signed in; the user_id is fixed at the moment of the event, so a guest's events are never
