@@ -43,7 +43,10 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
     <div class="panel">
       <div class="row" style="justify-content:space-between">
         <div><b id="who"></b><div class="muted">Адміністративний доступ підтверджено</div></div>
-        <button id="logoutBtn" type="button">Вийти</button>
+        <div class="row">
+          <button id="closeAdminBtn" type="button">Закрити адмін-панель</button>
+          <button id="logoutBtn" type="button">Вийти</button>
+        </div>
       </div>
     </div>
     <section class="panel">
@@ -309,6 +312,9 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
       await showSession(data.session);
     } catch (e) { status(e.message || 'Помилка входу', true); }
     finally { $('loginBtn').disabled = false; }
+  });
+  $('closeAdminBtn').addEventListener('click', () => {
+    window.location.href = './';
   });
   $('logoutBtn').addEventListener('click', async () => {
     await client.auth.signOut();
