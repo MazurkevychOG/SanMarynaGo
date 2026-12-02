@@ -2175,12 +2175,6 @@
 <div id="settingsPage" class="settings-page" role="dialog" aria-label="Settings">
     <div class="settings-box">
         <div class="settings-bar"><span class="settings-gear" aria-hidden="true">⚙</span><button type="button" class="settings-close" onclick="closeSettings()" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
-        <div class="settings-section" id="accountNameSettings" hidden>
-            <h3>Account name</h3>
-            <label class="pf-field"><span>Name shown on the site</span><input class="pf-input" id="sbSettingsDisplayName" type="text" maxlength="60" autocomplete="nickname" placeholder="Your display name"></label>
-            <button type="button" class="pf-btn blue" id="sbSaveDisplayNameBtn" onclick="sbSaveDisplayName()">💾 Save name</button>
-            <div class="set-note" id="sbDisplayNameStatus" style="margin:8px 0 0">This name is saved to your cloud account.</div>
-        </div>
         <div class="settings-section">
             <div class="set-duo">
                 <button type="button" class="set-btn" onclick="openShare()">🔗 Share</button>
@@ -2270,6 +2264,12 @@
                 <div class="pf-user-row"><span class="pf-user-name" id="sbAuthUserEmail"></span><button type="button" class="pf-out" onclick="sbSignOut()">Sign out</button></div>
                 <div class="set-note" style="margin:8px 0 0">Cloud account connected. Your existing local data remains on this device.</div>
             </div>
+        </div>
+        <div class="settings-section" id="accountNameProfile" hidden>
+            <h3>Site display name</h3>
+            <label class="pf-field"><span>Name shown under SanMarynaGO (up to 10 characters)</span><input class="pf-input" id="sbSettingsDisplayName" type="text" maxlength="10" autocomplete="nickname" placeholder="Your name"></label>
+            <button type="button" class="pf-btn blue" id="sbSaveDisplayNameBtn" onclick="sbSaveDisplayName()">💾 Save name</button>
+            <div class="set-note" id="sbDisplayNameStatus" style="margin:8px 0 0">This name is saved to your cloud account and synchronized across devices.</div>
         </div>
         <div class="settings-section">
             <h3>Fuel</h3>
@@ -7906,8 +7906,8 @@
     // ===== Supabase cloud authentication (separate from browser-local profiles) =====
     function updatePermissionUI() {
         const loggedIn = !!_sbCardAccessUserId;
-        const nameSettings = document.getElementById('accountNameSettings');
-        if (nameSettings) nameSettings.hidden = !loggedIn;
+        const nameProfile = document.getElementById('accountNameProfile');
+        if (nameProfile) nameProfile.hidden = !loggedIn;
         const admin = loggedIn && !!_sbCardIsAdmin;
         ['fabBtn', 'deskAddBtn'].forEach(id => {
             const el = document.getElementById(id); if (!el) return;
@@ -8303,7 +8303,7 @@
         if (!client || !_sbCardAccessUserId) { if (status) status.textContent = 'Sign in to change your account name.'; return; }
         const displayName = input ? input.value.trim().replace(/\\s+/g, ' ') : '';
         if (!displayName) { if (status) status.textContent = 'Enter a name.'; if (input) input.focus(); return; }
-        if (displayName.length > 60) { if (status) status.textContent = 'Name must be 60 characters or fewer.'; return; }
+        if (displayName.length > 10) { if (status) status.textContent = 'Name must be 10 characters or fewer.'; if (input) input.focus(); return; }
         if (btn) btn.disabled = true;
         if (status) status.textContent = 'Saving…';
         try {
