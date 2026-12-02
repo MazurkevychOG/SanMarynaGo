@@ -5198,11 +5198,17 @@
         return { name: pfLoad().name, cons: pf$('pfCons').value.trim(), price: pf$('pfPrice').value.trim(), cur: pf$('pfCur').value.trim() || '€' };
     }
     function pfRefreshHeader(p) {
-        pf$('pfTitle').textContent = p.name ? p.name : 'Profile';
-        pf$('pfSub').textContent = p.name ? 'Profile' : '';
-        document.body.classList.toggle('no-user', !p.name);
-        document.querySelectorAll('.btn-profile').forEach(b => { b.title = p.name ? 'Profile — ' + p.name : 'Profile'; });
-        document.querySelectorAll('.app-user').forEach(el => { el.textContent = p.name || ''; el.hidden = !p.name; });   // ім'я під назвою додатку
+        // The site display name belongs to the signed-in cloud account only.
+        // Local browser profiles must never keep showing a name after cloud sign-out.
+        const cloudUser = window.__SANMARYNA_AUTH_USER;
+        const siteName = cloudUser
+            ? String((cloudUser.user_metadata || {}).display_name || '').trim().replace(/\s+/g, ' ')
+            : '';
+        pf$('pfTitle').textContent = siteName || 'Profile';
+        pf$('pfSub').textContent = siteName ? 'Profile' : '';
+        document.body.classList.toggle('no-user', !siteName);
+        document.querySelectorAll('.btn-profile').forEach(b => { b.title = siteName ? 'Profile — ' + siteName : 'Profile'; });
+        document.querySelectorAll('.app-user').forEach(el => { el.textContent = siteName; el.hidden = !siteName; });   // cloud account name under app title
     }
     function pfSaveProfile() {
         const p = pfFormValues(), u = curRec();
