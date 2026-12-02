@@ -2241,9 +2241,9 @@
             <h3>Account (cloud)</h3>
             <div id="sbAuthStatus" class="set-note" style="margin:0 0 10px">Checking Supabase connection…</div>
             <div id="sbAuthLoggedOut">
-                <label class="pf-field"><span>Display name</span><input class="pf-input" id="sbAuthDisplayName" type="text" maxlength="60" autocomplete="nickname" placeholder="Name shown on the site"></label>
                 <label class="pf-field"><span>Email</span><input class="pf-input" id="sbAuthEmail" type="email" maxlength="254" autocomplete="email" placeholder="name@example.com"></label>
                 <label class="pf-field"><span>Password</span><div class="pf-password-wrap"><input class="pf-input" id="sbAuthPassword" type="password" minlength="6" autocomplete="current-password" placeholder="At least 6 characters"><button type="button" class="pf-password-toggle" id="sbAuthPasswordToggle" onclick="sbToggleAuthPassword()" aria-label="Show password" title="Show password">👁</button></div></label>
+                <label class="pf-field"><span>Display name</span><input class="pf-input" id="sbAuthDisplayName" type="text" maxlength="60" autocomplete="nickname" placeholder="Name shown on the site" required></label>
                 <div style="display:flex;gap:8px;flex-wrap:wrap">
                     <button type="button" class="pf-btn blue" id="sbSignInBtn" onclick="sbSignIn()">Sign in</button>
                     <button type="button" class="pf-btn" id="sbSignUpBtn" onclick="sbSignUp()">Create account</button>
