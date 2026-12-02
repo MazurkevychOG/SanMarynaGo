@@ -7230,7 +7230,10 @@
         });
     }
     function addTypeRow() { _tmRows.push({ id: null, name: '', icon: '', del: false }); renderTypesModal(); const ins = document.querySelectorAll('#typesList .tm-name'); if (ins.length) ins[ins.length - 1].focus(); }
-    function saveTypesModal() {
+    async function saveTypesModal() {
+        if (!_sbCardIsAdmin || !_sbCardAccessUserId) { toast('Only an administrator can manage place types.'); return; }
+        const client = window.SANMARYNA_SUPABASE;
+        if (!client) { toast('Supabase is unavailable. Types were not saved.'); return; }
         const live = _tmRows.filter(r => !r.del && r.name.trim());
         const seen = new Set();
         for (const r of live) { const k = normText(r.name).trim(); if (seen.has(k)) { toast('Type names must differ: «' + r.name.trim() + '»'); return; } seen.add(k); }
@@ -7238,20 +7241,41 @@
         for (const r of live) {
             const old = r.id ? typeById(r.id) : null;
             const name = r.name.trim().slice(0, 40), icon = (r.icon || '').trim() || defaultTypeIcon(name, r.id);
-            if (old) next.push(old.name === name && (old.icon || '') === icon ? old : { id: old.id, name, icon, dirty: true });
-            else next.push({ id: newTypeId(name), name, icon, dirty: true });
-            if (!old) typeDefs.push(next[next.length - 1]);   // щоб newTypeId не видав той самий id двічі
+            if (old) next.push(old.name === name && (old.icon || '') === icon ? { id: old.id, name: old.name, icon: old.icon || '' } : { id: old.id, name, icon });
+            else next.push({ id: newTypeId(name), name, icon });
+            if (!old) typeDefs.push(next[next.length - 1]);   // prevent duplicate IDs for multiple new rows
+        }
+        const nextIds = new Set(next.map(t => t.id));
+        const removedIds = catalogTypes.filter(t => !nextIds.has(t.id)).map(t => t.id);
+        try {
+            if (next.length) {
+                const { error } = await client.from('sanmaryna_types').upsert(
+                    next.map(t => ({ id: t.id, name: t.name, icon: t.icon || '', updated_at: new Date().toISOString(), updated_by: _sbCardAccessUserId })),
+                    { onConflict: 'id' }
+                );
+                if (error) throw error;
+            }
+            if (removedIds.length) {
+                const { error } = await client.from('sanmaryna_types').delete().in('id', removedIds);
+                if (error) throw error;
+            }
+        } catch (e) {
+            console.error('Could not save place types to Supabase:', e);
+            toast('Could not save types to Supabase: ' + (e.message || 'check permissions'));
+            return;
         }
         for (const r of _tmRows) if (r.id && r.del) {
             if (catalogTypes.some(t => t.id === r.id) && !typesDeleted.includes(r.id)) { typesDeleted.push(r.id); logDeleted('type', r.id); }
             places.forEach(p => { if ((p.types || []).includes(r.id)) { p.types = p.types.filter(x => x !== r.id); p.dirty = true; } });
         }
-        typeDefs = next;
+        catalogTypes = next.map(t => ({ id: t.id, name: t.name, icon: t.icon || '' }));
+        catalogTypesLoaded = true;
+        typeDefs = catalogTypes.map(t => ({ ...t }));
         places.forEach(p => { p.types = (p.types || []).filter(id => typeById(id)); });
         flt.types = flt.types.filter(id => id === '__none__' || typeById(id)); saveFilter();
         persistPlaces(); touchVersion();
         closeTypes(); renderFormTypes(); render();
-        toast('✅ Types saved');
+        toast('✅ Types saved to Supabase');
     }
 
     // ===== Країна за координатами (англійською), автоматично у формі =====
@@ -7698,11 +7722,30 @@
             };
         });
         catalogRaw = new Map(rows.filter(row => row.source === 'catalog').map(row => [String(row.id), rawSnap(row.payload)]));
-        // Type definitions are still read from the optional GitHub file until they are migrated separately.
+        // Place types: Supabase is primary; GitHub data/types.json is the offline/backup source.
         try {
-            const tr = await fetch(DATA_BASE + 'types.json', { cache: 'no-cache' });
-            if (tr.ok) { const tj = await tr.json(); if (tj && Array.isArray(tj.types)) catalogTypesLoaded = true, catalogTypes = tj.types.filter(t => t && t.id && t.name).map(t => ({ id: String(t.id), name: String(t.name), icon: t.icon ? String(t.icon) : '' })); }
-        } catch (e) { console.warn('data/types.json:', e); }
+            const { data: typeRows, error: typeError } = await client.from('sanmaryna_types')
+                .select('id, name, icon').order('id', { ascending: true });
+            if (typeError) throw typeError;
+            if (Array.isArray(typeRows) && typeRows.length) {
+                catalogTypes = typeRows.filter(t => t && t.id && t.name)
+                    .map(t => ({ id: String(t.id), name: String(t.name), icon: t.icon ? String(t.icon) : '' }));
+                catalogTypesLoaded = catalogTypes.length > 0;
+            } else throw new Error('Supabase returned no place types');
+        } catch (typeCloudError) {
+            console.warn('Supabase place types unavailable; using GitHub backup:', typeCloudError);
+            try {
+                const tr = await fetch(DATA_BASE + 'types.json', { cache: 'no-cache' });
+                if (tr.ok) {
+                    const tj = await tr.json();
+                    if (tj && Array.isArray(tj.types)) {
+                        catalogTypes = tj.types.filter(t => t && t.id && t.name)
+                            .map(t => ({ id: String(t.id), name: String(t.name), icon: t.icon ? String(t.icon) : '' }));
+                        catalogTypesLoaded = catalogTypes.length > 0;
+                    }
+                }
+            } catch (e) { console.warn('data/types.json:', e); }
+        }
         return mapped;
     }
     async function loadCatalog() {
