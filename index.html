@@ -7239,7 +7239,8 @@
                     const inp = row.querySelector('.tm-ico'); if (inp) inp.value = ic;
                 }
             };
-            row.querySelector('.tm-del').onclick = () => {
+            const delButton = row.querySelector('.tm-del');
+            if (delButton) delButton.onclick = () => {
                 const r = _tmRows[i], n = r.id ? used(r.id) : 0;
                 if (n && !confirm('Delete type «' + (r.name || '') + '»? It will be removed from ' + n + ' places.')) return;
                 if (!r.id) _tmRows.splice(i, 1); else r.del = true;
