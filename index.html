@@ -4092,10 +4092,43 @@
             // URL хмарних копій, щоб під час наступного збереження не завантажувати їх повторно.
             live.media = media;
             live.source = source; live.ownerId = ownerId || undefined; live.dirty = false;
+            delete live._cloudPendingNew;
             persistPlaces(true);
         }
         sbActivityLog(card._wasNew ? 'place_created' : 'place_saved', { place_id: String(card.id), source, media_count: media.length });
         return true;
+    }
+    // Retry locally saved user cards whenever the cloud session and internet are available.
+    let _sbPendingCardSyncRunning = false;
+    async function syncPendingCards() {
+        if (_sbPendingCardSyncRunning || !navigator.onLine || !_sbCardAccessUserId || !stateReady) return;
+        const userId = String(_sbCardAccessUserId);
+        const pending = places.filter(p => p && p.dirty && (p.source || 'user') === 'user' &&
+            String(p.ownerId || '') === userId);
+        if (!pending.length) return;
+        _sbPendingCardSyncRunning = true;
+        let saved = 0;
+        try {
+            for (const p of pending) {
+                if (!navigator.onLine || String(_sbCardAccessUserId || '') !== userId) break;
+                try {
+                    await sbSaveCardToCloud({
+                        ...p,
+                        _wasNew: !!p._cloudPendingNew,
+                        _previousMedia: []
+                    });
+                    saved++;
+                } catch (err) {
+                    console.warn('Pending card sync failed; will retry:', p.id, err);
+                }
+            }
+        } finally {
+            _sbPendingCardSyncRunning = false;
+        }
+        if (saved) {
+            render();
+            toast(saved === 1 ? 'Офлайн-картку синхронізовано з хмарою' : 'Офлайн-картки синхронізовано: ' + saved);
+        }
     }
     async function sbDeleteCardFromCloud(card) {
         const client = window.SANMARYNA_SUPABASE;
@@ -4131,6 +4164,7 @@
             media: [...currentEditMedia],
             selected: old ? !!old.selected : false,   // редагування більше не скидає вибір
             dirty: true,
+            _cloudPendingNew: !old,
             types: formTypes.filter(id => typeDefs.some(t => t.id === id)),
             aliases: old ? [...(old.aliases || [])] : [],
             owner: old ? old.owner : myName(),                    // display name only; permissions use Supabase UUID
@@ -8153,7 +8187,7 @@
         });
     });
     // Once online, rebuild rows so each card's current ownership permissions are applied.
-    window.addEventListener('online', () => { if (stateReady) render(); });
+    window.addEventListener('online', () => { if (stateReady) { render(); setTimeout(syncPendingCards, 1200); } });
 
     function sbAuthSetStatus(message, isError = false) {
         const el = document.getElementById('sbAuthStatus');
@@ -8687,6 +8721,7 @@
         if (stateReady) {
             await sbActivityLog('app_open', { app: 'SanMarynaGO' });
             await sbFlushActivityQueue();
+            await syncPendingCards();
         }
     }).catch(e => console.warn('SanMarynaGO initialization:', e));
 </script>
