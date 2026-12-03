@@ -4072,15 +4072,33 @@
         const source = card.source || 'user';
         const ownerId = source === 'user' ? (card.ownerId || userId) : null;
         if (source === 'user' && ownerId !== userId && !_sbCardIsAdmin) throw new Error('Можна змінювати лише власні картки.');
-        // Для нової картки спершу створюємо рядок: Storage RLS перевіряє власника саме через нього.
-        // Для існуючої картки не перезаписуємо payload до успішного завантаження нових медіафайлів.
-        if (card._wasNew) {
+
+        // Перевіряємо, чи є картка в хмарі. Старі локальні картки могли
+        // бути створені до появи синхронізації й досі не мати рядка в БД.
+        const { data: existingRow, error: lookupError } = await client
+            .from('sanmaryna_places')
+            .select('id, source, owner_id')
+            .eq('id', String(card.id))
+            .maybeSingle();
+        if (lookupError) throw lookupError;
+        if (existingRow && source === 'user' &&
+            (existingRow.source !== 'user' || existingRow.owner_id !== userId) && !_sbCardIsAdmin) {
+            throw new Error('Картка з таким ID вже існує в хмарі та належить іншому власнику.');
+        }
+
+        // Storage RLS дозволяє фото лише після появи картки з правильним owner_id.
+        // Тому створюємо мінімальний рядок також для старої локальної картки,
+        // якщо її ще немає в sanmaryna_places.
+        let createdInitialRow = false;
+        if (!existingRow) {
             const initialPayload = sbCardPayload({ ...card, media: [] });
             const { error: initialError } = await client.from('sanmaryna_places').upsert({
                 id: String(card.id), source, owner_id: ownerId, payload: initialPayload
             }, { onConflict: 'id' });
             if (initialError) throw initialError;
+            createdInitialRow = true;
         }
+
         const uploadedPaths = [];
         let media;
         try {
@@ -4091,13 +4109,13 @@
             }, { onConflict: 'id' });
             if (error) throw error;
         } catch (e) {
-            // Якщо завантаження або запис картки не вдався, прибираємо лише файли,
-            // створені саме цією невдалою спробою. Локальні Base64-копії не чіпаємо.
+            // Видаляємо лише файли поточної невдалої спроби та порожній рядок,
+            // який ця функція щойно створила. Локальні Base64-фото не чіпаємо.
             if (uploadedPaths.length) {
                 try { await sbRemoveMediaFiles(client, uploadedPaths); }
                 catch (cleanupError) { console.warn('Failed upload cleanup:', cleanupError); }
             }
-            if (card._wasNew) {
+            if (createdInitialRow) {
                 try {
                     await client.from('sanmaryna_places').delete()
                         .eq('id', String(card.id)).eq('source', 'user').eq('owner_id', userId);
@@ -4134,7 +4152,7 @@
             delete live._cloudPendingNew;
             persistPlaces(true);
         }
-        sbActivityLog(card._wasNew ? 'place_created' : 'place_saved', { place_id: String(card.id), source, media_count: media.length });
+        sbActivityLog(card._wasNew || createdInitialRow ? 'place_created' : 'place_saved', { place_id: String(card.id), source, media_count: media.length });
         return true;
     }
     // Retry locally saved user cards whenever the cloud session and internet are available.
