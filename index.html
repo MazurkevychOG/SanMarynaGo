@@ -8320,6 +8320,7 @@
             sbAuthSetSession(data.session);
             await sbAuthLog('sign_in', data.user && data.user.id);
             document.getElementById('sbAuthPassword').value = '';
+            closeProfile();
             toast('Cloud account signed in');
         } catch (e) {
             sbAuthSetStatus(e.message || 'Sign-in failed.', true);
