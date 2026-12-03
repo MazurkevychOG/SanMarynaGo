@@ -4169,10 +4169,20 @@
             toast(saved === 1 ? 'Офлайн-картку синхронізовано з хмарою' : 'Офлайн-картки синхронізовано: ' + saved);
         }
     }
+    // Keep retries in the same script scope as the queue function; the event also fires
+    // when a mobile device regains connectivity after an offline card was created.
+    window.addEventListener('online', () => setTimeout(syncPendingCards, 900));
     async function sbDeleteCardFromCloud(card) {
         const client = window.SANMARYNA_SUPABASE;
         const userId = await sbCurrentUserId();
         if (!client || !userId) throw new Error('Потрібно увійти до хмарного облікового запису Supabase.');
+        // A newly created offline card may not have a database row yet. Treat it as local-only.
+        if (card && card._cloudPendingNew && card.dirty) {
+            const { data: existingRow, error: lookupError } = await client.from('sanmaryna_places')
+                .select('id').eq('id', String(card.id)).maybeSingle();
+            if (lookupError) throw lookupError;
+            if (!existingRow) return true;
+        }
         // Видаляємо Storage-файли ДО рядка картки: Storage RLS перевіряє власника через sanmaryna_places.
         await sbRemoveCardMedia(client, card.id);
         const { count, error } = await client.from('sanmaryna_places')
