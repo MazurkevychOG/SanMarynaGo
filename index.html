@@ -241,7 +241,7 @@
         .ctx-item:hover { background: #edf2f7; }
         .ctx-item.danger { color: #e74c3c; }
         .pending-pin { width: 34px; height: 34px; border-radius: 50%; background: #2ecc71; color: #fff; font-size: 22px; font-weight: 700; display: flex; align-items: center; justify-content: center; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
-        .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: rgba(45,55,72,.95); color: #fff; padding: 10px 16px; border-radius: 20px; z-index: 4000; font-size: 14px; max-width: 85vw; text-align: center; }
+        .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: rgba(45,55,72,.97); color: #fff; padding: 12px 16px; border-radius: 12px; z-index: 4000; font-size: 13px; max-width: 85vw; max-height: 45vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; }
         .flash-row { animation: flashRow 1.2s ease; }
         @keyframes flashRow { 0% { background: #fff3cd; } 100% { background: transparent; } }
         .btn-mv { background: #e2e8f0; color: #4a5568; width: 28px; height: 22px; font-size: 11px; padding: 0; border-radius: 4px; touch-action: manipulation; }
@@ -4238,7 +4238,15 @@
             toast('Картку збережено в Supabase');
         }).catch(err => {
             console.error('Supabase card save failed:', err);
-            toast('Локально збережено, але Supabase не оновлено: ' + (err.message || 'помилка'));
+            const errorInfo = [
+                'Локально збережено, але Supabase не оновлено.',
+                'code: ' + (err && err.code ? err.code : '—'),
+                'message: ' + (err && err.message ? err.message : String(err || 'помилка')),
+                'details: ' + (err && err.details ? err.details : '—'),
+                'hint: ' + (err && err.hint ? err.hint : '—'),
+                'status: ' + (err && (err.status || err.statusCode) ? (err.status || err.statusCode) : '—')
+            ].join('\n');
+            toast(errorInfo, 15000);
         });
         closeFormDissolve();
         if (data._at !== undefined) { delete data._at; const at = places.indexOf(data); setTimeout(() => flashRow(at), 120); }
@@ -6178,11 +6186,11 @@
     }
     function closeMobileMap() { document.body.classList.remove('map-open'); closeCtx(); }
 
-    function toast(msg) {
+    function toast(msg, duration) {
         const t = document.createElement('div');
         t.className = 'toast'; t.textContent = msg;
         document.body.appendChild(t);
-        setTimeout(() => t.remove(), 2200);
+        setTimeout(() => t.remove(), Number(duration) || 2200);
     }
 
     // ----- Контекстне меню (правий клік / ctrl+клік / двопальцевий дотик на Mac / довге натискання на телефоні) -----
