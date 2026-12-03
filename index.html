@@ -622,6 +622,39 @@
         .app-urow:has(.app-user[hidden]) { display: none; }
         .app-brand:has(.app-user:not([hidden])) .app-pin-t { display: none; }
         .app-brand-desk { margin-bottom: 8px; }
+        @media (min-width: 701px) {
+            .sidebar-inner > .header-top {
+                position: relative;
+                min-height: 44px;
+                flex-wrap: nowrap;
+                justify-content: space-between;
+                gap: 8px;
+            }
+            .sidebar-inner > .header-top > .desk-add { flex: 0 0 36px; }
+            .sidebar-inner > .header-top > .app-brand-desk {
+                position: absolute;
+                left: 50%;
+                top: 50%;
+                transform: translate(-50%, -50%);
+                display: flex;
+                flex-direction: row;
+                align-items: center;
+                justify-content: center;
+                gap: 10px;
+                max-width: 48%;
+                margin: 0;
+                white-space: nowrap;
+                text-align: center;
+                z-index: 1;
+            }
+            .sidebar-inner > .header-top > .app-brand-desk .app-urow { margin-top: 0; }
+            .sidebar-inner > .header-top > h1 { display: none; }
+            .sidebar-inner > .header-top > .top-controls {
+                margin-left: auto;
+                flex-wrap: nowrap;
+                gap: 6px;
+            }
+        }
         .app-brand-desk .app-brand-title { font-size: 20px; }
         .app-brand-desk .app-user { font-size: 13px; }
         @media (max-width: 700px) {
@@ -2466,9 +2499,9 @@
 <div class="sidebar" id="sidebar">
     <button type="button" class="form-x" id="formX" onclick="closeFormDissolve()" aria-label="Close form">✕</button>
     <div class="sidebar-inner">
-        <div class="app-brand app-brand-desk"><span class="app-brand-title"><span class="app-pin app-pin-t">📍 </span>SanMarynaGO</span><span class="app-urow"><span class="app-pin app-pin-u">📍</span><span class="app-user" hidden onclick="openProfile()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProfile()}"></span></span></div>
         <div class="header-top">
             <button type="button" class="desk-add" id="deskAddBtn" hidden style="display:none!important" onclick="deskAddClick()" title="Add place" aria-label="Add place">＋</button>
+            <div class="app-brand app-brand-desk"><span class="app-brand-title"><span class="app-pin app-pin-t">📍 </span>SanMarynaGO</span><span class="app-urow"><span class="app-pin app-pin-u">📍</span><span class="app-user" hidden onclick="openProfile()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProfile()}"></span></span></div>
             <h1>📍 Add place</h1>
             <div class="top-controls desktop-only">
                 <button type="button" class="btn-profile" onclick="openProfile()" title="Profile" aria-label="Profile"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4.3" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7.2 8-7.2s8 2.8 8 7.2z" fill="currentColor"/></svg><svg class="offline-ic" hidden viewBox="0 0 24 24" role="img" aria-label="Offline"><title>No internet — offline mode</title><path d="M2 8.8a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16.2a5 5 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="19.6" r="1.6" fill="currentColor"/><path d="M3.5 3.5l17 17" stroke="#e74c3c" stroke-width="2.6" stroke-linecap="round"/></svg></button>
