@@ -8323,6 +8323,8 @@
         if (stateReady) render();
         const typesModal = document.getElementById('typesModal');
         if (typesModal && typesModal.classList.contains('open')) renderTypesModal();
+        // Card permissions/session are now resolved; retry any offline-created cards.
+        if (stateReady && navigator.onLine) setTimeout(syncPendingCards, 300);
     }
     // ===== Supabase activity logging with an IndexedDB offline queue =====
     // • Events are queued only when a cloud account is signed in; the user_id is fixed at the moment of the event, so a guest's events are never
