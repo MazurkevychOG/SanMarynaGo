@@ -1343,6 +1343,11 @@
         @media (max-width: 700px) {
             #desktopSplitHandle { display: none !important; }
         }
+
+        /* Desktop: hide the circular edit/delete swipe buttons on place rows; keep mobile actions. */
+        @media (min-width: 701px) {
+            .place-row .swipe-actions { display: none !important; }
+        }
 </style>
     <!-- Supabase client: public project URL + Publishable key only. Do NOT put a Secret/service_role key here. -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
