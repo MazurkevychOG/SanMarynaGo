@@ -1772,8 +1772,10 @@
     if (window.__SANMARYNA_AUTH_USER) return true;
     openProfile();
     sbAuthSetStatus('Sign in to your cloud account to use this feature.');
+    const accountBox = document.getElementById('sbAuthBox');
+    if (accountBox) accountBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
     const email = document.getElementById('sbAuthEmail');
-    if (email) email.focus();
+    if (email) setTimeout(() => email.focus(), 250);
     return false;
   }
   function saveRoute(t) {
@@ -5263,6 +5265,7 @@
     let savedRouteSig = null;
     function routeSig() { const r = document.getElementById('returnToStart'); return pfSelected().map(p => p.id).join(',') + '|' + (r && r.checked ? 1 : 0); }
     function openSaveRoute() {
+        if (!requireCloudAccount()) return;
         const sel = pfSelected();
         const eff = sel.length + (startFromMe && startSnap ? 1 : 0);
         if (!routeTotals || eff < 2) { toast('Select at least 2 places first'); return; }
@@ -5274,6 +5277,7 @@
     }
     function closeSaveRoute() { pf$('saveRouteModal').classList.remove('open'); }
     function confirmSaveRoute() {
+        if (!requireCloudAccount()) return;
         const sel = pfSelected();
         if (!routeTotals || sel.length < 1) { closeSaveRoute(); return; }
         const name = pf$('srmName').value.trim() || pfDefaultName() || 'Route';
