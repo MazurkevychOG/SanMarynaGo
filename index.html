@@ -8203,6 +8203,8 @@
         if (loginBox) loginBox.hidden = true;
         if (loggedInBox) loggedInBox.hidden = true;
         if (recoveryBox) recoveryBox.hidden = false;
+        // Open the profile overlay immediately when the recovery link returns to the app.
+        openProfile();
         sbAuthSetStatus('Enter and confirm your new password.');
         const profile = document.getElementById('profilePage');
         if (profile) profile.classList.add('recovery-active');
