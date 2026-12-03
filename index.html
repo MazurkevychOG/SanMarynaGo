@@ -1289,6 +1289,60 @@
             #cardView .cv-body { grid-column: 2; grid-row: 1; min-width: 0; }
             #cardView .cv-bar { grid-column: 2; grid-row: 2; min-width: 0; }
         }
+
+        /* Desktop: draggable divider between places list and map panel */
+        @media (min-width: 701px) {
+            body { --smg-cards-width: 40%; }
+            body > #contentArea {
+                flex: 0 0 var(--smg-cards-width) !important;
+                width: var(--smg-cards-width) !important;
+                min-width: 0;
+            }
+            body > #sidebar {
+                flex: 1 1 0 !important;
+                width: auto !important;
+                min-width: 0;
+            }
+            #desktopSplitHandle {
+                display: block;
+                position: relative;
+                z-index: 80;
+                flex: 0 0 12px;
+                width: 12px;
+                min-width: 12px;
+                cursor: col-resize;
+                touch-action: none;
+                background: #e2e8f0;
+                border-left: 1px solid #cbd5e0;
+                border-right: 1px solid #cbd5e0;
+                transition: background .15s ease;
+            }
+            #desktopSplitHandle::after {
+                content: "";
+                position: absolute;
+                top: 50%;
+                left: 3px;
+                width: 4px;
+                height: 54px;
+                transform: translateY(-50%);
+                border-left: 1px solid #718096;
+                border-right: 1px solid #718096;
+                opacity: .8;
+            }
+            #desktopSplitHandle:hover, #desktopSplitHandle.dragging {
+                background: #cbd5e0;
+            }
+            #desktopSplitHandle:focus-visible {
+                outline: 2px solid #3182ce;
+                outline-offset: -2px;
+            }
+            #cardView {
+                grid-template-columns: 70% minmax(0, 30%) !important;
+            }
+        }
+        @media (max-width: 700px) {
+            #desktopSplitHandle { display: none !important; }
+        }
 </style>
     <!-- Supabase client: public project URL + Publishable key only. Do NOT put a Secret/service_role key here. -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
@@ -8605,5 +8659,79 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeQr(); closeShare(); } });
 })();
 </script>
+
+<script>
+(function () {
+    function initDesktopSplit() {
+        const cards = document.getElementById('contentArea');
+        const mapPanel = document.getElementById('sidebar');
+        if (!cards || !mapPanel || document.getElementById('desktopSplitHandle')) return;
+        const handle = document.createElement('div');
+        handle.id = 'desktopSplitHandle';
+        handle.tabIndex = 0;
+        handle.setAttribute('role', 'separator');
+        handle.setAttribute('aria-label', 'Resize places list and map');
+        handle.setAttribute('aria-orientation', 'vertical');
+        mapPanel.parentNode.insertBefore(handle, mapPanel);
+
+        const applyWidth = (px, persist) => {
+            const bodyWidth = document.body.getBoundingClientRect().width;
+            const usable = Math.max(1, bodyWidth - handle.offsetWidth);
+            const min = usable * 0.22, max = usable * 0.75;
+            const width = Math.max(min, Math.min(max, px));
+            document.body.style.setProperty('--smg-cards-width', width + 'px');
+            handle.setAttribute('aria-valuenow', String(Math.round(width / usable * 100)));
+            if (persist) {
+                try { localStorage.setItem('smgDesktopCardsWidth', String(width / usable)); } catch (e) {}
+            }
+        };
+        try {
+            const saved = Number(localStorage.getItem('smgDesktopCardsWidth'));
+            if (Number.isFinite(saved) && saved >= .22 && saved <= .75) {
+                const usable = document.body.getBoundingClientRect().width - handle.offsetWidth;
+                applyWidth(usable * saved, false);
+            }
+        } catch (e) {}
+
+        let dragging = false;
+        handle.addEventListener('pointerdown', e => {
+            if (window.innerWidth <= 700) return;
+            dragging = true;
+            handle.classList.add('dragging');
+            handle.setPointerCapture(e.pointerId);
+            e.preventDefault();
+        });
+        handle.addEventListener('pointermove', e => {
+            if (!dragging) return;
+            const rect = document.body.getBoundingClientRect();
+            applyWidth(e.clientX - rect.left, false);
+        });
+        const stop = () => {
+            if (!dragging) return;
+            dragging = false;
+            handle.classList.remove('dragging');
+            const rect = cards.getBoundingClientRect();
+            applyWidth(rect.width, true);
+        };
+        handle.addEventListener('pointerup', stop);
+        handle.addEventListener('pointercancel', stop);
+        handle.addEventListener('keydown', e => {
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+            e.preventDefault();
+            const step = e.shiftKey ? 40 : 16;
+            const current = cards.getBoundingClientRect().width;
+            applyWidth(current + (e.key === 'ArrowRight' ? step : -step), true);
+        });
+        window.addEventListener('resize', () => {
+            if (window.innerWidth <= 700) return;
+            const current = cards.getBoundingClientRect().width;
+            applyWidth(current, false);
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initDesktopSplit, { once: true });
+    else initDesktopSplit();
+})();
+</script>
+
 </body>
 </html>
