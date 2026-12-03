@@ -1249,9 +1249,8 @@
         .form-x { display: none; }
         @media (max-width: 700px) {
             .sidebar.open { position: fixed; inset: 0; width: 100%; height: 100dvh; max-height: none; z-index: 2500; box-shadow: none; }
-            .sidebar.open .sidebar-inner { box-sizing: border-box; min-height: 100%; padding-top: calc(54px + env(safe-area-inset-top, 0px)); padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }   /* room for the ✕ button */
-            .sidebar.open .form-x { display: flex; position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); right: 10px; z-index: 2510; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; align-items: center; justify-content: center; background: rgba(113,128,150,.18); color: #4a5568; font-size: 18px; cursor: pointer; }
-            html[data-theme="dark"] .sidebar.open .form-x { background: rgba(255,255,255,.14); color: #e2e8f0; }
+            .sidebar.open .sidebar-inner { box-sizing: border-box; min-height: 100%; padding-top: calc(12px + env(safe-area-inset-top, 0px)); padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+            .sidebar.open .form-x { display: none !important; }
         }
         @media (min-width: 701px) {
             body.form-open .content-area { display: none; }
