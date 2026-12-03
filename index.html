@@ -5541,6 +5541,34 @@
 
     // ===== Лічильник у шапці та кнопка «Йти на старт» =====
     // ===== Trip cost (€): km × fuel use × fuel price (Profile) + stop costs =====
+    // Cloud-account gate for Trip Cost and saved routes (must live in this app script scope).
+    async function requireCloudAccount() {
+        const client = window.SANMARYNA_SUPABASE;
+        if (client) {
+            try {
+                const { data, error } = await client.auth.getSession();
+                if (!error && data && data.session && data.session.user) {
+                    const sessionUser = data.session.user;
+                    if (!window.__SANMARYNA_AUTH_USER || String(window.__SANMARYNA_AUTH_USER.id) !== String(sessionUser.id)) {
+                        sbAuthSetSession(data.session);
+                    }
+                    return true;
+                }
+            } catch (e) { }
+        }
+        sbAuthSetSession(null);
+        openProfile();
+        const loggedOut = document.getElementById('sbAuthLoggedOut');
+        const loggedIn = document.getElementById('sbAuthLoggedIn');
+        if (loggedOut) loggedOut.hidden = false;
+        if (loggedIn) loggedIn.hidden = true;
+        sbAuthSetStatus('Sign in to your cloud account to use this feature.');
+        const accountBox = document.getElementById('sbAuthBox');
+        if (accountBox) accountBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const email = document.getElementById('sbAuthEmail');
+        if (email) setTimeout(() => email.focus(), 250);
+        return false;
+    }
     function closeTripCost() { const m = document.getElementById('tripCostModal'); if (m) m.remove(); }
     async function showTripCost() {
         if (!await requireCloudAccount()) return;
