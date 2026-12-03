@@ -182,6 +182,16 @@
 
         .cell-photo-img { width: 80px; height: 80px; object-fit: cover; border-radius: 6px; cursor: pointer; background: #f8f9fa; border: 1px solid #edf2f7; position: relative; }
         .photo-count-badge { position: absolute; bottom: 2px; right: 2px; background: rgba(0,0,0,0.6); color: white; font-size: 12px; padding: 2px 5px; border-radius: 4px; }
+        /* Desktop photo previews: navigate photos without opening the card. */
+        .photo-preview { position: relative; display: inline-flex; }
+        .row-photo-nav { display: none; position: absolute; top: 50%; transform: translateY(-50%); z-index: 5; width: 30px; height: 42px; padding: 0; border: 0; border-radius: 7px; background: rgba(0,0,0,.58); color: #fff; font-size: 27px; line-height: 1; cursor: pointer; align-items: center; justify-content: center; }
+        .row-photo-prev { left: 3px; } .row-photo-next { right: 3px; }
+        @media (min-width: 701px) and (hover: hover) and (pointer: fine) {
+            .photo-preview:hover .row-photo-nav, .photo-preview:focus-within .row-photo-nav { display: inline-flex; }
+        }
+        @media (max-width: 700px) { .photo-preview { display: inline-flex; } .row-photo-nav { display: none !important; } }
+        .cv-photo img { cursor: zoom-in; }
+        .cv-nav { display: inline-flex; align-items: center; justify-content: center; }
 
         .btn-edit { background-color: #f1c40f; color: #333; padding: 10px; border-radius: 5px; font-size: 20px; cursor: pointer; }
         .btn-delete { background-color: #e74c3c; padding: 10px; border-radius: 5px; font-size: 20px; cursor: pointer; }
@@ -2694,13 +2704,29 @@
     }
 
     // ===== Рендер таблиці =====
-    function thumbHtml(p) {
-        if (!p.media.length) return '';
-        const m = p.media[0];
+    function thumbHtml(p, photoIndex = 0) {
+        if (!p.media || !p.media.length) return '';
+        const m = p.media[photoIndex] || p.media[0];
         const inner = (m.type || '').startsWith('video/')
             ? '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:28px;">🎞</div>'
             : `<img src="${esc(m.thumb || m.data)}" ${(!m.thumb && String(m.data).startsWith('data:')) ? 'loading="lazy" ' : ''}decoding="async" style="width:100%;height:100%;object-fit:cover;border-radius:6px;">`;
-        return inner + (p.media.length > 1 ? `<span class="photo-count-badge">+${p.media.length - 1}</span>` : '');
+        return inner + (p.media.length > 1 ? `<span class="photo-count-badge">${photoIndex + 1} / ${p.media.length}</span>` : '');
+    }
+    function rowPhotoStep(button, direction) {
+        const row = button.closest('.place-row');
+        if (!row) return;
+        const p = places.find(x => String(x.id) === String(row.dataset.id));
+        if (!p || !p.media || p.media.length < 2) return;
+        const preview = button.closest('.photo-preview');
+        if (!preview) return;
+        const current = Number(preview.dataset.photoIndex || 0);
+        const next = (current + direction + p.media.length) % p.media.length;
+        preview.dataset.photoIndex = String(next);
+        const image = preview.querySelector('.cell-photo-img');
+        if (image) {
+            image.innerHTML = thumbHtml(p, next);
+            image.onclick = () => openGallery(places.findIndex(x => String(x.id) === String(p.id)), next);
+        }
     }
 
     function render() {
@@ -2725,7 +2751,7 @@
                         <div class="c-chk"><input type="checkbox" ${p.selected ? 'checked' : ''} onclick="handleRowToggle(${i}, this)"></div>
                         <div class="c-drag"><span class="num">${i + 1}</span></div>
                     </div>
-                    <div class="c-photo"><div class="cell-photo-img" onclick="openGallery(${i})">${thumbHtml(p)}</div></div>
+                    <div class="c-photo"><div class="photo-preview" data-photo-index="0"><div class="cell-photo-img" onclick="openGallery(${i}, Number(this.parentElement.dataset.photoIndex || 0))">${thumbHtml(p)}</div>${p.media.length > 1 ? '<button type="button" class="row-photo-nav row-photo-prev" aria-label="Previous photo" onclick="event.stopPropagation(); rowPhotoStep(this, -1)">‹</button><button type="button" class="row-photo-nav row-photo-next" aria-label="Next photo" onclick="event.stopPropagation(); rowPhotoStep(this, 1)">›</button>' : ''}</div></div>
                     <div class="c-name">
                         <div class="name-row">${link}</div>
                         <div class="cell-near">${nearHtml(p)}</div>
@@ -3328,11 +3354,11 @@
         clampGal();
         img.style.transform = `translate(${galZoom.x}px, ${galZoom.y}px) scale(${galZoom.s})`;
     }
-    function openGallery(idx) {
-        if (!places[idx].media || places[idx].media.length === 0) return;
+    function openGallery(idx, startIndex = 0) {
+        if (!places[idx] || !places[idx].media || places[idx].media.length === 0) return;
         sbActivityLog('card_media_open', { place_id: String(places[idx].id) });
         currentGalleryMedia = places[idx].media;
-        currentGalleryIndex = 0;
+        currentGalleryIndex = Math.max(0, Math.min(currentGalleryMedia.length - 1, Number(startIndex) || 0));
         showCurrentMedia();
         document.getElementById('mediaModal').style.display = 'flex';
     }
@@ -4458,7 +4484,8 @@
         let photo;
         if (!n) photo = '<div class="cv-none"><b>🖼</b>No photos</div>';
         else photo = ((m.type || '').startsWith('video/') ? `<video src="${esc(m.data)}" controls playsinline></video>` : `<img src="${esc(m.data)}" alt="" draggable="false">`) +
-            `<span class="cv-count">${cvMedia + 1} / ${n}</span>`;
+            `<span class="cv-count">${cvMedia + 1} / ${n}</span>` +
+            (n > 1 ? `<button type="button" class="cv-nav l" data-d="-1" aria-label="Previous photo">‹</button><button type="button" class="cv-nav r" data-d="1" aria-label="Next photo">›</button>` : '');
         const url = safeUrl(p.gmapsUrl);
         const chips = cvEdit && can
             ? typeDefs.map(t => `<button type="button" data-t="${esc(t.id)}" class="${cvTypes.includes(t.id) ? 'on' : ''}">${typeLabelHtml(t)}</button>`).join('')
@@ -4558,7 +4585,8 @@
         if (cv) {
             if (t.closest('.cv-x, .cv-close')) { closeCardView(); return; }
             const nav = t.closest('.cv-nav'); if (nav) { cvStep(Number(nav.dataset.d)); return; }
-            if (t.closest('.cv-zoom')) { const i = places.findIndex(x => x.id === cvId); if (i >= 0) { openGallery(i); currentGalleryIndex = cvMedia; showCurrentMedia(); } return; }
+            if (t.closest('.cv-zoom')) { const i = places.findIndex(x => x.id === cvId); if (i >= 0) openGallery(i, cvMedia); return; }
+            if (t.closest('.cv-photo img')) { const i = places.findIndex(x => x.id === cvId); if (i >= 0) openGallery(i, cvMedia); return; }
             if (t.closest('.cv-edit')) { const pe = places.find(x => x.id === cvId) || {}; cvEdit = true; cvTypes = [...(pe.types || [])]; cvMediaEdit = [...(pe.media || [])]; renderCardView(); return; }
             if (t.closest('.cv-cancel')) { cvEdit = false; cvMediaEdit = []; cvMedia = 0; renderCardView(); return; }
             if (t.closest('.cv-save')) { cvSave(); return; }
