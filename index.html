@@ -491,6 +491,7 @@
         .c-chk input:checked.just-checked { animation: footReveal 1.5s ease both; }
         @keyframes footReveal { 0%, 68% { background-size: 0%; } 86% { background-size: 114%; } 100% { background-size: 108%; } }          /* the footprint appears after the flag (1 s) */
         .flag-pop { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 27px; line-height: 1; pointer-events: none; animation: flagPop 1.1s ease forwards; }
+        .flag-pop img { display: block; width: 42px; height: 28px; object-fit: contain; border-radius: 3px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
         @keyframes flagPop { 0% { transform: scale(.35); opacity: 0; } 10% { transform: scale(1.18); opacity: 1; } 17% { transform: scale(1); opacity: 1; } 90% { transform: scale(1); opacity: 1; } 100% { transform: scale(.6); opacity: 0; } }          /* ≈1 s on the screen */
         @keyframes heartPop { 0% { transform: scale(.6); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
         /* форма редагування: кола з відбитками без контуру і без підписів */
@@ -4706,7 +4707,18 @@
         box.querySelectorAll('.flag-pop').forEach(n => n.remove());
         src.classList.remove('just-checked'); void src.offsetWidth; src.classList.add('just-checked');
         const f = countryFlag(p.country);
-        if (f) { const sp = document.createElement('span'); sp.className = 'flag-pop'; sp.textContent = f; box.appendChild(sp); setTimeout(() => sp.remove(), 1300); }
+        const code = countryCode(p.country);
+        if (f) {
+            const sp = document.createElement('span'); sp.className = 'flag-pop';
+            if (window.matchMedia && window.matchMedia('(min-width: 701px)').matches && code) {
+                const img = document.createElement('img');
+                img.alt = p.country || '';
+                img.src = 'https://flagcdn.com/w80/' + code.toLowerCase() + '.png';
+                img.onerror = () => { sp.textContent = f; };
+                sp.appendChild(img);
+            } else sp.textContent = f;
+            box.appendChild(sp); setTimeout(() => sp.remove(), 1300);
+        }
         setTimeout(() => src.classList.remove('just-checked'), 1700);
     }
     function handleRowToggle(i, src) { places[i].selected = src.checked; persistSelection(); refreshSelectionUI(); if (selectedOnlyFilter) applySearch(); sbActivityLog('route_selection_changed', { place_id: String(places[i].id), selected: !!src.checked }); if (src.checked) { try { selectEffect(src, places[i]); } catch (e) { } } }
