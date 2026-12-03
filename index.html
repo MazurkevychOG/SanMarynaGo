@@ -4175,10 +4175,10 @@
         if (!client || !userId) throw new Error('Потрібно увійти до хмарного облікового запису Supabase.');
         // Видаляємо Storage-файли ДО рядка картки: Storage RLS перевіряє власника через sanmaryna_places.
         await sbRemoveCardMedia(client, card.id);
-        const { data, error } = await client.from('sanmaryna_places')
-            .delete().eq('id', String(card.id)).select('id');
+        const { count, error } = await client.from('sanmaryna_places')
+            .delete({ count: 'exact' }).eq('id', String(card.id));
         if (error) throw error;
-        if (!Array.isArray(data) || !data.length) throw new Error('Supabase не підтвердив видалення. Перевірте права доступу.');
+        if (count === 0) throw new Error('У базі даних не знайдено картку для видалення або немає прав на її видалення.');
         sbActivityLog('place_deleted', { place_id: String(card.id), source: card.source || 'user' });
         return true;
     }
