@@ -1361,6 +1361,10 @@
         }
         /* Desktop: keep route saving in the map toolbar; align list controls at the right edge. */
         @media (min-width: 701px) {
+            .header-top { justify-content: flex-start; }
+            .header-top h1 { margin-right: auto; }
+        }
+        @media (min-width: 701px) {
             .list-head .save-route-btn { display: none !important; }
             .list-head .lh-count { margin-right: auto; }
             .list-head .filter-btn { order: 2; margin-left: auto !important; }
