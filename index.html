@@ -1359,6 +1359,14 @@
         @media (min-width: 701px) {
             .place-row .swipe-actions { display: none !important; }
         }
+        /* Desktop: keep route saving in the map toolbar; align list controls at the right edge. */
+        @media (min-width: 701px) {
+            .list-head .save-route-btn { display: none !important; }
+            .list-head .lh-count { margin-right: auto; }
+            .list-head .clear-sel-btn { order: 2; margin-left: 8px; }
+            .list-head .filter-btn { order: 3; margin-left: 8px !important; }
+        }
+
 </style>
     <!-- Supabase client: public project URL + Publishable key only. Do NOT put a Secret/service_role key here. -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
