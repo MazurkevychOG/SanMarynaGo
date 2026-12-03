@@ -7745,6 +7745,23 @@
         if (changed) places = it.map(x => x.p);
         return changed;
     }
+    function sortSelectedByDistance() {                    // reorder only selected places; unselected cards keep their exact positions
+        const ref = sortRef();
+        if (!ref) { toast('GPS not found yet — cannot sort by distance'); return; }
+        const slots = [], chosen = [];
+        places.forEach((p, i) => {
+            if (!p.selected) return;
+            const c = parseCoords(p.coords);
+            slots.push(i);
+            chosen.push({ p, d: c ? sortDist(p, c, ref) : Infinity, original: i });
+        });
+        if (!chosen.length) { toast('Select places first'); return; }
+        chosen.sort((a, b) => (a.d - b.d) || (a.original - b.original));
+        slots.forEach((slot, i) => { places[slot] = chosen[i].p; });
+        sync();
+        try { updateMapMarkers(); } catch (e) { }
+        toast('Selected places sorted by distance');
+    }
     function orderByDistance() {                             // top → bottom: from the smallest distance from the current place
         const ref = sortRef(); if (!ref) return false;
         const it = places.map((p, i) => { const c = parseCoords(p.coords); return { p, i, d: c ? sortDist(p, c, ref) : Infinity }; });
@@ -7783,8 +7800,8 @@
     function renderSortChips() {
         const box = document.getElementById('fltSort');
         if (!box) return;
-        box.innerHTML = [['group', WHEEL_SVG + ' By group & distance'], ['manual', '📏 Distance']].map(([v, l]) => `<button type="button" class="tchip${sortMode === v ? ' on' : ''}" data-sort="${v}">${l}</button>`).join('');
-        box.querySelectorAll('button').forEach(b => { b.onclick = () => setSortMode(b.dataset.sort); });
+        box.innerHTML = [['group', WHEEL_SVG + ' By group & distance'], ['manual', '📏 Distance'], ['selected', '🥾']].map(([v, l]) => `<button type="button" class="tchip${sortMode === v ? ' on' : ''}" data-sort="${v}"${v === 'selected' ? ' title="Sort selected places by distance" aria-label="Sort selected places by distance"' : ''}>${l}</button>`).join('');
+        box.querySelectorAll('button').forEach(b => { b.onclick = () => b.dataset.sort === 'selected' ? sortSelectedByDistance() : setSortMode(b.dataset.sort); });
         const hint = document.getElementById('fltSortHint');
         if (hint) hint.textContent = sortMode === 'manual' ? 'Built from the nearest place down; hold a card and drag to change.' : (sortRef() ? 'Groups by type order; inside a group — nearest first.' : 'GPS not found yet — places sorted by group only.');
     }
