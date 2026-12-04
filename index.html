@@ -4647,7 +4647,7 @@
               `<label class="cv-lbl">Country</label><input class="cv-in" type="text" value="${esc(p.country || '')}" readonly>` +
               `<a class="cv-open" href="${esc(gUrl(p))}" target="_blank" rel="noopener">📍 Open in Google Maps</a>` +
               (editing ? `<div class="cv-sec">Photos / videos — max 5 MB</div><input class="cv-file" id="cvFiles" type="file" accept="image/*,video/*" multiple><div class="cv-media" id="cvMediaEdit"></div>` : '') +
-              `<div class="cv-sec">Reviews</div><div id="rvCloudMount">Loading shared reviews…</div>${reviewsHtml(p, can && !cvEdit)}` +
+              `<div class="cv-sec">Reviews</div><div id="rvCloudMount">Loading shared reviews…</div>` +
               (p.owner ? `<div class="cv-note">Owner: ${esc(p.owner)}</div>` : '') +
               (can ? '' : '<div class="cv-note">View only: you can add your own reviews. A card is edited by its owner and by Alex.</div>') +
             `</div>` +
