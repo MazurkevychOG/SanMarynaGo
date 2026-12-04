@@ -53,7 +53,8 @@ create policy sanmaryna_reviews_update on public.sanmaryna_reviews
   for update to authenticated
   using (user_id = auth.uid() or private.is_admin())
   with check (user_id = auth.uid() or private.is_admin());
-drop policy if exists sanmaryna_reviews_delete on public.sanmaryna_reviews
+drop policy if exists sanmaryna_reviews_delete on public.sanmaryna_reviews;
+create policy sanmaryna_reviews_delete on public.sanmaryna_reviews
   for delete to authenticated using (user_id = auth.uid() or private.is_admin());
 
 -- Everyone may read ratings. Users may set/update their own rating;
