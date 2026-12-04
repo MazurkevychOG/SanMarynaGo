@@ -5525,8 +5525,9 @@
     async function openSaveRoute() {
         if (!await requireCloudAccount()) return;
         const sel = pfSelected();
-        const eff = sel.length + (startFromMe && startSnap ? 1 : 0);
-        if (!routeTotals || eff < 2) { toast('Select at least 2 places first'); return; }
+        // Одна вибрана точка також є повноцінним маршрутом, якщо GPS дав поточну позицію старту.
+        const eff = sel.length + (startFromMe && startSnap ? 1 : (sel.length === 1 && autoStart ? 1 : 0));
+        if (!routeTotals || eff < 2) { toast('Select a destination and allow GPS to save a route from your location'); return; }
         closeCtx();
         pf$('srmName').value = pfDefaultName();
         pf$('srmMeta').textContent = sel.length + ' points · ' + (routeTotals.estimated ? '≈ ' : '') + fmtKm(routeTotals.distance) + ' · ' + fmtTime(routeTotals.duration);
