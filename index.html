@@ -5969,23 +5969,98 @@
         if(ids.length){const z=await c.from('sanmaryna_review_media').select('id,review_id,user_id,storage_path,media_type').in('review_id',ids);if(z.error)throw z.error;ms=z.data||[];ms.forEach(m=>m.url=c.storage.from(SB_MEDIA_BUCKET).getPublicUrl(m.storage_path).data.publicUrl);}
         rows.forEach(x=>x.media=ms.filter(m=>m.review_id===x.id));_rvCloudCache.set(String(pid),rows);return rows;
     }
+    function rvCanManagePlace(pid){
+        const p=places.find(x=>String(x.id)===String(pid)),uid=_sbCardAccessUserId;
+        return !!(uid&&p&&((_sbCardIsAdmin)||String(p.ownerId||'')===String(uid)));
+    }
+    function rvCanEditReview(pid,r){
+        const uid=_sbCardAccessUserId;
+        return !!(uid&&r&&(rvCanManagePlace(pid)||String(r.user_id||'')===String(uid)));
+    }
+    function rvCanEditMedia(pid,m){
+        const uid=_sbCardAccessUserId;
+        return !!(uid&&m&&(rvCanManagePlace(pid)||String(m.user_id||'')===String(uid)));
+    }
     function rvCloudHtml(p,rows){
-        const uid=_sbCardAccessUserId,admin=!!(_sbCardIsAdmin&&uid),a=_rvRatings.get(String(p.id)),my=_rvMyRatings.get(String(p.id))||0;
+        const uid=_sbCardAccessUserId,admin=!!(_sbCardIsAdmin&&uid),manager=!!(uid&&(admin||String(p.ownerId||'')===String(uid))),a=_rvRatings.get(String(p.id)),my=_rvMyRatings.get(String(p.id))||0;
         let h='<section class="rv-cloud" data-rv-place="'+esc(p.id)+'"><div class="rv-cloud-head"><b>Shared reviews</b></div>';
-        h+='<div class="rv-rate"><b>Your rating</b><div class="rv-rate-stars">'+Array.from({length:5},(_,i)=>'<button class="rv-rate-star '+(i<my?'on':'')+'" data-pid="'+esc(p.id)+'" data-rating="'+(i+1)+'">🍓</button>').join('')+'<button class="rv-cloud-add" data-pid="'+esc(p.id)+'">＋ Add review</button></div></div>';
+        if(uid)h+='<div class="rv-rate"><b>Your rating</b><div class="rv-rate-stars">'+Array.from({length:5},(_,i)=>'<button class="rv-rate-star '+(i<my?'on':'')+'" data-pid="'+esc(p.id)+'" data-rating="'+(i+1)+'">🍓</button>').join('')+'<button class="rv-cloud-add" data-pid="'+esc(p.id)+'">＋ Add review</button></div></div>';
         if(!rows.length)h+='<div class="rv-cloud-empty">No shared reviews yet.</div>';
-        rows.forEach(r=>{const own=!!uid&&String(r.user_id)===String(uid);h+='<article class="rv-cloud-item"><div class="rv-cloud-meta"><b>'+esc(r.author_name||'User')+'</b><time>'+esc(new Date(r.created_at).toLocaleString())+'</time></div><div class="rv-cloud-body">'+esc(r.body)+'</div>';
-            if(r.media&&r.media.length)h+='<div class="rv-cloud-media">'+r.media.map(m=>(String(m.media_type).startsWith('video/')?'<video controls playsinline src="'+esc(m.url)+'"></video>':'<a href="'+esc(m.url)+'" target="_blank" rel="noopener"><img loading="lazy" src="'+esc(m.url)+'"></a>')+(uid?'<button class="rv-cloud-media-replace" data-mid="'+esc(m.id)+'" data-path="'+esc(m.storage_path)+'" data-pid="'+esc(p.id)+'" title="Replace photo/video">↻</button>':'')+((own||admin)?'<button class="rv-cloud-media-del" data-mid="'+esc(m.id)+'" data-path="'+esc(m.storage_path)+'" title="Delete">×</button>':'')).join('')+'</div>';
-            h+='<div class="rv-cloud-actions"><button class="rv-cloud-attach" data-pid="'+esc(p.id)+'" data-rid="'+esc(r.id)+'">＋ Photo / video</button>'+(uid?'<button class="rv-cloud-edit" data-pid="'+esc(p.id)+'" data-rid="'+esc(r.id)+'">Edit</button>':'')+((own||admin)?'<button class="rv-cloud-del" data-pid="'+esc(p.id)+'" data-rid="'+esc(r.id)+'">Delete</button>':'')+'</div></article>';});
+        rows.forEach(r=>{
+            const own=!!uid&&String(r.user_id)===String(uid),canManage=manager,canEdit=canManage||own;
+            h+='<article class="rv-cloud-item"><div class="rv-cloud-meta"><b>'+esc(r.author_name||'User')+'</b><time>'+esc(new Date(r.created_at).toLocaleString())+'</time></div><div class="rv-cloud-body">'+esc(r.body)+'</div>';
+            if(r.media&&r.media.length)h+='<div class="rv-cloud-media">'+r.media.map(m=>(String(m.media_type).startsWith('video/')?'<video controls playsinline src="'+esc(m.url)+'"></video>':'<a href="'+esc(m.url)+'" target="_blank" rel="noopener"><img loading="lazy" src="'+esc(m.url)+'"></a>')+(rvCanEditMedia(p.id,m)?'<button class="rv-cloud-media-replace" data-mid="'+esc(m.id)+'" data-path="'+esc(m.storage_path)+'" data-pid="'+esc(p.id)+'" title="Replace photo/video">↻</button><button class="rv-cloud-media-del" data-mid="'+esc(m.id)+'" data-path="'+esc(m.storage_path)+'" data-pid="'+esc(p.id)+'" title="Delete">×</button>':'')).join('')+'</div>';
+            if(canEdit)h+='<div class="rv-cloud-actions"><button class="rv-cloud-attach" data-pid="'+esc(p.id)+'" data-rid="'+esc(r.id)+'">＋ Photo / video</button><button class="rv-cloud-edit" data-pid="'+esc(p.id)+'" data-rid="'+esc(r.id)+'">Edit</button><button class="rv-cloud-del" data-pid="'+esc(p.id)+'" data-rid="'+esc(r.id)+'">Delete</button></div>';
+            h+='</article>';
+        });
         h+='</section>';return h;
     }
-    async function rvSaveRating(pid,rating){const c=window.SANMARYNA_SUPABASE,uid=await sbCurrentUserId();if(!c||!uid){toast('Sign in to rate this place.');return;}const q=await c.from('sanmaryna_ratings').upsert({place_id:String(pid),user_id:uid,rating:+rating,updated_at:new Date().toISOString()},{onConflict:'place_id,user_id'});if(q.error){toast('Rating failed: '+q.error.message);return;}_rvRatingsLoaded=false;await rvLoadRatings(true);if(cvId!==null)renderCardView();}
-    async function rvEditText(pid,rid){const c=window.SANMARYNA_SUPABASE,uid=await sbCurrentUserId();if(!c||!uid){toast('Sign in to add or edit reviews.');return;}let old=null;if(rid){old=(await rvLoadPlace(pid,true)).find(x=>x.id===rid);if(!old)return;}const body=prompt(old?'Edit review:':'Write a review:',old?old.body:'');if(body===null)return;if(!body.trim()){toast('Review cannot be empty.');return;}const payload=old?{body:body.trim(),updated_at:new Date().toISOString()}:{place_id:String(pid),user_id:uid,author_name:myName(),body:body.trim(),updated_at:new Date().toISOString()};const q=old?await c.from('sanmaryna_reviews').update(payload).eq('id',rid):await c.from('sanmaryna_reviews').insert(payload);if(q.error){toast('Save failed: '+q.error.message);return;}_rvCloudCache.delete(String(pid));renderCardView();}
-    async function rvAddMedia(pid,rid,files){const c=window.SANMARYNA_SUPABASE,uid=await sbCurrentUserId();if(!c||!uid){toast('Sign in to add media.');return;}for(const f of Array.from(files||[])){if(!(f.type.startsWith('image/')||f.type.startsWith('video/')))continue;if(f.size>5*1024*1024){toast('Each file must be 5 MB or smaller.');continue;}const path='reviews/'+String(pid).replace(/[^a-zA-Z0-9_-]/g,'_')+'/'+sbUuid()+'.'+sbMediaExtension(f.type);try{let q=await c.storage.from(SB_MEDIA_BUCKET).upload(path,f,{contentType:f.type,upsert:false});if(q.error)throw q.error;q=await c.from('sanmaryna_review_media').insert({review_id:rid,place_id:String(pid),user_id:uid,storage_path:path,media_type:f.type});if(q.error){await c.storage.from(SB_MEDIA_BUCKET).remove([path]);throw q.error;}}catch(e){toast('Upload failed: '+e.message);}}_rvCloudCache.delete(String(pid));renderCardView();}
-    async function rvDeleteReview(pid,rid){if(!confirm('Delete review and attachments?'))return;const c=window.SANMARYNA_SUPABASE,rows=await rvLoadPlace(pid,true),r=rows.find(x=>x.id===rid);if(!r)return;const paths=(r.media||[]).map(m=>m.storage_path);if(paths.length){const z=await c.storage.from(SB_MEDIA_BUCKET).remove(paths);if(z.error){toast(z.error.message);return;}}const q=await c.from('sanmaryna_reviews').delete().eq('id',rid);if(q.error){toast(q.error.message);return;}_rvCloudCache.delete(String(pid));renderCardView();}
-    async function rvReplaceMedia(mid,path,pid,file){const c=window.SANMARYNA_SUPABASE;if(!c||!file)return;if(!(file.type.startsWith('image/')||file.type.startsWith('video/'))||file.size>5*1024*1024){toast('Choose an image/video up to 5 MB.');return;}const up=await c.storage.from(SB_MEDIA_BUCKET).update(path,file,{upsert:true,contentType:file.type});if(up.error){toast('Replace failed: '+up.error.message);return;}const q=await c.from('sanmaryna_review_media').update({media_type:file.type}).eq('id',mid);if(q.error){toast('Media record update failed: '+q.error.message);return;}_rvCloudCache.delete(String(pid));renderCardView();}
-    async function rvDeleteMedia(mid,path,pid){if(!confirm('Delete attachment?'))return;const c=window.SANMARYNA_SUPABASE,z=await c.storage.from(SB_MEDIA_BUCKET).remove([path]);if(z.error){toast(z.error.message);return;}const q=await c.from('sanmaryna_review_media').delete().eq('id',mid);if(q.error){toast(q.error.message);return;}_rvCloudCache.delete(String(pid));renderCardView();}
-    document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.rv-rate-star,.rv-cloud-add,.rv-cloud-edit,.rv-cloud-del,.rv-cloud-attach,.rv-cloud-media-del,.rv-cloud-media-replace');if(!b)return;e.preventDefault();e.stopPropagation();const pid=b.dataset.pid;if(b.classList.contains('rv-rate-star'))rvSaveRating(pid,b.dataset.rating);else if(b.classList.contains('rv-cloud-add'))rvEditText(pid,null);else if(b.classList.contains('rv-cloud-edit'))rvEditText(pid,b.dataset.rid);else if(b.classList.contains('rv-cloud-del'))rvDeleteReview(pid,b.dataset.rid);else if(b.classList.contains('rv-cloud-media-del'))rvDeleteMedia(b.dataset.mid,b.dataset.path,b.closest('.rv-cloud').dataset.rvPlace);else if(b.classList.contains('rv-cloud-media-replace')){const f=document.createElement('input');f.type='file';f.accept='image/*,video/*';f.onchange=()=>rvReplaceMedia(b.dataset.mid,b.dataset.path,pid,f.files[0]);f.click();}else{const f=document.createElement('input');f.type='file';f.accept='image/*,video/*';f.multiple=true;f.onchange=()=>rvAddMedia(pid,b.dataset.rid,f.files);f.click();}},true);
+    async function rvSaveRating(pid,rating){
+        const c=window.SANMARYNA_SUPABASE,uid=await sbCurrentUserId();
+        if(!c||!uid){toast('Sign in to rate this place.');return;}
+        const q=await c.from('sanmaryna_ratings').upsert({place_id:String(pid),user_id:uid,rating:+rating,updated_at:new Date().toISOString()},{onConflict:'place_id,user_id'});
+        if(q.error){toast('Rating failed: '+q.error.message);return;}
+        _rvRatingsLoaded=false;await rvLoadRatings(true);if(cvId!==null)renderCardView();
+    }
+    async function rvEditText(pid,rid){
+        const c=window.SANMARYNA_SUPABASE,uid=await sbCurrentUserId();
+        if(!c||!uid){toast('Sign in to add a review.');return;}
+        let old=null;
+        if(rid){old=(await rvLoadPlace(pid,true)).find(x=>String(x.id)===String(rid));if(!old)return;if(!rvCanEditReview(pid,old)){toast('You can edit only your own review.');return;}}
+        const body=prompt(old?'Edit review:':'Write a review:',old?old.body:'');
+        if(body===null)return;if(!body.trim()){toast('Review cannot be empty.');return;}
+        const payload=old?{body:body.trim(),updated_at:new Date().toISOString()}:{place_id:String(pid),user_id:uid,author_name:myName(),body:body.trim(),updated_at:new Date().toISOString()};
+        const q=old?await c.from('sanmaryna_reviews').update(payload).eq('id',rid):await c.from('sanmaryna_reviews').insert(payload);
+        if(q.error){toast('Save failed: '+q.error.message);return;}_rvCloudCache.delete(String(pid));renderCardView();
+    }
+    async function rvAddMedia(pid,rid,files){
+        const c=window.SANMARYNA_SUPABASE,uid=await sbCurrentUserId();
+        if(!c||!uid){toast('Sign in to add photos or videos.');return;}
+        const rows=await rvLoadPlace(pid,true),review=rows.find(x=>String(x.id)===String(rid));
+        if(!review||!rvCanEditReview(pid,review)){toast('You can add media only to your own review.');return;}
+        for(const f of Array.from(files||[])){
+            if(!(f.type.startsWith('image/')||f.type.startsWith('video/')))continue;
+            if(f.size>5*1024*1024){toast('Each file must be 5 MB or smaller.');continue;}
+            const path='reviews/'+String(pid).replace(/[^a-zA-Z0-9_-]/g,'_')+'/'+sbUuid()+'.'+sbMediaExtension(f.type);
+            try{let q=await c.storage.from(SB_MEDIA_BUCKET).upload(path,f,{contentType:f.type,upsert:false});if(q.error)throw q.error;q=await c.from('sanmaryna_review_media').insert({review_id:rid,place_id:String(pid),user_id:uid,storage_path:path,media_type:f.type});if(q.error){await c.storage.from(SB_MEDIA_BUCKET).remove([path]);throw q.error;}}
+            catch(e){toast('Upload failed: '+e.message);}
+        }
+        _rvCloudCache.delete(String(pid));renderCardView();
+    }
+    async function rvDeleteReview(pid,rid){
+        const c=window.SANMARYNA_SUPABASE,rows=await rvLoadPlace(pid,true),r=rows.find(x=>String(x.id)===String(rid));
+        if(!r||!rvCanEditReview(pid,r)){toast('You can delete only your own review.');return;}
+        if(!confirm('Delete review and attachments?'))return;
+        const paths=(r.media||[]).map(m=>m.storage_path);
+        if(paths.length){const z=await c.storage.from(SB_MEDIA_BUCKET).remove(paths);if(z.error){toast(z.error.message);return;}}
+        const q=await c.from('sanmaryna_reviews').delete().eq('id',rid);if(q.error){toast(q.error.message);return;}_rvCloudCache.delete(String(pid));renderCardView();
+    }
+    async function rvReplaceMedia(mid,path,pid,file){
+        const c=window.SANMARYNA_SUPABASE;if(!c||!file)return;
+        const rows=await rvLoadPlace(pid,true),m=rows.flatMap(r=>r.media||[]).find(x=>String(x.id)===String(mid));
+        if(!m||!rvCanEditMedia(pid,m)){toast('You cannot replace this attachment.');return;}
+        if(!(file.type.startsWith('image/')||file.type.startsWith('video/'))||file.size>5*1024*1024){toast('Choose an image/video up to 5 MB.');return;}
+        const up=await c.storage.from(SB_MEDIA_BUCKET).update(path,file,{upsert:true,contentType:file.type});if(up.error){toast('Replace failed: '+up.error.message);return;}
+        const q=await c.from('sanmaryna_review_media').update({media_type:file.type}).eq('id',mid);if(q.error){toast('Media record update failed: '+q.error.message);return;}_rvCloudCache.delete(String(pid));renderCardView();
+    }
+    async function rvDeleteMedia(mid,path,pid){
+        const c=window.SANMARYNA_SUPABASE,rows=await rvLoadPlace(pid,true),m=rows.flatMap(r=>r.media||[]).find(x=>String(x.id)===String(mid));
+        if(!m||!rvCanEditMedia(pid,m)){toast('You cannot delete this attachment.');return;}
+        if(!confirm('Delete attachment?'))return;
+        const z=await c.storage.from(SB_MEDIA_BUCKET).remove([path]);if(z.error){toast(z.error.message);return;}
+        const q=await c.from('sanmaryna_review_media').delete().eq('id',mid);if(q.error){toast(q.error.message);return;}_rvCloudCache.delete(String(pid));renderCardView();
+    }
+    document.addEventListener('click',e=>{
+        const b=e.target.closest&&e.target.closest('.rv-rate-star,.rv-cloud-add,.rv-cloud-edit,.rv-cloud-del,.rv-cloud-attach,.rv-cloud-media-del,.rv-cloud-media-replace');if(!b)return;
+        e.preventDefault();e.stopPropagation();const pid=b.dataset.pid;
+        if(b.classList.contains('rv-rate-star'))rvSaveRating(pid,b.dataset.rating);
+        else if(b.classList.contains('rv-cloud-add'))rvEditText(pid,null);
+        else if(b.classList.contains('rv-cloud-edit'))rvEditText(pid,b.dataset.rid);
+        else if(b.classList.contains('rv-cloud-del'))rvDeleteReview(pid,b.dataset.rid);
+        else if(b.classList.contains('rv-cloud-media-del'))rvDeleteMedia(b.dataset.mid,b.dataset.path,pid);
+        else if(b.classList.contains('rv-cloud-media-replace')){const f=document.createElement('input');f.type='file';f.accept='image/*,video/*';f.onchange=()=>rvReplaceMedia(b.dataset.mid,b.dataset.path,pid,f.files[0]);f.click();}
+        else{const f=document.createElement('input');f.type='file';f.accept='image/*,video/*';f.multiple=true;f.onchange=()=>rvAddMedia(pid,b.dataset.rid,f.files);f.click();}
+    },true);
     const _rvCss=document.createElement('style');_rvCss.textContent='.rv-average{font-size:13px;margin:0 0 4px;color:#b45309;cursor:pointer }.rv-average small{margin-left:5px;color:#718096}.rv-average .empty{filter:grayscale(1);opacity:.28}.rv-cloud{margin:14px 0;padding:12px;border:1px solid #d9e1ec;border-radius:12px}.rv-cloud-head,.rv-cloud-meta,.rv-cloud-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.rv-cloud-head{justify-content:space-between}.rv-cloud button{cursor:pointer;border:1px solid #cbd5e1;border-radius:8px;padding:5px 9px;background:#f8fafc;color:#334155}.rv-cloud-item{padding:10px 0;border-bottom:1px solid #e2e8f0}.rv-cloud-meta{font-size:12px;color:#64748b}.rv-cloud-meta time{margin-left:auto}.rv-cloud-body{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}.rv-cloud-media{display:flex;gap:8px;flex-wrap:wrap}.rv-cloud-media img,.rv-cloud-media video{max-width:130px;max-height:110px;border-radius:8px;object-fit:cover}.rv-cloud-actions{margin-top:7px}.rv-rate{padding-top:12px}.rv-rate-stars{display:flex;align-items:center;gap:5px;margin:5px 0}.rv-rate-stars .rv-cloud-add{margin-left:10px;white-space:nowrap}.rv-rate-star{font-size:22px!important;border:0!important;background:transparent!important;padding:0!important;filter:grayscale(1);opacity:.55}.rv-rate-star.on{filter:none;opacity:1}.rv-cloud-empty{padding:10px 0;color:#718096}html[data-theme="dark"] .rv-cloud{border-color:#465068}html[data-theme="dark"] .rv-cloud button{background:#263247;color:#e2e8f0;border-color:#465068}';document.head.appendChild(_rvCss);
     setTimeout(()=>rvLoadRatings(false),1200);
 
