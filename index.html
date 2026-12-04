@@ -6130,19 +6130,7 @@
             }
         } finally {
             driveBusy = false; try { refreshDistances(); } catch (e) { }
-            try {                                                                          // road distances arrived → finalize sorting while the splash still covers the list
-                const splash = document.getElementById('splash');
-                if (splash && !splash.classList.contains('out')) {
-                    if (sortMode === 'group') { if (reorderAuto()) sync(); }
-                    else if (!localStorage.getItem('mymaps_order_dirty')) {
-                        const refNow = sortRef();
-                        if (refNow) { _defaultPending = false; _defaultRef = refNow.slice(); orderByDistance(); sync(); }
-                    }
-                } else {
-                    if (sortMode === 'group') scheduleAutoResort();
-                    else if (!localStorage.getItem('mymaps_order_dirty')) { _defaultPending = true; scheduleDefaultBuild(); }
-                }
-            } catch (e) { }
+            // Initial ordering is performed exactly once in init(), after road distances are ready.
             try { if (document.getElementById('filterModal').classList.contains('open')) renderFltSliders(); } catch (e) { }
         }
     }
@@ -8860,14 +8848,19 @@
         restoreReturnToggle();
         applyUserSettings();
         pfFillForm();
-        if (sortMode === 'group') reorderAuto(); else buildDefaultOrder();      // порядок за замовчуванням: група → відстань до мого місця (остання відома позиція)
-        render();
+        stateReady = true;
+        if (_medNew) { try { persistPlaces(true); } catch (e) { } }
+        await refreshDrive();                                   // finish distance data before the single initial sort
+        if (sortMode === 'group') {
+            reorderAuto();
+        } else if (!localStorage.getItem('mymaps_order_dirty')) {
+            const refNow = sortRef();
+            if (refNow) { _defaultPending = false; _defaultRef = refNow.slice(); orderByDistance(); }
+        }
+        render();                                                // render cards only after their final initial order is ready
         syncStickyOffset();
         initFieldClear();
         initMap();
-        stateReady = true;
-        if (_medNew) { try { persistPlaces(true); } catch (e) { } }
-        await refreshDrive();                                   // finish initial distance/sort updates behind the splash
         buildSplashCities();
         window.splashHide && window.splashHide();
     }
