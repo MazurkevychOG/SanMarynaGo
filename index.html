@@ -5961,7 +5961,7 @@
         _rvRatings=sums;_rvMyRatings=mine;_rvRatingsLoaded=true;if(typeof render==='function')render();
         }catch(e){console.warn('Ratings load failed',e);}
     }
-    function rvAverageHtml(p){const a=_rvRatings.get(String(p.id));if(!a||!a.count)return '<div class="rv-average">'+Array.from({length:5},()=>'<span class="empty">🍓</span>').join('')+'</div>';const avg=Math.round((a.sum/a.count)*10)/10,whole=Math.floor(avg),half=avg-whole>=0.1;return '<div class="rv-average" title="'+avg.toFixed(1)+' / 5">'+Array.from({length:5},(_,i)=>'<span class="'+(i<whole?'full':i===whole&&half?'half':'empty')+'">🍓</span>').join('')+' <small>'+avg.toFixed(1)+' - '+a.count+'</small></div>';}
+    function rvAverageHtml(p){const a=_rvRatings.get(String(p.id));if(!a||!a.count)return '<div class="rv-average">'+Array.from({length:5},()=>'<span class="empty">🍓</span>').join('')+'</div>';const avg=Math.round((a.sum/a.count)*10)/10,whole=Math.min(5,Math.floor(avg)),half=avg>=1&&avg<5;return '<div class="rv-average" title="'+avg.toFixed(1)+' / 5">'+Array.from({length:5},(_,i)=>'<span class="'+(i<whole?'full':i===whole&&half?'half':'empty')+'">🍓</span>').join('')+' <small>'+avg.toFixed(1)+' - '+a.count+'</small></div>';}
     async function rvLoadPlace(pid,force){
         const c=window.SANMARYNA_SUPABASE;if(!c)return[];if(!force&&_rvCloudCache.has(String(pid)))return _rvCloudCache.get(String(pid));
         const q=await c.from('sanmaryna_reviews').select('id,place_id,user_id,author_name,body,created_at').eq('place_id',String(pid)).order('created_at',{ascending:false});if(q.error)throw q.error;
