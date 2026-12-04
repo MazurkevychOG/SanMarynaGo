@@ -47,39 +47,14 @@ drop policy if exists sanmaryna_reviews_insert on public.sanmaryna_reviews;
 create policy sanmaryna_reviews_insert on public.sanmaryna_reviews
   for insert to authenticated with check (user_id = auth.uid());
 
--- Review author, card owner, or admin may edit/delete a review.
+-- Only the review author or an administrator may edit/delete a review.
 drop policy if exists sanmaryna_reviews_update on public.sanmaryna_reviews;
 create policy sanmaryna_reviews_update on public.sanmaryna_reviews
   for update to authenticated
-  using (
-    user_id = auth.uid()
-    or private.is_admin()
-    or exists (
-      select 1 from public.sanmaryna_places p
-      where p.id = sanmaryna_reviews.place_id
-        and p.source = 'user' and p.owner_id = auth.uid()
-    )
-  )
-  with check (
-    user_id = auth.uid()
-    or private.is_admin()
-    or exists (
-      select 1 from public.sanmaryna_places p
-      where p.id = sanmaryna_reviews.place_id
-        and p.source = 'user' and p.owner_id = auth.uid()
-    )
-  );
-drop policy if exists sanmaryna_reviews_delete on public.sanmaryna_reviews;
-create policy sanmaryna_reviews_delete on public.sanmaryna_reviews
-  for delete to authenticated using (
-    user_id = auth.uid()
-    or private.is_admin()
-    or exists (
-      select 1 from public.sanmaryna_places p
-      where p.id = sanmaryna_reviews.place_id
-        and p.source = 'user' and p.owner_id = auth.uid()
-    )
-  );
+  using (user_id = auth.uid() or private.is_admin())
+  with check (user_id = auth.uid() or private.is_admin());
+drop policy if exists sanmaryna_reviews_delete on public.sanmaryna_reviews
+  for delete to authenticated using (user_id = auth.uid() or private.is_admin());
 
 -- Everyone may read ratings. Users may set/update their own rating;
 -- card owner/admin may also moderate ratings for their card.
@@ -122,7 +97,7 @@ create policy sanmaryna_ratings_delete on public.sanmaryna_ratings
     )
   );
 
--- Review media follows the same author / card-owner / admin permissions.
+-- Review media can be added/managed only by the review author or an administrator.
 drop policy if exists sanmaryna_review_media_read on public.sanmaryna_review_media;
 create policy sanmaryna_review_media_read on public.sanmaryna_review_media
   for select to anon, authenticated using (true);
@@ -134,52 +109,25 @@ create policy sanmaryna_review_media_insert on public.sanmaryna_review_media
       select 1 from public.sanmaryna_reviews r
       where r.id = sanmaryna_review_media.review_id
         and r.place_id = sanmaryna_review_media.place_id
-        and (
-          r.user_id = auth.uid()
-          or private.is_admin()
-          or exists (
-            select 1 from public.sanmaryna_places p
-            where p.id = r.place_id
-              and p.source = 'user' and p.owner_id = auth.uid()
-          )
-        )
+        and (r.user_id = auth.uid() or private.is_admin())
     )
   );
 drop policy if exists sanmaryna_review_media_update on public.sanmaryna_review_media;
 create policy sanmaryna_review_media_update on public.sanmaryna_review_media
   for update to authenticated
   using (
-    user_id = auth.uid()
-    or private.is_admin()
-    or exists (
-      select 1 from public.sanmaryna_places p
-      where p.id = sanmaryna_review_media.place_id
-        and p.source = 'user' and p.owner_id = auth.uid()
-    )
+    user_id = auth.uid() or private.is_admin()
   )
   with check (
-    user_id = auth.uid()
-    or private.is_admin()
-    or exists (
-      select 1 from public.sanmaryna_places p
-      where p.id = sanmaryna_review_media.place_id
-        and p.source = 'user' and p.owner_id = auth.uid()
-    )
+    user_id = auth.uid() or private.is_admin()
   );
 drop policy if exists sanmaryna_review_media_delete on public.sanmaryna_review_media;
 create policy sanmaryna_review_media_delete on public.sanmaryna_review_media
   for delete to authenticated using (
-    user_id = auth.uid()
-    or private.is_admin()
-    or exists (
-      select 1 from public.sanmaryna_places p
-      where p.id = sanmaryna_review_media.place_id
-        and p.source = 'user' and p.owner_id = auth.uid()
-    )
+    user_id = auth.uid() or private.is_admin()
   );
 
--- Storage upload is allowed only for a review the user owns, or when the
--- uploader owns the parent card / is an administrator.
+-- Storage upload is allowed only for a review the user owns, or an administrator.
 drop policy if exists sanmaryna_review_storage_insert on storage.objects;
 create policy sanmaryna_review_storage_insert on storage.objects
   for insert to authenticated with check (
@@ -188,20 +136,11 @@ create policy sanmaryna_review_storage_insert on storage.objects
     and exists (
       select 1 from public.sanmaryna_reviews r
       where r.place_id = (storage.foldername(name))[2]
-        and (
-          r.user_id = auth.uid()
-          or private.is_admin()
-          or exists (
-            select 1 from public.sanmaryna_places p
-            where p.id = r.place_id
-              and p.source = 'user' and p.owner_id = auth.uid()
-          )
-        )
+        and (r.user_id = auth.uid() or private.is_admin())
     )
   );
 
--- Replace/delete an object only when its media row belongs to the user,
--- or the user owns the parent card / is an administrator.
+-- Replace/delete an object only when its media row belongs to the user or an administrator.
 drop policy if exists sanmaryna_review_storage_update on storage.objects;
 create policy sanmaryna_review_storage_update on storage.objects
   for update to authenticated
@@ -212,13 +151,7 @@ create policy sanmaryna_review_storage_update on storage.objects
       select 1 from public.sanmaryna_review_media m
       where m.storage_path = storage.objects.name
         and (
-          m.user_id = auth.uid()
-          or private.is_admin()
-          or exists (
-            select 1 from public.sanmaryna_places p
-            where p.id = m.place_id
-              and p.source = 'user' and p.owner_id = auth.uid()
-          )
+          m.user_id = auth.uid() or private.is_admin()
         )
     )
   )
@@ -235,13 +168,7 @@ create policy sanmaryna_review_storage_delete on storage.objects
       select 1 from public.sanmaryna_review_media m
       where m.storage_path = storage.objects.name
         and (
-          m.user_id = auth.uid()
-          or private.is_admin()
-          or exists (
-            select 1 from public.sanmaryna_places p
-            where p.id = m.place_id
-              and p.source = 'user' and p.owner_id = auth.uid()
-          )
+          m.user_id = auth.uid() or private.is_admin()
         )
     )
   );
