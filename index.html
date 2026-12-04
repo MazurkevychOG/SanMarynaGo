@@ -6130,9 +6130,18 @@
             }
         } finally {
             driveBusy = false; try { refreshDistances(); } catch (e) { }
-            try {                                                                          // road distances arrived → the order follows the numbers on the cards
-                if (sortMode === 'group') scheduleAutoResort();
-                else if (!localStorage.getItem('mymaps_order_dirty')) { _defaultPending = true; scheduleDefaultBuild(); }
+            try {                                                                          // road distances arrived → finalize sorting while the splash still covers the list
+                const splash = document.getElementById('splash');
+                if (splash && !splash.classList.contains('out')) {
+                    if (sortMode === 'group') { if (reorderAuto()) sync(); }
+                    else if (!localStorage.getItem('mymaps_order_dirty')) {
+                        const refNow = sortRef();
+                        if (refNow) { _defaultPending = false; _defaultRef = refNow.slice(); orderByDistance(); sync(); }
+                    }
+                } else {
+                    if (sortMode === 'group') scheduleAutoResort();
+                    else if (!localStorage.getItem('mymaps_order_dirty')) { _defaultPending = true; scheduleDefaultBuild(); }
+                }
             } catch (e) { }
             try { if (document.getElementById('filterModal').classList.contains('open')) renderFltSliders(); } catch (e) { }
         }
@@ -8858,7 +8867,7 @@
         initMap();
         stateReady = true;
         if (_medNew) { try { persistPlaces(true); } catch (e) { } }
-        setTimeout(refreshDrive, 1200);                          // travel time from the last known position
+        await refreshDrive();                                   // finish initial distance/sort updates behind the splash
         buildSplashCities();
         window.splashHide && window.splashHide();
     }
