@@ -8843,7 +8843,7 @@
             });
             englishCountries();
         }
-        if (_applyCat) mergeTypes(catalogTypes);                 // types of the catalog are applied only on the first run / by «Update Data»
+        if (catalogTypesLoaded) mergeTypes(catalogTypes);     // merge downloaded types on every startup; preserves local edits/deletions
         const _medNew = seedMedicalTypes() | seedDefaultIcons(); places.forEach(p => { p.types = p.types.filter(id => typeDefs.some(t => t.id === id)); }); renderFormTypes();
         if (sl && Array.isArray(sl.ids)) { const ids = new Set(sl.ids.map(id => idRemap.get(id) || id)); places.forEach(p => { p.selected = ids.has(p.id); }); }
         placeMap();
