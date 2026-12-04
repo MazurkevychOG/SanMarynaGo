@@ -2823,6 +2823,7 @@
                     </div>
                     <div class="c-photo"><div class="photo-preview" data-photo-index="0"><div class="cell-photo-img" onclick="openGallery(${i}, Number(this.parentElement.dataset.photoIndex || 0))">${thumbHtml(p)}</div>${p.media.length > 1 ? '<button type="button" class="row-photo-nav row-photo-prev" aria-label="Previous photo" onclick="event.stopPropagation(); rowPhotoStep(this, -1)">‹</button><button type="button" class="row-photo-nav row-photo-next" aria-label="Next photo" onclick="event.stopPropagation(); rowPhotoStep(this, 1)">›</button>' : ''}</div></div>
                     <div class="c-name">
+                        ${rvAverageHtml(p)}
                         <div class="name-row">${link}</div>
                         <div class="cell-near">${nearHtml(p)}</div>
                         <div class="cell-types">${(p.types || []).map(id => { const t = typeById(id); return t ? `<span class="tchip-s">${typeLabelHtml(t)}</span>` : ''; }).join('')}${reviewsToggleHtml(p)}</div>
@@ -4646,7 +4647,7 @@
               `<label class="cv-lbl">Country</label><input class="cv-in" type="text" value="${esc(p.country || '')}" readonly>` +
               `<a class="cv-open" href="${esc(gUrl(p))}" target="_blank" rel="noopener">📍 Open in Google Maps</a>` +
               (editing ? `<div class="cv-sec">Photos / videos — max 5 MB</div><input class="cv-file" id="cvFiles" type="file" accept="image/*,video/*" multiple><div class="cv-media" id="cvMediaEdit"></div>` : '') +
-              `<div class="cv-sec">Reviews</div>${reviewsHtml(p, can && !cvEdit)}` +
+              `<div class="cv-sec">Reviews</div><div id="rvCloudMount">Loading shared reviews…</div>${reviewsHtml(p, can && !cvEdit)}` +
               (p.owner ? `<div class="cv-note">Owner: ${esc(p.owner)}</div>` : '') +
               (can ? '' : '<div class="cv-note">View only: you can add your own reviews. A card is edited by its owner and by Alex.</div>') +
             `</div>` +
@@ -4658,7 +4659,9 @@
         const v = el.querySelector('.cv-photo video'); if (v) v.addEventListener('click', e => e.stopPropagation());
         cvFitHeight();
         if (editing) cvBindEdit(el);
+        if (!editing) rvRenderCardSection(p.id);
     }
+    async function rvRenderCardSection(pid) { const m=document.getElementById("rvCloudMount"); if(!m)return; try { const rows=await rvLoadPlace(pid,false); const live=document.getElementById("rvCloudMount"); if(live) live.outerHTML=rvCloudHtml(places.find(x=>String(x.id)===String(pid))||{id:pid},rows); } catch(e) { console.warn(e); const live=document.getElementById("rvCloudMount"); if(live) live.textContent="Could not load shared reviews: "+e.message; } }
     function cvFitHeight() { const el = document.getElementById('cardView'); if (el) el.style.height = window.innerHeight + 'px'; }
     window.addEventListener('resize', cvFitHeight);
     window.addEventListener('orientationchange', () => { setTimeout(cvFitHeight, 120); setTimeout(cvFitHeight, 500); });
@@ -5918,6 +5921,43 @@
     // Card line: 📍 town · (modern alloy wheel) distance · ⛰ height. Every unit is "no-wrap": an icon is never separated from its number —
     // when the line is too narrow the whole unit (icon + number) moves to the next line.
     const WHEEL_SVG = '<svg class="wheel" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="3.4"/><circle cx="12" cy="12" r="6.9" fill="none" stroke="currentColor" stroke-width="1"/><path d="M10.9 9.7L11.1 5.5M13.1 9.7L12.9 5.5M13.9 10.2L17.9 9.1M14.6 12.4L18.5 10.9M14.3 13.2L16.6 16.7M12.5 14.6L15.1 17.8M11.5 14.6L8.9 17.8M9.7 13.2L7.4 16.7M9.4 12.4L5.5 10.9M10.1 10.2L6.1 9.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/><circle cx="12" cy="12" r="2.1" fill="currentColor"/></svg>';
+
+    // ===== Shared reviews, media and ratings (Supabase) =====
+    let _rvCloudCache=new Map(), _rvRatings=new Map(), _rvMyRatings=new Map(), _rvRatingsLoaded=false;
+    async function rvLoadRatings(force){
+        const c=window.SANMARYNA_SUPABASE;if(!c||(_rvRatingsLoaded&&!force))return;
+        try{const {data,error}=await c.from('sanmaryna_ratings').select('place_id,user_id,rating');if(error)throw error;
+        const sums=new Map(),mine=new Map(),uid=await sbCurrentUserId();
+        (data||[]).forEach(x=>{const k=String(x.place_id),a=sums.get(k)||{sum:0,count:0};a.sum+=+x.rating;a.count++;sums.set(k,a);if(uid&&x.user_id===uid)mine.set(k,+x.rating);});
+        _rvRatings=sums;_rvMyRatings=mine;_rvRatingsLoaded=true;if(typeof render==='function')render();
+        }catch(e){console.warn('Ratings load failed',e);}
+    }
+    function rvAverageHtml(p){const a=_rvRatings.get(String(p.id));if(!a)return '<div class="rv-average">☆☆☆☆☆ <small>—</small></div>';const n=Math.round(a.sum/a.count);return '<div class="rv-average" title="'+(a.sum/a.count).toFixed(1)+' / 5">'+Array.from({length:5},(_,i)=>i<n?'🍓':'♧').join('')+' <small>'+(a.sum/a.count).toFixed(1)+'</small></div>';}
+    async function rvLoadPlace(pid,force){
+        const c=window.SANMARYNA_SUPABASE;if(!c)return[];if(!force&&_rvCloudCache.has(String(pid)))return _rvCloudCache.get(String(pid));
+        const q=await c.from('sanmaryna_reviews').select('id,place_id,user_id,author_name,body,created_at').eq('place_id',String(pid)).order('created_at',{ascending:false});if(q.error)throw q.error;
+        const rows=q.data||[],ids=rows.map(x=>x.id);let ms=[];
+        if(ids.length){const z=await c.from('sanmaryna_review_media').select('id,review_id,user_id,storage_path,media_type').in('review_id',ids);if(z.error)throw z.error;ms=z.data||[];ms.forEach(m=>m.url=c.storage.from(SB_MEDIA_BUCKET).getPublicUrl(m.storage_path).data.publicUrl);}
+        rows.forEach(x=>x.media=ms.filter(m=>m.review_id===x.id));_rvCloudCache.set(String(pid),rows);return rows;
+    }
+    function rvCloudHtml(p,rows){
+        const uid=_sbCardAccessUserId,admin=!!(_sbCardIsAdmin&&uid),a=_rvRatings.get(String(p.id)),my=_rvMyRatings.get(String(p.id))||0;
+        let h='<section class="rv-cloud" data-rv-place="'+esc(p.id)+'"><div class="rv-cloud-head"><b>Shared reviews</b><button class="rv-cloud-add" data-pid="'+esc(p.id)+'">＋ Add review</button></div>';
+        if(!rows.length)h+='<div class="rv-cloud-empty">No shared reviews yet.</div>';
+        rows.forEach(r=>{const own=!!uid&&String(r.user_id)===String(uid);h+='<article class="rv-cloud-item"><div class="rv-cloud-meta"><b>'+esc(r.author_name||'User')+'</b><time>'+esc(new Date(r.created_at).toLocaleString())+'</time></div><div class="rv-cloud-body">'+esc(r.body)+'</div>';
+            if(r.media&&r.media.length)h+='<div class="rv-cloud-media">'+r.media.map(m=>(String(m.media_type).startsWith('video/')?'<video controls playsinline src="'+esc(m.url)+'"></video>':'<a href="'+esc(m.url)+'" target="_blank" rel="noopener"><img loading="lazy" src="'+esc(m.url)+'"></a>')+((own||admin)?'<button class="rv-cloud-media-del" data-mid="'+esc(m.id)+'" data-path="'+esc(m.storage_path)+'" title="Delete">×</button>':'')).join('')+'</div>';
+            h+='<div class="rv-cloud-actions"><button class="rv-cloud-attach" data-pid="'+esc(p.id)+'" data-rid="'+esc(r.id)+'">＋ Photo / video</button>'+(uid?'<button class="rv-cloud-edit" data-pid="'+esc(p.id)+'" data-rid="'+esc(r.id)+'">Edit</button>':'')+((own||admin)?'<button class="rv-cloud-del" data-pid="'+esc(p.id)+'" data-rid="'+esc(r.id)+'">Delete</button>':'')+'</div></article>';});
+        h+='<div class="rv-rate"><b>Your rating</b><div class="rv-rate-stars">'+Array.from({length:5},(_,i)=>'<button class="rv-rate-star '+(i<my?'on':'')+'" data-pid="'+esc(p.id)+'" data-rating="'+(i+1)+'">🍓</button>').join('')+'</div><small>Average: '+(a?a.sum/a.count+' / 5 ('+a.count+')':'not rated yet')+'</small></div></section>';return h;
+    }
+    async function rvSaveRating(pid,rating){const c=window.SANMARYNA_SUPABASE,uid=await sbCurrentUserId();if(!c||!uid){toast('Sign in to rate this place.');return;}const q=await c.from('sanmaryna_ratings').upsert({place_id:String(pid),user_id:uid,rating:+rating,updated_at:new Date().toISOString()},{onConflict:'place_id,user_id'});if(q.error){toast('Rating failed: '+q.error.message);return;}_rvRatingsLoaded=false;await rvLoadRatings(true);if(cvId!==null)renderCardView();}
+    async function rvEditText(pid,rid){const c=window.SANMARYNA_SUPABASE,uid=await sbCurrentUserId();if(!c||!uid){toast('Sign in to add or edit reviews.');return;}let old=null;if(rid){old=(await rvLoadPlace(pid,true)).find(x=>x.id===rid);if(!old)return;}const body=prompt(old?'Edit review:':'Write a review:',old?old.body:'');if(body===null)return;if(!body.trim()){toast('Review cannot be empty.');return;}const payload={place_id:String(pid),user_id:uid,author_name:myName(),body:body.trim(),updated_at:new Date().toISOString()};const q=old?await c.from('sanmaryna_reviews').update(payload).eq('id',rid):await c.from('sanmaryna_reviews').insert(payload);if(q.error){toast('Save failed: '+q.error.message);return;}_rvCloudCache.delete(String(pid));renderCardView();}
+    async function rvAddMedia(pid,rid,files){const c=window.SANMARYNA_SUPABASE,uid=await sbCurrentUserId();if(!c||!uid){toast('Sign in to add media.');return;}for(const f of Array.from(files||[])){if(!(f.type.startsWith('image/')||f.type.startsWith('video/')))continue;if(f.size>5*1024*1024){toast('Each file must be 5 MB or smaller.');continue;}const path='reviews/'+String(pid).replace(/[^a-zA-Z0-9_-]/g,'_')+'/'+sbUuid()+'.'+sbMediaExtension(f.type);try{let q=await c.storage.from(SB_MEDIA_BUCKET).upload(path,f,{contentType:f.type,upsert:false});if(q.error)throw q.error;q=await c.from('sanmaryna_review_media').insert({review_id:rid,place_id:String(pid),user_id:uid,storage_path:path,media_type:f.type});if(q.error){await c.storage.from(SB_MEDIA_BUCKET).remove([path]);throw q.error;}}catch(e){toast('Upload failed: '+e.message);}}_rvCloudCache.delete(String(pid));renderCardView();}
+    async function rvDeleteReview(pid,rid){if(!confirm('Delete review and attachments?'))return;const c=window.SANMARYNA_SUPABASE,rows=await rvLoadPlace(pid,true),r=rows.find(x=>x.id===rid);if(!r)return;const paths=(r.media||[]).map(m=>m.storage_path);if(paths.length){const z=await c.storage.from(SB_MEDIA_BUCKET).remove(paths);if(z.error){toast(z.error.message);return;}}const q=await c.from('sanmaryna_reviews').delete().eq('id',rid);if(q.error){toast(q.error.message);return;}_rvCloudCache.delete(String(pid));renderCardView();}
+    async function rvDeleteMedia(mid,path,pid){if(!confirm('Delete attachment?'))return;const c=window.SANMARYNA_SUPABASE,z=await c.storage.from(SB_MEDIA_BUCKET).remove([path]);if(z.error){toast(z.error.message);return;}const q=await c.from('sanmaryna_review_media').delete().eq('id',mid);if(q.error){toast(q.error.message);return;}_rvCloudCache.delete(String(pid));renderCardView();}
+    document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.rv-rate-star,.rv-cloud-add,.rv-cloud-edit,.rv-cloud-del,.rv-cloud-attach,.rv-cloud-media-del');if(!b)return;e.preventDefault();e.stopPropagation();const pid=b.dataset.pid;if(b.classList.contains('rv-rate-star'))rvSaveRating(pid,b.dataset.rating);else if(b.classList.contains('rv-cloud-add'))rvEditText(pid,null);else if(b.classList.contains('rv-cloud-edit'))rvEditText(pid,b.dataset.rid);else if(b.classList.contains('rv-cloud-del'))rvDeleteReview(pid,b.dataset.rid);else if(b.classList.contains('rv-cloud-media-del'))rvDeleteMedia(b.dataset.mid,b.dataset.path,b.closest('.rv-cloud').dataset.rvPlace);else{const f=document.createElement('input');f.type='file';f.accept='image/*,video/*';f.multiple=true;f.onchange=()=>rvAddMedia(pid,b.dataset.rid,f.files);f.click();}},true);
+    const _rvCss=document.createElement('style');_rvCss.textContent='.rv-average{font-size:13px;margin:0 0 4px;color:#b45309}.rv-average small{margin-left:5px;color:#718096}.rv-cloud{margin:14px 0;padding:12px;border:1px solid #d9e1ec;border-radius:12px}.rv-cloud-head,.rv-cloud-meta,.rv-cloud-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.rv-cloud-head{justify-content:space-between}.rv-cloud button{cursor:pointer;border:1px solid #cbd5e1;border-radius:8px;padding:5px 9px;background:#f8fafc;color:#334155}.rv-cloud-item{padding:10px 0;border-bottom:1px solid #e2e8f0}.rv-cloud-meta{font-size:12px;color:#64748b}.rv-cloud-meta time{margin-left:auto}.rv-cloud-body{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}.rv-cloud-media{display:flex;gap:8px;flex-wrap:wrap}.rv-cloud-media img,.rv-cloud-media video{max-width:130px;max-height:110px;border-radius:8px;object-fit:cover}.rv-cloud-actions{margin-top:7px}.rv-rate{padding-top:12px}.rv-rate-stars{display:flex;gap:5px;margin:5px 0}.rv-rate-star{font-size:22px!important;border:0!important;background:transparent!important;padding:0!important;filter:grayscale(1);opacity:.55}.rv-rate-star.on{filter:none;opacity:1}.rv-cloud-empty{padding:10px 0;color:#718096}html[data-theme="dark"] .rv-cloud{border-color:#465068}html[data-theme="dark"] .rv-cloud button{background:#263247;color:#e2e8f0;border-color:#465068}';document.head.appendChild(_rvCss);
+    setTimeout(()=>rvLoadRatings(false),1200);
+
     // ===== Reviews: «notes» are now a history of reviews (who added + their feedback). Stored inside `desc` as readable blocks:
     //   [Alex · 2026-11-19 14:05]\ntext\n\n[Nadya · 2026-11-20 09:00]\ntext      (a plain old note = one review by Alex)
     const RV_HEAD = /^\[([^\]\n·]+?) · (\d{4}-\d{2}-\d{2})(?: (\d{2}:\d{2}))?\]\s*$/;
