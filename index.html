@@ -2830,7 +2830,7 @@
                         <div class="cell-near">${nearHtml(p)}</div>
                         <div class="cell-types">${(p.types || []).map(id => { const t = typeById(id); return t ? `<span class="tchip-s">${typeLabelHtml(t)}</span>` : ''; }).join('')}</div>
                     </div>
-                    <div class="c-reviews">${_rvOpen.has(p.id) ? reviewsHtml(p) : ''}</div>
+
                 </div>`;
             tbody.appendChild(row);
 
