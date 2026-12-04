@@ -4251,6 +4251,7 @@
             const at = insertIndexFor(data);
             places.splice(at, 0, data);
             data._at = at;
+            if (sortMode === 'manual') orderByDistance(); // Distance mode: place the new card in GPS-nearest order
         }
         sync();
         const cloudCard = { ...data, _wasNew: !old, _previousMedia: old ? [...(old.media || [])] : [] };
