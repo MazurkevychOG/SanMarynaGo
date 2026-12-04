@@ -5961,7 +5961,7 @@
         _rvRatings=sums;_rvMyRatings=mine;_rvRatingsLoaded=true;if(typeof render==='function')render();
         }catch(e){console.warn('Ratings load failed',e);}
     }
-    function rvAverageHtml(p){const a=_rvRatings.get(String(p.id));if(!a||!a.count)return '<div class="rv-average">'+Array.from({length:5},()=>'<span class="empty">🍓</span>').join('')+'</div>';const n=Math.round(a.sum/a.count);return '<div class="rv-average" title="'+(a.sum/a.count).toFixed(1)+' / 5">'+Array.from({length:5},(_,i)=>'<span class="'+(i<n?'full':'empty')+'">🍓</span>').join('')+' <small>'+(a.sum/a.count).toFixed(1)+' - '+a.count+'</small></div>';}
+    function rvAverageHtml(p){const a=_rvRatings.get(String(p.id));if(!a||!a.count)return '<div class="rv-average">'+Array.from({length:5},()=>'<span class="empty">🍓</span>').join('')+'</div>';const avg=Math.round((a.sum/a.count)*10)/10,whole=Math.floor(avg),half=avg-whole>=0.5;return '<div class="rv-average" title="'+avg.toFixed(1)+' / 5">'+Array.from({length:5},(_,i)=>'<span class="'+(i<whole?'full':i===whole&&half?'half':'empty')+'">🍓</span>').join('')+' <small>'+avg.toFixed(1)+' - '+a.count+'</small></div>';}
     async function rvLoadPlace(pid,force){
         const c=window.SANMARYNA_SUPABASE;if(!c)return[];if(!force&&_rvCloudCache.has(String(pid)))return _rvCloudCache.get(String(pid));
         const q=await c.from('sanmaryna_reviews').select('id,place_id,user_id,author_name,body,created_at').eq('place_id',String(pid)).order('created_at',{ascending:false});if(q.error)throw q.error;
@@ -5970,8 +5970,7 @@
         rows.forEach(x=>x.media=ms.filter(m=>m.review_id===x.id));_rvCloudCache.set(String(pid),rows);return rows;
     }
     function rvCanManagePlace(pid){
-        const p=places.find(x=>String(x.id)===String(pid)),uid=_sbCardAccessUserId;
-        return !!(uid&&p&&((_sbCardIsAdmin)||String(p.ownerId||'')===String(uid)));
+        return !!(_sbCardAccessUserId&&_sbCardIsAdmin);
     }
     function rvCanEditReview(pid,r){
         const uid=_sbCardAccessUserId;
@@ -5982,7 +5981,7 @@
         return !!(uid&&m&&(rvCanManagePlace(pid)||String(m.user_id||'')===String(uid)));
     }
     function rvCloudHtml(p,rows){
-        const uid=_sbCardAccessUserId,admin=!!(_sbCardIsAdmin&&uid),manager=!!(uid&&(admin||String(p.ownerId||'')===String(uid))),a=_rvRatings.get(String(p.id)),my=_rvMyRatings.get(String(p.id))||0;
+        const uid=_sbCardAccessUserId,admin=!!(_sbCardIsAdmin&&uid),manager=admin,a=_rvRatings.get(String(p.id)),my=_rvMyRatings.get(String(p.id))||0;
         let h='<section class="rv-cloud" data-rv-place="'+esc(p.id)+'"><div class="rv-cloud-head"><b>Shared reviews</b></div>';
         if(uid)h+='<div class="rv-rate"><b>Your rating</b><div class="rv-rate-stars">'+Array.from({length:5},(_,i)=>'<button class="rv-rate-star '+(i<my?'on':'')+'" data-pid="'+esc(p.id)+'" data-rating="'+(i+1)+'">🍓</button>').join('')+'<button class="rv-cloud-add" data-pid="'+esc(p.id)+'">＋ Add review</button></div></div>';
         if(!rows.length)h+='<div class="rv-cloud-empty">No shared reviews yet.</div>';
@@ -6061,7 +6060,7 @@
         else if(b.classList.contains('rv-cloud-media-replace')){const f=document.createElement('input');f.type='file';f.accept='image/*,video/*';f.onchange=()=>rvReplaceMedia(b.dataset.mid,b.dataset.path,pid,f.files[0]);f.click();}
         else{const f=document.createElement('input');f.type='file';f.accept='image/*,video/*';f.multiple=true;f.onchange=()=>rvAddMedia(pid,b.dataset.rid,f.files);f.click();}
     },true);
-    const _rvCss=document.createElement('style');_rvCss.textContent='.rv-average{font-size:13px;margin:0 0 4px;color:#b45309;cursor:pointer }.rv-average small{margin-left:5px;color:#718096}.rv-average .empty{filter:grayscale(1);opacity:.28}.rv-cloud{margin:14px 0;padding:12px;border:1px solid #d9e1ec;border-radius:12px}.rv-cloud-head,.rv-cloud-meta,.rv-cloud-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.rv-cloud-head{justify-content:space-between}.rv-cloud button{cursor:pointer;border:1px solid #cbd5e1;border-radius:8px;padding:5px 9px;background:#f8fafc;color:#334155}.rv-cloud-item{padding:10px 0;border-bottom:1px solid #e2e8f0}.rv-cloud-meta{font-size:12px;color:#64748b}.rv-cloud-meta time{margin-left:auto}.rv-cloud-body{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}.rv-cloud-media{display:flex;gap:8px;flex-wrap:wrap}.rv-cloud-media img,.rv-cloud-media video{max-width:130px;max-height:110px;border-radius:8px;object-fit:cover}.rv-cloud-actions{margin-top:7px}.rv-rate{padding-top:12px}.rv-rate-stars{display:flex;align-items:center;gap:5px;margin:5px 0}.rv-rate-stars .rv-cloud-add{margin-left:10px;white-space:nowrap}.rv-rate-star{font-size:22px!important;border:0!important;background:transparent!important;padding:0!important;filter:grayscale(1);opacity:.55}.rv-rate-star.on{filter:none;opacity:1}.rv-cloud-empty{padding:10px 0;color:#718096}html[data-theme="dark"] .rv-cloud{border-color:#465068}html[data-theme="dark"] .rv-cloud button{background:#263247;color:#e2e8f0;border-color:#465068}';document.head.appendChild(_rvCss);
+    const _rvCss=document.createElement('style');_rvCss.textContent='.rv-average{font-size:13px;margin:0 0 4px;color:#b45309;cursor:pointer }.rv-average small{margin-left:5px;color:#718096}.rv-average .empty{filter:grayscale(1);opacity:.28}.rv-average .half{position:relative;display:inline-block;color:transparent!important;filter:none!important;opacity:1!important}.rv-average .half:before,.rv-average .half:after{content:"🍓";position:absolute;inset:0;white-space:nowrap}.rv-average .half:before{clip-path:inset(0 50% 0 0)}.rv-average .half:after{clip-path:inset(0 0 0 50%);filter:grayscale(1);opacity:.28}.rv-cloud{margin:14px 0;padding:12px;border:1px solid #d9e1ec;border-radius:12px}.rv-cloud-head,.rv-cloud-meta,.rv-cloud-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.rv-cloud-head{justify-content:space-between}.rv-cloud button{cursor:pointer;border:1px solid #cbd5e1;border-radius:8px;padding:5px 9px;background:#f8fafc;color:#334155}.rv-cloud-item{padding:10px 0;border-bottom:1px solid #e2e8f0}.rv-cloud-meta{font-size:12px;color:#64748b}.rv-cloud-meta time{margin-left:auto}.rv-cloud-body{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}.rv-cloud-media{display:flex;gap:8px;flex-wrap:wrap}.rv-cloud-media img,.rv-cloud-media video{max-width:130px;max-height:110px;border-radius:8px;object-fit:cover}.rv-cloud-actions{margin-top:7px}.rv-rate{padding-top:12px}.rv-rate-stars{display:flex;align-items:center;gap:5px;margin:5px 0}.rv-rate-stars .rv-cloud-add{margin-left:10px;white-space:nowrap}.rv-rate-star{font-size:22px!important;border:0!important;background:transparent!important;padding:0!important;filter:grayscale(1);opacity:.55}.rv-rate-star.on{filter:none;opacity:1}.rv-cloud-empty{padding:10px 0;color:#718096}html[data-theme="dark"] .rv-cloud{border-color:#465068}html[data-theme="dark"] .rv-cloud button{background:#263247;color:#e2e8f0;border-color:#465068}';document.head.appendChild(_rvCss);
     setTimeout(()=>rvLoadRatings(false),1200);
 
     // ===== Reviews: «notes» are now a history of reviews (who added + their feedback). Stored inside `desc` as readable blocks:
