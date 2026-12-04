@@ -5852,6 +5852,15 @@
         return out;
     }
     function applySearch() {
+        // If the last untyped card receives a type, the "no type" filter has no matches anymore.
+        // Clear every filter automatically so the full card list becomes visible again.
+        if (flt.types.includes('__none__') && !places.some(p => !(p.types || []).length)) {
+            selectedOnlyFilter = false;
+            flt = { countries: [], types: [], tMin: '', tMax: '', dMin: '', dMax: '' };
+            saveFilter();
+            const modal = document.getElementById('filterModal');
+            if (modal && modal.classList.contains('open')) renderFilter();
+        }
         const m = matchIdx();
         const set = m ? new Set(m) : null;
         const rows = document.getElementById('placesTable').children;
