@@ -2826,7 +2826,7 @@
                         ${rvAverageHtml(p)}
                         <div class="name-row">${link}</div>
                         <div class="cell-near">${nearHtml(p)}</div>
-                        <div class="cell-types">${(p.types || []).map(id => { const t = typeById(id); return t ? `<span class="tchip-s">${typeLabelHtml(t)}</span>` : ''; }).join('')}${reviewsToggleHtml(p)}</div>
+                        <div class="cell-types">${(p.types || []).map(id => { const t = typeById(id); return t ? `<span class="tchip-s">${typeLabelHtml(t)}</span>` : ''; }).join('')}</div>
                     </div>
                     <div class="c-reviews">${_rvOpen.has(p.id) ? reviewsHtml(p) : ''}</div>
                 </div>`;
@@ -5932,7 +5932,7 @@
         _rvRatings=sums;_rvMyRatings=mine;_rvRatingsLoaded=true;if(typeof render==='function')render();
         }catch(e){console.warn('Ratings load failed',e);}
     }
-    function rvAverageHtml(p){const a=_rvRatings.get(String(p.id));if(!a)return '<div class="rv-average">☆☆☆☆☆ <small>—</small></div>';const n=Math.round(a.sum/a.count);return '<div class="rv-average" title="'+(a.sum/a.count).toFixed(1)+' / 5">'+Array.from({length:5},(_,i)=>'<span class="'+(i<n?'full':'empty')+'">🍓</span>').join('')+' <small>'+(a.sum/a.count).toFixed(1)+'</small></div>';}
+    function rvAverageHtml(p){const a=_rvRatings.get(String(p.id));if(!a)return '<div class="rv-average">☆☆☆☆☆ <small>— - 0</small></div>';const n=Math.round(a.sum/a.count);return '<div class="rv-average" title="'+(a.sum/a.count).toFixed(1)+' / 5">'+Array.from({length:5},(_,i)=>'<span class="'+(i<n?'full':'empty')+'">🍓</span>').join('')+' <small>'+(a.sum/a.count).toFixed(1)+' - '+a.count+'</small></div>';}
     async function rvLoadPlace(pid,force){
         const c=window.SANMARYNA_SUPABASE;if(!c)return[];if(!force&&_rvCloudCache.has(String(pid)))return _rvCloudCache.get(String(pid));
         const q=await c.from('sanmaryna_reviews').select('id,place_id,user_id,author_name,body,created_at').eq('place_id',String(pid)).order('created_at',{ascending:false});if(q.error)throw q.error;
