@@ -3940,16 +3940,14 @@
     function insertIndexFor(np) {
         const c = parseCoords(np.coords);
         if (!c || !places.length) return places.length;
-        const dist = p => { const q = parseCoords(p.coords); return q ? haversine(c, q) : Infinity; };
+        const dist = p => Infinity; // Placement is finalized after OSRM returns actual driving distances.
         let best = -1, bd = Infinity;
         if (np.near) {
             const key = normText(np.near);
             places.forEach((p, i) => { if (p.near && normText(p.near) === key) { const d = dist(p); if (d < bd) { bd = d; best = i; } } });
             if (best >= 0) return best + 1;
         }
-        bd = Infinity;
-        places.forEach((p, i) => { const d = dist(p); if (d < bd) { bd = d; best = i; } });
-        return (best >= 0 && bd <= 25000) ? best + 1 : places.length;
+        return places.length; // Never place a new card using straight-line distance.
     }
     // Старий звук скасування — хруст зламаної сухої гілки (синтез; тепер запасний): різкий тріск, «тіло» дерева, кілька дрібних тріщин-осколків і глухий поштовх
     function playSnapSynth() {
@@ -4257,7 +4255,12 @@
             const at = insertIndexFor(data);
             places.splice(at, 0, data);
             data._at = at;
-            if (sortMode === 'manual') orderByDistance(); // Distance mode: place the new card in GPS-nearest order
+            // Recalculate from the current GPS/last known position; the new card is sorted only after OSRM returns road distances.
+            refreshDrive().then(() => {
+                if (sortMode === 'manual') orderByDistance();
+                else reorderAuto();
+                sync();
+            }).catch(() => {});
         }
         sync();
         const cloudCard = { ...data, _wasNew: !old, _previousMedia: old ? [...(old.media || [])] : [] };
@@ -5977,11 +5980,7 @@
     // ===== Висота над рівнем моря для кожної картки (Open-Meteo, один раз на місце; зберігається в браузері) =====
     function elevCache() { try { return JSON.parse(localStorage.getItem('mymaps_elev') || '{}'); } catch (e) { return {}; } }
     function elevOf(p) { const e = elevCache()[p.id]; return (e && e.c === p.coords && Number.isFinite(e.e)) ? e.e : null; }
-    function distText(p) {                                    // straight-line distance from the current place (GPS or the last known position)
-        let ref = null; try { ref = sortRef(); } catch (e) { }
-        const c = parseCoords(p.coords); if (!ref || !c) return '';
-        return fmtDist(haversine(ref, c));
-    }
+    function distText(p) { return ''; } // No straight-line fallback: only verified road distance is displayed.
     function fmtDist(m) { return m < 1000 ? Math.round(m < 100 ? m : m / 10) * (m < 100 ? 1 : 10) + ' m' : (m < 10000 ? (m / 1000).toFixed(1) : Math.round(m / 1000)) + ' km'; }
     // Card line: 📍 town · (modern alloy wheel) distance · ⛰ height. Every unit is "no-wrap": an icon is never separated from its number —
     // when the line is too narrow the whole unit (icon + number) moves to the next line.
@@ -6195,15 +6194,15 @@
     }, true);
 
     // ===== Travel time by car from the current place (OSRM table, one request for all cards; estimate if offline) =====
-    const DRIVE_KEY = 'mymaps_drive', TABLE_SERVERS = ['https://routing.openstreetmap.de/routed-car/table/v1/driving/', 'https://router.project-osrm.org/table/v1/driving/'];
+    const DRIVE_KEY = 'mymaps_drive_v2', TABLE_SERVERS = ['https://routing.openstreetmap.de/routed-car/table/v1/driving/', 'https://router.project-osrm.org/table/v1/driving/'];
     let driveMap = new Map(), driveDist = new Map(), driveEst = new Set(), driveOrigin = null, driveAt = 0, driveBusy = false, driveFailAt = 0;
     try { const c = JSON.parse(localStorage.getItem(DRIVE_KEY) || 'null'); if (c && c.o && c.d) { driveOrigin = c.o; driveAt = c.t || 0; Object.entries(c.d).forEach(([k, v]) => driveMap.set(k, v)); if (c.m) Object.entries(c.m).forEach(([k, v]) => driveDist.set(k, v)); } } catch (e) { }
     function fmtDrive(sec) { const m = Math.max(1, Math.round(sec / 60)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''); }
     function driveText(p) {
-        const sec = driveMap.get(p.id); if (sec == null) return '';
+        const sec = driveMap.get(p.id); if (sec == null || driveEst.has(p.id)) return '';
         let ref = null; try { ref = sortRef(); } catch (e) { }
         if (ref && driveOrigin && haversine(ref, driveOrigin) > 5000) return '';              // numbers are for another place: wait for the fresh ones
-        return (driveEst.has(p.id) ? '≈ ' : '') + fmtDrive(sec);
+        if (driveEst.has(p.id)) return ''; return fmtDrive(sec);
     }
     function roadText(p) {                                    // distance BY ROAD (from the same routing answer as the drive time); '' when it is not known / only estimated
         const m = driveDist.get(p.id); if (m == null || driveEst.has(p.id) || !driveMap.has(p.id)) return '';
@@ -6233,11 +6232,7 @@
             try { localStorage.setItem(DRIVE_KEY, JSON.stringify({ o: driveOrigin, t: driveAt, d: Object.fromEntries(nm), m: Object.fromEntries(nd) })); } catch (e) { }
         } catch (e) {
             driveFailAt = Date.now();
-            if (moved || !driveMap.size) {                                                  // offline: a rough estimate (straight line × 1.4 at 50 km/h), marked with ≈
-                driveMap = new Map(); driveDist = new Map(); driveEst.clear();
-                pts.forEach(x => { driveMap.set(x.p.id, haversine(ref, x.c) * 1.4 / (50 / 3.6)); driveEst.add(x.p.id); });
-                driveOrigin = ref.slice();
-            }
+            // No estimate on routing failure. Keep only previously cached real road results for their original origin.
         } finally {
             driveBusy = false; try { refreshDistances(); } catch (e) { }
             // Initial ordering is performed exactly once in init(), after road distances are ready.
@@ -8210,7 +8205,7 @@
     function sortDist(p, c, ref) {                           // the number the card shows: distance by road when known, else straight line
         const m = driveDist.get(p.id);
         if (m != null && !driveEst.has(p.id) && driveMap.has(p.id) && (!driveOrigin || haversine(ref, driveOrigin) <= 5000)) return m;
-        return haversine(ref, c);
+        return Infinity; // Unknown road distance is not used for sorting.
     }
     function reorderAuto() {                                 // впорядковує places у пам'яті; true — якщо порядок змінився
         if (!places.length) return false;
