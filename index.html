@@ -4280,7 +4280,7 @@
         if (data._at !== undefined) { delete data._at; const at = places.indexOf(data); setTimeout(() => flashRow(at), 120); }
     }
 
-    function handleEdit(i) {
+    function handleEdit(i, keepCardView) {
         finishPendingClose();
         const p = places[i];
         if (p && !canEditCard(p)) { toast('Only the owner of the card and Alex can edit it'); return; }
@@ -4297,10 +4297,12 @@
         currentEditMedia = [...(p.media || [])];
         renderMediaEdit();
         removePendingMarker();
-        if (typeof closeCardView === 'function') closeCardView();
-        closeMobileMap();
-        toggleMobileForm(true);
-        fxForm();
+        if (!keepCardView) {
+            if (typeof closeCardView === 'function') closeCardView();
+            closeMobileMap();
+            toggleMobileForm(true);
+            fxForm();
+        }
     }
 
     // Every field of the card form has its own «✕» that erases only this field (it appears when the field is not empty)
@@ -4632,6 +4634,7 @@
         const i = places.findIndex(x => x.id === cvId), p = places[i];
         if (!p) { closeCardView(); return; }
         const can = canEditCard(p);
+        const editing = cvEdit && window.innerWidth > 700;
         const media = p.media || [], n = media.length;
         if (cvMedia >= n) cvMedia = Math.max(0, n - 1);
         const m = media[cvMedia] || {};
@@ -4641,7 +4644,9 @@
             `<span class="cv-count">${cvMedia + 1} / ${n}</span>` +
             (n > 1 ? `<button type="button" class="cv-nav l" data-d="-1" aria-label="Previous photo">‹</button><button type="button" class="cv-nav r" data-d="1" aria-label="Next photo">›</button>` : '');
         const url = safeUrl(p.gmapsUrl);
-        const chips = (p.types || []).map(id => { const t = typeById(id); return t ? `<span class="tchip-s">${typeLabelHtml(t)}</span>` : ''; }).join('');
+        const chips = editing
+            ? typeDefs.map(t => `<button type="button" data-t="${esc(t.id)}" class="${cvTypes.includes(t.id) ? 'on' : ''}">${typeLabelHtml(t)}</button>`).join('')
+            : (p.types || []).map(id => { const t = typeById(id); return t ? `<span class="tchip-s">${typeLabelHtml(t)}</span>` : ''; }).join('');
         let el = document.getElementById('cardView');
         if (!el) { el = document.createElement('div'); el.id = 'cardView'; document.body.appendChild(el); }
         const scroll = (el.querySelector('.cv-body') || {}).scrollTop || 0;
@@ -4651,21 +4656,23 @@
               `<div class="cv-head">${url ? `<a href="${esc(url)}" target="_blank" rel="noopener" class="gm-chain-link" title="Google Maps">🔗</a>` : ''}<h2 class="cv-title">${esc(p.name)}</h2></div>` +
               `<div class="cv-near">${nearHtml(p)}</div>` +
               `<div class="cv-types">${chips}</div>` +
-              `<label class="cv-lbl" for="cvName">Name</label><input class="cv-in" id="cvName" type="text" value="${esc(p.name)}" readonly>` +
-              `<label class="cv-lbl" for="cvCoords">Coordinates</label><input class="cv-in" id="cvCoords" type="text" value="${esc(p.coords)}" readonly>` +
-              `<label class="cv-lbl" for="cvUrl">Google Maps link</label><input class="cv-in" id="cvUrl" type="text" value="${esc(p.gmapsUrl || '')}" readonly placeholder="—">` +
-              `<label class="cv-lbl">Country</label><input class="cv-in" type="text" value="${esc(p.country || '')}" readonly>` +
-              `<a class="cv-open" href="${esc(gUrl(p))}" target="_blank" rel="noopener">📍 Open in Google Maps</a>` +
-              '' +
+              `<label class="cv-lbl" for="cvName">Name</label><input class="cv-in" id="cvName" type="text" value="${esc(p.name)}" ${editing ? '' : 'readonly'}>` +
+              `<label class="cv-lbl" for="cvCoords">Coordinates</label><input class="cv-in" id="cvCoords" type="text" value="${esc(p.coords)}" ${editing ? '' : 'readonly'}>` +
+              `<label class="cv-lbl" for="cvUrl">Google Maps link</label><input class="cv-in" id="cvUrl" type="text" value="${esc(p.gmapsUrl || '')}" ${editing ? '' : 'readonly'} placeholder="—">` +
+              `<label class="cv-lbl" for="cvCountry">Country</label><input class="cv-in" id="cvCountry" type="text" value="${esc(p.country || '')}" ${editing ? '' : 'readonly'}>` +
+              (editing ? '<div class="cv-note">Select or deselect place types above, then save your changes.</div>' : `<a class="cv-open" href="${esc(gUrl(p))}" target="_blank" rel="noopener">📍 Open in Google Maps</a>`) +
               `<div class="cv-sec">Reviews</div><div id="rvCloudMount">Loading shared reviews…</div>` +
               (p.owner ? `<div class="cv-note">Owner: ${esc(p.owner)}</div>` : '') +
               (can ? '' : '<div class="cv-note">View only: you can add your own reviews. A card is edited by its owner and by Alex.</div>') +
             `</div>` +
             `<div class="cv-bar">` +
-              (can ? '<button type="button" class="cv-del" aria-label="Delete" title="Delete">🗑</button><button type="button" class="cv-edit">✎ Edit</button><button type="button" class="cv-close" aria-label="Close" title="Close">✕</button>' : '<button type="button" class="cv-close" aria-label="Close" title="Close">✕</button>') +
+              (editing
+                ? '<button type="button" class="cv-cancel">Cancel</button><button type="button" class="cv-save">Save</button>'
+                : (can ? '<button type="button" class="cv-del" aria-label="Delete" title="Delete">🗑</button><button type="button" class="cv-edit">✎ Edit</button><button type="button" class="cv-close" aria-label="Close" title="Close">✕</button>' : '<button type="button" class="cv-close" aria-label="Close" title="Close">✕</button>')) +
             `</div>`;
         const body = el.querySelector('.cv-body'); if (body) body.scrollTop = scroll;
         const v = el.querySelector('.cv-photo video'); if (v) v.addEventListener('click', e => e.stopPropagation());
+        if (editing) el.querySelectorAll('#cvName,#cvCoords,#cvUrl,#cvCountry').forEach(inp => inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); cvSave(); } }));
         cvFitHeight();
         rvRenderCardSection(p.id);
     }
@@ -4721,15 +4728,23 @@
     function cvStep(d) { const p = places.find(x => x.id === cvId); if (!p || !p.media || p.media.length < 2) return; cvMedia = (cvMedia + d + p.media.length) % p.media.length; renderCardView(); }
     async function cvSave() {
         const i = places.findIndex(x => x.id === cvId); if (i < 0) return;
-        const name = document.getElementById('cvName').value.trim(), coords = document.getElementById('cvCoords').value.trim(), url = document.getElementById('cvUrl').value.trim();
+        const name = document.getElementById('cvName').value.trim();
+        const coords = document.getElementById('cvCoords').value.trim();
+        const url = document.getElementById('cvUrl').value.trim();
+        const country = document.getElementById('cvCountry').value.trim();
         if (!name) { toast('The name is empty'); return; }
         if (!parseCoordsDetailed(coords)) { toast('Coordinates are not recognized'); return; }
-        handleEdit(i);                                        // the proven save pipeline: fill the form, then save it (checks, country, town, duplicates…)
-        currentEditMedia = [...cvMediaEdit];                  // photos edited on the card
-        document.getElementById('placeName').value = name; document.getElementById('placeCoords').value = coords; document.getElementById('placeGmapsUrl').value = url;
+        if (!_sbCardAccessUserId || !canEditCard(places[i])) { toast('You do not have permission to edit this card'); return; }
+        // Reuse the existing validated Supabase save pipeline, but keep the expanded card open in place.
+        handleEdit(i, true);
+        document.getElementById('placeName').value = name;
+        document.getElementById('placeCoords').value = coords;
+        document.getElementById('placeGmapsUrl').value = url;
+        document.getElementById('placeCountry').value = country;
         formTypes = [...cvTypes];
+        currentEditMedia = [...cvMediaEdit];
         handleSave();
-        if (document.body.classList.contains('form-open') && document.getElementById('editIndex').value !== '') { try { closeFormDissolve(); } catch (e) { } toast('Could not save — check the name, coordinates and the link'); return; }
+        if (document.getElementById('editIndex').value !== '') return; // validation or permission check stopped the save
         cvEdit = false; cvMediaEdit = []; cvMedia = 0; renderCardView();
     }
     document.addEventListener('click', e => {
@@ -4740,11 +4755,18 @@
             const nav = t.closest('.cv-nav'); if (nav) { cvStep(Number(nav.dataset.d)); return; }
             if (t.closest('.cv-zoom')) { const i = places.findIndex(x => x.id === cvId); if (i >= 0) openGallery(i, cvMedia); return; }
             if (t.closest('.cv-photo img')) { const i = places.findIndex(x => x.id === cvId); if (i >= 0) openGallery(i, cvMedia); return; }
-            if (t.closest('.cv-edit')) { const i = places.findIndex(x => x.id === cvId); if (i >= 0) handleEdit(i); return; }
-            if (t.closest('.cv-cancel')) { cvEdit = false; cvMediaEdit = []; cvMedia = 0; renderCardView(); return; }
+            if (t.closest('.cv-edit')) {
+                const i = places.findIndex(x => x.id === cvId);
+                if (i >= 0) {
+                    if (window.innerWidth > 700) { cvEdit = true; cvMediaEdit = [...(places[i].media || [])]; cvTypes = [...(places[i].types || [])]; renderCardView(); const name = document.getElementById('cvName'); if (name) name.focus({ preventScroll: true }); }
+                    else handleEdit(i);
+                }
+                return;
+            }
+            if (t.closest('.cv-cancel')) { cvEdit = false; cvMediaEdit = []; cvMedia = 0; cvTypes = [...((places.find(x => x.id === cvId) || {}).types || [])]; renderCardView(); return; }
             if (t.closest('.cv-save')) { cvSave(); return; }
             if (t.closest('.cv-del')) { (async () => { const i = places.findIndex(x => x.id === cvId); if (i < 0) return; await handleDelete(i); if (!places.some(x => x.id === cvId)) closeCardView(); })(); return; }
-            const tb = t.closest('.cv-types button[data-t]'); if (tb) { const id = tb.dataset.t; cvTypes = cvTypes.includes(id) ? cvTypes.filter(x => x !== id) : [...cvTypes, id]; renderCardView(); return; }
+            const tb = t.closest('.cv-types button[data-t]'); if (tb) { const id = tb.dataset.t; cvTypes = cvTypes.includes(id) ? cvTypes.filter(x => x !== id) : [...cvTypes, id]; tb.classList.toggle('on', cvTypes.includes(id)); return; }
             return;
         }
         // a tap on the card itself opens it (not on the checkbox column, the photo, the map link, the reviews)
