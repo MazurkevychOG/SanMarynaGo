@@ -2352,7 +2352,7 @@
 </div>
 <div id="settingsPage" class="settings-page" role="dialog" aria-label="Settings">
     <div class="settings-box">
-        <div class="settings-bar"><span class="settings-gear" aria-hidden="true">⚙</span><span class="settings-commit">Коміт ea48e25</span><button type="button" class="settings-close" onclick="closeSettings()" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+        <div class="settings-bar"><span class="settings-gear" aria-hidden="true">⚙</span><span class="settings-commit">ver. ea48e25</span><button type="button" class="settings-close" onclick="closeSettings()" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
         <div class="settings-section">
             <div class="set-duo">
                 <button type="button" class="set-btn" onclick="openShare()">🔗 Share</button>
@@ -5331,7 +5331,7 @@
         const key = 'smg_latest_index_commit';
         try {
             const cached = localStorage.getItem(key);
-            if (cached) el.textContent = 'Коміт ' + cached;
+            if (cached) el.textContent = 'ver. ' + cached;
         } catch (e) {}
         try {
             const response = await fetch('https://api.github.com/repos/MazurkevychOG/SanMarynaGo/commits?path=index.html&per_page=1', {
@@ -5343,7 +5343,7 @@
             const sha = commits && commits[0] && commits[0].sha;
             if (!sha) throw new Error('Commit SHA unavailable');
             const shortSha = sha.slice(0, 7);
-            el.textContent = 'Коміт ' + shortSha;
+            el.textContent = 'ver. ' + shortSha;
             try { localStorage.setItem(key, shortSha); } catch (e) {}
         } catch (e) {
             console.warn('Could not refresh GitHub commit SHA:', e);
