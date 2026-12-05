@@ -4820,10 +4820,8 @@
         }
         sync();
     }
-    function clearSelection() {                                                              // скинути ВСЕ вибране (разом із тим, що приховане пошуком чи фільтром)
-        if (!places.some(p => p.selected)) return;
-        places.forEach(p => { p.selected = false; });
-        persistSelection(); refreshSelectionUI(); if (selectedOnlyFilter) applySearch();
+    function clearSelection() {                                                              // кнопка над картками: повне скидання вибору, фільтрів і сортування
+        resetBrowseState(false);
     }
     function syncMainToggle() {                                                              // кнопка «скинути вибір» активна лише коли щось вибрано
         const b = document.getElementById('clearSel');
@@ -6844,12 +6842,38 @@
         togglePlace(i);
         toast(on ? '✔ Selected: ' + p.name : '✖ Removed: ' + p.name);
     }
-    function resetAllPoints() {
+    function resetBrowseState(resetTracks) {
         const had = places.some(p => p.selected);
-        const closedTrips = window.trkResetViews ? window.trkResetViews() : 0;       // opened recorded trips are reset too
-        shownNames.clear();
-        if (had) { places.forEach(p => { p.selected = false; }); persistSelection(); refreshSelectionUI(); toast('⟲ All points reset'); }
-        else { updateMapMarkers(); toast(closedTrips ? (closedTrips > 1 ? closedTrips + ' tracks closed' : 'Track closed') : 'No points selected'); }
+        const hadFilter = !!(selectedOnlyFilter || flt.countries.length || flt.types.length ||
+            flt.tMin !== '' || flt.tMax !== '' || flt.dMin !== '' || flt.dMax !== '');
+        const previousSortMode = sortMode;
+        places.forEach(p => { p.selected = false; });
+        selectedOnlyFilter = false;
+        flt = { countries: [], types: [], tMin: '', tMax: '', dMin: '', dMax: '' };
+        try { localStorage.removeItem('mymaps_filter'); } catch (e) { }
+        try { localStorage.setItem(SORT_KEY, 'manual'); } catch (e) { }
+        sortMode = 'manual';
+        _defaultPending = true; _defaultRef = null;
+        if (previousSortMode !== 'manual') sbActivityLog('setting_changed', { setting: 'sort_mode', value: 'manual', source: 'reset' }, 'change');
+        if (resetTracks) {
+            if (window.trkResetViews) window.trkResetViews();
+            shownNames.clear();
+        }
+        persistSelection();
+        saveFilter();
+        renderFilter();
+        applySearch();
+        updateFilterInfo();
+        // Повернути стандартний порядок: найближчі за автомобільним маршрутом угорі.
+        if (!orderByDistance()) scheduleDefaultBuild();
+        else { _defaultPending = false; sync(); }
+        renderSortChips();
+        refreshSelectionUI();
+        try { updateMapMarkers(); } catch (e) { }
+        toast('⟲ Вибір, фільтри та сортування скинуто');
+    }
+    function resetAllPoints() {
+        resetBrowseState(true);
     }
     function addFilterControl() {                            // funnel (filter) and arrows (sort) on the map: they open the same window as on the main screen
         const Ctl = L.Control.extend({
