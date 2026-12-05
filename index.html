@@ -4642,7 +4642,6 @@
         const chips = (p.types || []).map(id => { const t = typeById(id); return t ? `<span class="tchip-s">${typeLabelHtml(t)}</span>` : ''; }).join('');
         let el = document.getElementById('cardView');
         if (!el) { el = document.createElement('div'); el.id = 'cardView'; document.body.appendChild(el); }
-        const keep = { name: (document.getElementById('cvName') || {}).value, coords: (document.getElementById('cvCoords') || {}).value, url: (document.getElementById('cvUrl') || {}).value };
         const scroll = (el.querySelector('.cv-body') || {}).scrollTop || 0;
         el.innerHTML =
             `<div class="cv-photo">${photo}</div>` +
@@ -4650,9 +4649,9 @@
               `<div class="cv-head">${url ? `<a href="${esc(url)}" target="_blank" rel="noopener" class="gm-chain-link" title="Google Maps">🔗</a>` : ''}<h2 class="cv-title">${esc(p.name)}</h2></div>` +
               `<div class="cv-near">${nearHtml(p)}</div>` +
               `<div class="cv-types">${chips}</div>` +
-              `<label class="cv-lbl" for="cvName">Name</label>${cvFld('<input class="cv-in" id="cvName" type="text" value="' + esc(p.name) + '" readonly + '>', editing)}` +
-              `<label class="cv-lbl" for="cvCoords">Coordinates</label>${cvFld('<input class="cv-in" id="cvCoords" type="text" value="' + esc(p.coords) + '" readonly + '>', editing)}` +
-              `<label class="cv-lbl" for="cvUrl">Google Maps link</label>${cvFld('<input class="cv-in" id="cvUrl" type="text" value="' + esc(p.gmapsUrl || '') + '" readonly placeholder="—">', editing)}` +
+              `<label class="cv-lbl" for="cvName">Name</label><input class="cv-in" id="cvName" type="text" value="${esc(p.name)}" readonly>` +
+              `<label class="cv-lbl" for="cvCoords">Coordinates</label><input class="cv-in" id="cvCoords" type="text" value="${esc(p.coords)}" readonly>` +
+              `<label class="cv-lbl" for="cvUrl">Google Maps link</label><input class="cv-in" id="cvUrl" type="text" value="${esc(p.gmapsUrl || '')}" readonly placeholder="—">` +
               `<label class="cv-lbl">Country</label><input class="cv-in" type="text" value="${esc(p.country || '')}" readonly>` +
               `<a class="cv-open" href="${esc(gUrl(p))}" target="_blank" rel="noopener">📍 Open in Google Maps</a>` +
               '' +
