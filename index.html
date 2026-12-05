@@ -42,9 +42,11 @@
             body.form-open .form-container { display: flex; }
             /* Карта займає все вільне місце; коли відкрита форма — ділять висоту (форма прокручується) */
             .sidebar-inner { flex: 0 1 auto; }
-            body.form-open .sidebar-inner { flex: 1 1 60%; min-height: 0; }
+            body.form-open .sidebar-inner { flex: 1 1 100%; min-height: 0; }
             #albaniaMap { flex: 1 1 0; height: auto; min-height: 220px; }
-            body.form-open #albaniaMap { flex: 0 0 36%; }
+            /* На ПК форма редагування займає праву панель повністю — на місці відкритої картки */
+            body.form-open #albaniaMap { display: none !important; }
+            body.form-open .form-container { display: flex; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-bottom: 18px; }
         }
         .input-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
         .input-wrapper { display: flex; flex-direction: column; gap: 4px; }
