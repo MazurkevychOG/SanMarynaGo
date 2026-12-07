@@ -8848,14 +8848,17 @@
         try {
             const { data, error } = await client.auth.signUp({ email, password, options: { data: { display_name: displayName } } });
             if (error) throw error;
-            if (data.session) {
+            if (data.session && data.user) {
+                // Supabase returned an active session: finish registration as a signed-in user.
                 sbAuthSetSession(data.session);
-                await sbAuthLog('sign_up', data.user && data.user.id);
+                await sbAuthLog('sign_up', data.user.id);
                 document.getElementById('sbAuthPassword').value = '';
-                toast('Cloud account created');
+                closeProfile();
+                toast('Account created — you are signed in');
             } else {
-                sbAuthSetStatus('Registration submitted. Check your email and confirm the address, then sign in.');
+                // With email confirmation enabled, Supabase does not issue a session yet.
                 document.getElementById('sbAuthPassword').value = '';
+                sbAuthSetStatus('Registration submitted. Confirm your email address using the link we sent. You can then sign in.');
             }
         } catch (e) {
             sbAuthSetStatus(e.message || 'Registration failed.', true);
