@@ -1414,6 +1414,36 @@
             .list-head .clear-sel-btn { order: 3; margin-left: 8px; }
         }
 
+
+        /* ===== Mobile: вирівнювання назви та імені біля кнопки акаунта ===== */
+        @media (max-width: 700px) {
+            .mobile-header .mh-left {
+                display: flex;
+                flex: 1 1 auto;
+                min-width: 0;
+                align-items: center;
+                justify-content: flex-start;
+                gap: 8px;
+                text-align: left;
+            }
+            .mobile-header .app-brand {
+                align-items: flex-start;
+                justify-content: center;
+                min-width: 0;
+                text-align: left;
+            }
+            .mobile-header .mobile-title,
+            .mobile-header .app-user {
+                display: block;
+                width: 100%;
+                text-align: left;
+            }
+            .mobile-header .app-urow {
+                justify-content: flex-start;
+                width: 100%;
+                text-align: left;
+            }
+        }
 </style>
     <!-- Supabase client: public project URL + Publishable key only. Do NOT put a Secret/service_role key here. -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
