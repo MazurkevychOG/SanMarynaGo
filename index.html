@@ -8965,6 +8965,8 @@
                 places = cat.map(cp => {
                     const lp = localById.get(String(cp.id));
                     if (!lp) return cp;
+                    // A cloud-owned personal card supersedes an obsolete local catalog copy with the same ID.
+                    if (lp.source === 'catalog' && cp.source === 'user') return cp;
                     if (lp.dirty) return lp;
                     // Cloud remains authoritative, but reuse matching local Base64 media
                     // copies so previously cached photos remain available offline.
