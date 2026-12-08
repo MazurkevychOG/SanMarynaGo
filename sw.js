@@ -6,7 +6,7 @@
  *  • map tiles and CDN files (Leaflet…): the saved copy first, refreshed in the background.
  *  • the check «is there a new version?» (index.html?_=…) always goes to the network, it is never cached.
  */
-const APP_CACHE = 'smg-app-v3';        // index.html (the program)
+const APP_CACHE = 'smg-app-v4';        // index.html (the program)
 const DATA_CACHE = 'smg-data-v2';      // data, photos, other files of the site
 const TILE_CACHE = 'smg-tiles-v2';     // map tiles (images of other sites)
 const CDN_CACHE = 'smg-cdn-v2';        // scripts / styles of other sites
