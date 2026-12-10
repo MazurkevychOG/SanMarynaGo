@@ -522,9 +522,11 @@
 
 
         /* ===== Серце-штамп (як було), номер без крапок, утримання для перетягування ===== */
-        .stamp-wrap { grid-column: 1 / -1; display: flex; justify-content: center; padding: 6px 0 2px; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+        .stamp-wrap { grid-column: 1 / -1; position: relative; display: flex; justify-content: center; padding: 6px 0 2px; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
         .stamp-wrap img { display: block; width: min(100%, 220px); height: auto; pointer-events: none; -webkit-touch-callout: none; transition: transform .16s ease-out, filter .16s ease-out; }
-        .stamp-wrap.pressed img { transform: scale(1.2); }
+        .stamp-wrap .stamp-hit { position: absolute; left: 50%; top: calc(50% + 2px); width: min(100%, 220px); height: auto; transform: translate(-50%, -50%) scale(1.2); transform-origin: center center; pointer-events: none; z-index: 1; }
+        .stamp-wrap .stamp-hit.hit-green { clip-path: inset(0 50% 0 0); }
+        .stamp-wrap .stamp-hit.hit-red { clip-path: inset(0 0 0 50%); }
         @media (min-width: 701px) {
     .input-grid { grid-template-columns: 1fr 1fr; grid-template-areas: "name desc" "coords heart" "country heart" "url heart" "types heart" "files heart" "media media"; align-items: start; }
         .input-grid > :nth-child(1) { grid-area: name; } .input-grid > :nth-child(2) { grid-area: coords; }
@@ -4570,15 +4572,18 @@
             playSnap();                                                         // скасування — хруст сухої гілки
         }
         pressBusy = true;
-        wrap.classList.remove('hit-green', 'hit-red'); void wrap.offsetWidth;
-        wrap.classList.add('hit-' + zone, 'pressed');
+        const sourceImg = document.getElementById('stampImg');
+        const hitImg = sourceImg.cloneNode(false);
+        hitImg.removeAttribute('id');
+        hitImg.className = 'stamp-hit hit-' + zone;
+        wrap.appendChild(hitImg);
         setTimeout(async () => {
             let near, country;
             if (nearP) {
                 const g = await Promise.race([nearP, new Promise(r => setTimeout(() => r(null), 700))]);
                 if (g) { near = g.near; country = g.country || undefined; }
             }
-            pressBusy = false; wrap.classList.remove('pressed');
+            pressBusy = false; hitImg.remove();
             if (zone === 'green') handleSave({ silent: true, near, country }); else cancelEdit();
         }, PRESS_HOLD);
     }
