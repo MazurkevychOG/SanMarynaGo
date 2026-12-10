@@ -525,8 +525,6 @@
         .stamp-wrap { grid-column: 1 / -1; position: relative; display: flex; justify-content: center; padding: 6px 0 2px; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
         .stamp-wrap img { display: block; width: min(100%, 220px); height: auto; pointer-events: none; -webkit-touch-callout: none; transition: transform .16s ease-out, filter .16s ease-out; }
         .stamp-wrap .stamp-hit { position: absolute; left: 50%; top: calc(50% + 2px); width: min(100%, 220px); height: auto; transform: translate(-50%, -50%) scale(1.2); transform-origin: center center; pointer-events: none; z-index: 1; }
-        .stamp-wrap .stamp-hit.hit-green { clip-path: inset(0 50% 0 0); }
-        .stamp-wrap .stamp-hit.hit-red { clip-path: inset(0 0 0 50%); }
         @media (min-width: 701px) {
     .input-grid { grid-template-columns: 1fr 1fr; grid-template-areas: "name desc" "coords heart" "country heart" "url heart" "types heart" "files heart" "media media"; align-items: start; }
         .input-grid > :nth-child(1) { grid-area: name; } .input-grid > :nth-child(2) { grid-area: coords; }
@@ -4573,9 +4571,29 @@
         }
         pressBusy = true;
         const sourceImg = document.getElementById('stampImg');
-        const hitImg = sourceImg.cloneNode(false);
-        hitImg.removeAttribute('id');
-        hitImg.className = 'stamp-hit hit-' + zone;
+        loadStampData();
+        const hitCanvas = document.createElement('canvas');
+        hitCanvas.width = stampData ? stampData.w : sourceImg.naturalWidth;
+        hitCanvas.height = stampData ? stampData.h : sourceImg.naturalHeight;
+        const hitCtx = hitCanvas.getContext('2d');
+        if (stampData) {
+            const pixels = new Uint8ClampedArray(stampData.d.length);
+            for (let p = 0; p < stampData.d.length; p += 4) {
+                const isGreen = stampData.d[p + 1] > stampData.d[p] + 12;
+                const isRed = stampData.d[p] > stampData.d[p + 1] + 12;
+                if ((zone === 'green' && isGreen) || (zone === 'red' && isRed)) {
+                    pixels[p] = stampData.d[p]; pixels[p + 1] = stampData.d[p + 1];
+                    pixels[p + 2] = stampData.d[p + 2]; pixels[p + 3] = stampData.d[p + 3];
+                }
+            }
+            hitCtx.putImageData(new ImageData(pixels, hitCanvas.width, hitCanvas.height), 0, 0);
+        } else {
+            hitCtx.drawImage(sourceImg, 0, 0, hitCanvas.width, hitCanvas.height);
+        }
+        const hitImg = document.createElement('img');
+        hitImg.className = 'stamp-hit';
+        hitImg.alt = '';
+        hitImg.src = hitCanvas.toDataURL('image/png');
         wrap.appendChild(hitImg);
         setTimeout(async () => {
             let near, country;
