@@ -1449,6 +1449,7 @@
 
 /* Brief visual feedback for confirmation and transfer actions. */
 button.action-success-flash,input.action-success-flash{background-color:#16a34a!important;border-color:#16a34a!important;color:#fff!important;transition:background-color .1s ease,border-color .1s ease,color .1s ease}
+.audio-guide-mark{display:inline-flex;align-items:center;justify-content:center;margin-left:6px;width:19px;height:19px;border-radius:50%;background:#f4c542;color:#263238;border:1px solid rgba(0,0,0,.16);font-family:serif;font-size:16px;line-height:1;vertical-align:middle;flex:0 0 auto}
 </style>
     <!-- Supabase client: public project URL + Publishable key only. Do NOT put a Secret/service_role key here. -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
@@ -2857,7 +2858,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             const canManageCard = canEditCard(p);
             // Є власне посилання Google — відкриваємо його; немає — завжди карта за координатами картки
             // The chain (the card has its own Google link) stands BEFORE the name and is the only active element; the name itself is plain text
-            const link = (url ? `<a href="${esc(url)}" target="_blank" rel="noopener" class="gm-chain-link" title="Google Maps" aria-label="Open the Google Maps link">🔗</a>` : '') + `<span class="place-name-link pn-static">${esc(p.name)}</span>`;
+            const link = (url ? `<a href="${esc(url)}" target="_blank" rel="noopener" class="gm-chain-link" title="Google Maps" aria-label="Open the Google Maps link">🔗</a>` : '') + `<span class="place-name-link pn-static">${esc(p.name)}</span>${p.hasAudioGuide ? '<span class="audio-guide-mark" title="Published audio guide" aria-label="Published audio guide">𝄞</span>' : ''};
 
             row.innerHTML = `
                 ${canManageCard ? '<div class="swipe-actions"><button type="button" class="act act-edit" data-a="edit" title="Edit">✎<span>Edit</span></button><button type="button" class="act act-del" data-a="del" title="Delete">🗑<span>Delete</span></button></div>' : '<div class="swipe-actions" aria-hidden="true"></div>'}
@@ -4727,7 +4728,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         el.innerHTML =
             `<div class="cv-photo">${photo}</div>` +
             `<div class="cv-body">` +
-              `<div class="cv-head">${url ? `<a href="${esc(url)}" target="_blank" rel="noopener" class="gm-chain-link" title="Google Maps">🔗</a>` : ''}<h2 class="cv-title">${esc(p.name)}</h2></div>` +
+              `<div class="cv-head">${url ? `<a href="${esc(url)}" target="_blank" rel="noopener" class="gm-chain-link" title="Google Maps">🔗</a>` : ''}<h2 class="cv-title">${esc(p.name)}${p.hasAudioGuide ? '<span class="audio-guide-mark" title="Published audio guide" aria-label="Published audio guide">𝄞</span>' : ''}</h2></div>` +
               `<div class="cv-near">${nearHtml(p)}</div>` +
               `<div class="cv-types">${chips}</div>` +
               `<label class="cv-lbl" for="cvName">Name</label><input class="cv-in" id="cvName" type="text" value="${esc(p.name)}" ${editing ? '' : 'readonly'}>` +
@@ -7689,6 +7690,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
                 if (playablePointIds.has(String(point.id))) audioGuidePlaceIds.add(String(point.place_id));
             });
             places.forEach(p => { p.hasAudioGuide = audioGuidePlaceIds.has(String(p.id)); });
+            render();
+            if (cvId) { const active = places.find(p => String(p.id) === String(cvId)); if (active) renderCardView(); }
             updateMapMarkers();
         } catch (e) { console.warn('Audio guide map markers unavailable:', e); }
     }
