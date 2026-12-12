@@ -26,56 +26,56 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
 <body>
 <main>
 <header class="row" style="justify-content:space-between">
- <div><h1>Audio Guide Management</h1><div class="muted">Керування GPS-точками та аудіорозповідями SanMarynaGO</div></div>
- <button class="secondary" id="backBtn">← SanMarynaGO</button>
+ <div><h1>Audio Guide Management</h1><div class="muted">Manage GPS points and audio stories in SanMarynaGO</div></div>
+ <button class="secondary" id="backBtn">← Back to SanMarynaGO</button>
 </header>
-<div id="status" role="status">Перевірка адміністративного доступу…</div>
+<div id="status" role="status">Checking administrator access…</div>
 <section id="workspace" class="hidden">
  <div class="panel">
-  <h2>1. Батьківська картка</h2>
-  <div class="row"><div style="flex:1;min-width:240px"><select id="placeSelect"><option value="">Завантаження карток…</option></select></div><button id="loadPlaceBtn">Відкрити аудіогід</button></div>
+  <h2>1. Parent place card</h2>
+  <div class="row"><div style="flex:1;min-width:240px"><select id="placeSelect"><option value="">Loading place cards…</option></select></div><button id="loadPlaceBtn">Open audio guide</button></div>
   <div class="fieldgrid">
-   <div><label class="inline"><input type="checkbox" id="guideEnabled"> Аудіогід опублікований</label></div>
-   <div><label>Мінімальна точність GPS, м</label><input id="minAccuracy" type="number" min="5" max="200" value="30"></div>
+   <div><label class="inline"><input type="checkbox" id="guideEnabled"> Audio guide is published</label></div>
+   <div><label>Minimum GPS accuracy, m</label><input id="minAccuracy" type="number" min="5" max="200" value="30"></div>
   </div>
-  <div class="row" style="margin-top:10px"><button id="saveSettingsBtn">Зберегти налаштування аудіогіда</button><span class="hint">Публікація батьківської картки відкриває доступ до ввімкнених точок.</span></div>
+  <div class="row" style="margin-top:10px"><button id="saveSettingsBtn">Save audio guide settings</button><span class="hint">Publishing the parent place card makes enabled points available.</span></div>
  </div>
  <div class="grid">
   <section class="panel">
-   <h2>2. Точки прослуховування</h2>
-   <div class="row"><button id="newPointBtn">＋ Нова аудіоточка</button><button class="secondary" id="refreshPointsBtn">Оновити список</button></div>
-   <div id="pointsList" class="muted" style="margin-top:10px">Спочатку виберіть батьківську картку.</div>
+   <h2>2. Listening points</h2>
+   <div class="row"><button id="newPointBtn">＋ New audio point</button><button class="secondary" id="refreshPointsBtn">Refresh list</button></div>
+   <div id="pointsList" class="muted" style="margin-top:10px">Select a parent place card first.</div>
   </section>
   <section class="panel">
-   <h2>3. GPS-позиція точки</h2>
-   <p class="hint">Натисніть на карту, щоб встановити координати. Маркер можна перетягувати. Карта не змінює координати батьківської картки.</p>
+   <h2>3. Point GPS location</h2>
+   <p class="hint">Click the map to set the coordinates. You can drag the marker. The map does not change the parent card coordinates.</p>
    <div id="map"></div>
    <div class="fieldgrid">
-    <div><label>Широта</label><input id="latitude" type="number" step="any" placeholder="41.123456"></div>
-    <div><label>Довгота</label><input id="longitude" type="number" step="any" placeholder="19.123456"></div>
+    <div><label>Latitude</label><input id="latitude" type="number" step="any" placeholder="41.123456"></div>
+    <div><label>Longitude</label><input id="longitude" type="number" step="any" placeholder="19.123456"></div>
    </div>
   </section>
  </div>
  <section class="panel">
-  <h2>4. Дані аудіоточки</h2>
+  <h2>4. Audio point details</h2>
   <input type="hidden" id="pointId">
   <div class="fieldgrid">
-   <div><label>Назва точки</label><input id="pointName" maxlength="160" placeholder="Наприклад, Венеційська вежа"></div>
-   <div><label>Радіус автоматичного запуску, м</label><input id="radius" type="number" min="10" max="500" value="30"></div>
+   <div><label>Point name</label><input id="pointName" maxlength="160" placeholder="For example, Venetian Tower"></div>
+   <div><label>Automatic playback radius, m</label><input id="radius" type="number" min="10" max="500" value="30"></div>
   </div>
-  <label>Опис для відвідувача</label><textarea id="description" rows="2" placeholder="Короткий опис місця"></textarea>
-  <div class="row" style="margin-top:10px"><label class="inline"><input type="checkbox" id="pointEnabled"> Точка активна</label><button id="savePointBtn">Зберегти точку</button><button class="secondary" id="clearPointBtn">Очистити форму</button><button class="danger" id="deletePointBtn">Видалити точку й аудіо</button></div>
+  <label>Description for visitors</label><textarea id="description" rows="2" placeholder="Brief description of the place"></textarea>
+  <div class="row" style="margin-top:10px"><label class="inline"><input type="checkbox" id="pointEnabled"> Point is active</label><button id="savePointBtn">Save point</button><button class="secondary" id="clearPointBtn">Clear form</button><button class="danger" id="deletePointBtn">Delete point and audio</button></div>
  </section>
  <section class="panel">
-  <h2>5. Аудіофайли</h2>
-  <p class="hint">Один короткий і один повний запис на точку та мову. Перемикання типу не видаляє й не приховує завантажені записи. Щоб відредагувати аудіо, натисніть «Замінити файл» біля потрібного запису, виберіть новий файл і завантажте його. Попередній файл зберігається, доки новий успішно не завантажиться та не оновляться метадані. Максимальний розмір — 50 MiB.</p>
+  <h2>5. Audio files</h2>
+  <p class="hint">One short and one full recording per point and language. Switching the type does not delete or hide uploaded recordings. To replace audio, click “Replace file” next to the recording, select a new file, and upload it. The previous file is kept until the new file uploads successfully and its metadata is updated. Maximum file size: 50 MiB.</p>
   <div class="fieldgrid">
-   <div><label>Мова (BCP-47)</label><input id="language" value="uk" placeholder="uk, en, sq"></div>
-   <div><label>Тип аудіо</label><select id="audioType"><option value="short">Коротка розповідь — автоматично</option><option value="full">Повна розповідь — вручну</option></select></div>
+   <div><label>Language (BCP-47)</label><input id="language" value="uk" placeholder="uk, en, sq"></div>
+   <div><label>Audio type</label><select id="audioType"><option value="short">Short story — automatic</option><option value="full">Full story — manual</option></select></div>
   </div>
   <label>Аудіофайл</label><input id="audioFile" type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/webm,audio/wav,audio/x-wav,.mp3,.m4a,.aac,.ogg,.webm,.wav">
   <div id="audioFileInfo" class="hint" style="margin-top:6px">Файл не вибрано.</div>
-  <div class="row" style="margin-top:10px"><button id="uploadAudioBtn">Завантажити / замінити аудіо</button><button class="secondary" id="refreshAssetsBtn">Оновити список аудіо</button></div>
+  <div class="row" style="margin-top:10px"><button id="uploadAudioBtn">Завантажити / замінити аудіо</button><button class="secondary" id="refreshAssetsBtn">Refresh list аудіо</button></div>
   <div id="assetsList" style="margin-top:12px" class="muted">Виберіть точку, щоб побачити її аудіофайли.</div>
  </section>
 </section>
@@ -134,7 +134,7 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
   return {latitude:lat,longitude:lng};
  }
  async function loadPlace(){
-  const id=$('placeSelect').value;if(!id)throw Error('Спочатку виберіть батьківську картку.');
+  const id=$('placeSelect').value;if(!id)throw Error('Select a parent place card first.');
   activePlace=places.find(p=>String(p.id)===id);if(!activePlace)throw Error('Картку не знайдено.');
   const {data,error}=await client.from('audio_guide_place_settings').select('*').eq('place_id',id).maybeSingle();
   if(error)throw error;
@@ -153,7 +153,7 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
   if(!activePlace)throw Error('Спочатку виберіть батьківську картку зі списку.');
   const accuracy=Number($('minAccuracy').value);if(!Number.isInteger(accuracy)||accuracy<5||accuracy>200)throw Error('Точність GPS має бути від 5 до 200 м.');
   const {error}=await client.from('audio_guide_place_settings').upsert({place_id:String(activePlace.id),enabled:$('guideEnabled').checked,min_accuracy_m:accuracy,updated_at:new Date().toISOString()},{onConflict:'place_id'});
-  if(error)throw error;say('Налаштування аудіогіда збережено.','ok');
+  if(error)throw error;say('Audio guide settings saved.','ok');
  }
  async function loadPoints(){
   if(!activePlace)return;
@@ -172,7 +172,7 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
   $('deletePointBtn').disabled=true;renderPoints();
  }
  function newPoint(){
-  if(!activePlace){say('Спочатку виберіть батьківську картку.','error');return;}
+  if(!activePlace){say('Select a parent place card first.','error');return;}
   // Preserve the position explicitly selected on the map before opening a new point form.
   const lat=$('latitude').value, lng=$('longitude').value;
   const hasPickedCoords=lat!==''&&lng!==''&&Number.isFinite(Number(lat))&&Number.isFinite(Number(lng));
@@ -186,7 +186,7 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
   }
   $('deletePointBtn').disabled=true;
   $('pointName').focus();
-  say(picked?'Координати вибраної на карті позиції збережено. Вкажіть назву нової аудіоточки.':'Вкажіть назву й координати нової аудіоточки.');
+  say(picked?'The selected map coordinates have been saved. Enter a name for the new audio point.':'Enter a name and coordinates for the new audio point.');
  }
  async function selectPoint(id){
   const p=points.find(x=>x.id===id);if(!p)return;
@@ -196,7 +196,7 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
  }
  async function savePoint(){
   if(!activePlace)throw Error('Виберіть батьківську картку.');
-  const name=$('pointName').value.trim();if(!name)throw Error('Вкажіть назву аудіоточки.');
+  const name=$('pointName').value.trim();if(!name)throw Error('Enter an audio point name.');
   const c=currentCoords(),radius=Number($('radius').value);if(!Number.isInteger(radius)||radius<10||radius>500)throw Error('Радіус має бути від 10 до 500 м.');
   const payload={place_id:String(activePlace.id),name,description:$('description').value.trim()||null,...c,trigger_radius_m:radius,enabled:$('pointEnabled').checked,updated_at:new Date().toISOString()};
   let q;
@@ -227,7 +227,7 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
   if(button.disabled){say('Завантаження вже виконується. Зачекайте завершення.');return;}
   button.disabled=true;
   try{
-  if(!activePlace)throw Error('Спочатку виберіть батьківську картку.');
+  if(!activePlace)throw Error('Select a parent place card first.');
   if(!selectedPoint)throw Error('Спочатку виберіть збережену аудіоточку у списку або збережіть нову.');
   const file=$('audioFile').files[0];if(!file)throw Error('Оберіть аудіофайл для вибраного типу розповіді.');
   say('Підготовка файлу «'+file.name+'» ('+($('audioType').value==='short'?'коротка':'повна')+' розповідь)…');
@@ -241,7 +241,7 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
   say('Завантаження файлу «'+file.name+'» до Supabase Storage…');
   const {error:upErr}=await client.storage.from(BUCKET).upload(path,file,{contentType:mime,upsert:false,cacheControl:'3600'});
   if(upErr)throw upErr;
-  say('Файл завантажено. Збереження запису аудіогіда…');
+  say('File uploaded. Saving audio guide record…');
   let duration=null;
   try{duration=await new Promise(resolve=>{const a=document.createElement('audio');a.preload='metadata';a.onloadedmetadata=()=>{const d=Math.round(a.duration);URL.revokeObjectURL(a.src);resolve(Number.isFinite(d)&&d>0?d:null);};a.onerror=()=>resolve(null);a.src=URL.createObjectURL(file);});}catch(e){}
   const row={point_id:selectedPoint,language,audio_type:type,storage_path:path,mime_type:mime,duration_seconds:duration,enabled:old?old.enabled:false,updated_at:new Date().toISOString()};
@@ -260,18 +260,18 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
   if(error)throw error;assets=data||[];renderAssets();
  }
  function renderAssets(){
-  const rows=list=>list.length?list.map(a=>'<div class="asset"><div><b>'+esc(a.language)+' · '+(a.audio_type==='short'?'Коротке':'Повне')+'</b><div class="hint">'+esc(a.storage_path.split('/').pop())+' · '+(a.duration_seconds?Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'тривалість невідома')+'</div><label class="inline"><input type="checkbox" data-enabled="'+a.id+'" '+(a.enabled?'checked':'')+'> Опубліковано</label></div><div class="row"><button class="secondary" data-edit-audio="'+a.id+'">Замінити файл</button><button class="secondary" data-play="'+a.id+'">Прослухати</button><button class="danger" data-remove="'+a.id+'">Видалити</button></div></div>').join(''):'<div class="hint">Поки немає записів цього типу.</div>';
+  const rows=list=>list.length?list.map(a=>'<div class="asset"><div><b>'+esc(a.language)+' · '+(a.audio_type==='short'?'Short':'Full')+'</b><div class="hint">'+esc(a.storage_path.split('/').pop())+' · '+(a.duration_seconds?Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'тривалість невідома')+'</div><label class="inline"><input type="checkbox" data-enabled="'+a.id+'" '+(a.enabled?'checked':'')+'> Published</label></div><div class="row"><button class="secondary" data-edit-audio="'+a.id+'">Replace file</button><button class="secondary" data-play="'+a.id+'">Play</button><button class="danger" data-remove="'+a.id+'">Delete</button></div></div>').join(''):'<div class="hint">No recordings of this type yet.</div>';
   const shortAssets=assets.filter(a=>a.audio_type==='short');
   const fullAssets=assets.filter(a=>a.audio_type==='full');
   $('assetsList').innerHTML='<section><h3>Короткі розповіді ('+shortAssets.length+')</h3>'+rows(shortAssets)+'</section><section style="margin-top:16px"><h3>Повні розповіді ('+fullAssets.length+')</h3>'+rows(fullAssets)+'</section>';
   $('assetsList').querySelectorAll('[data-edit-audio]').forEach(b=>b.onclick=()=>{const a=assets.find(x=>x.id===b.dataset.editAudio);if(!a)return;$('language').value=a.language;$('audioType').value=a.audio_type;$('audioFile').value='';$('audioFileInfo').textContent='Для заміни виберіть новий файл: '+a.language+' · '+(a.audio_type==='short'?'коротка':'повна')+' розповідь. Поточний файл залишиться, доки новий успішно не збережеться.';$('audioFile').scrollIntoView({behavior:'smooth',block:'center'});say('Обрано заміну: '+a.language+' · '+(a.audio_type==='short'?'коротка':'повна')+'. Виберіть новий файл і натисніть «Завантажити / замінити аудіо».');});
   $('assetsList').querySelectorAll('[data-enabled]').forEach(el=>el.onchange=async()=>{const a=assets.find(x=>x.id===el.dataset.enabled);const {error}=await client.from('audio_guide_content').update({enabled:el.checked,updated_at:new Date().toISOString()}).eq('id',a.id);if(error){el.checked=!el.checked;throw error;}await loadAssets();});
   $('assetsList').querySelectorAll('[data-play]').forEach(b=>b.onclick=async()=>{const a=assets.find(x=>x.id===b.dataset.play);const {data,error}=await client.storage.from(BUCKET).createSignedUrl(a.storage_path,3600);if(error)throw error;let audio=$('audioPreview');if(!audio){audio=document.createElement('audio');audio.id='audioPreview';audio.controls=true;$('assetsList').appendChild(audio);}audio.src=data.signedUrl;await audio.play();});
-  $('assetsList').querySelectorAll('[data-remove]').forEach(b=>b.onclick=async()=>{const a=assets.find(x=>x.id===b.dataset.remove);if(!confirm('Видалити цей аудіофайл і його метадані?'))return;const {error:rm}=await client.storage.from(BUCKET).remove([a.storage_path]);if(rm)throw rm;const {error:del}=await client.from('audio_guide_content').delete().eq('id',a.id);if(del)throw del;await loadAssets();say('Аудіофайл видалено.','ok');});
+  $('assetsList').querySelectorAll('[data-remove]').forEach(b=>b.onclick=async()=>{const a=assets.find(x=>x.id===b.dataset.remove);if(!confirm('Delete цей аудіофайл і його метадані?'))return;const {error:rm}=await client.storage.from(BUCKET).remove([a.storage_path]);if(rm)throw rm;const {error:del}=await client.from('audio_guide_content').delete().eq('id',a.id);if(del)throw del;await loadAssets();say('Audio file deleted.','ok');});
  }
  async function deletePoint(){
   if(!selectedPoint)return;
-  if(!confirm('Видалити точку та всі її аудіофайли? Цю дію не можна скасувати.'))return;
+  if(!confirm('Delete точку та всі її аудіофайли? Цю дію не можна скасувати.'))return;
   const {data,error}=await client.from('audio_guide_content').select('id,storage_path').eq('point_id',selectedPoint);
   if(error)throw error;
   const paths=(data||[]).map(x=>x.storage_path);
