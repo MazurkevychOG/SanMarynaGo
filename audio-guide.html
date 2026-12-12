@@ -197,12 +197,16 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
   const language=$('language').value.trim(),type=$('audioType').value;
   if(!/^[a-z]{2,3}(-[A-Z]{2})?$/.test(language))throw Error('Мова має бути у форматі uk, en або sq.');
   const old=assets.find(a=>a.language===language&&a.audio_type===type);
-  const ext=extFor(file.type,file),path='audio-guide/'+activePlace.id+'/'+selectedPoint+'/'+language+'/'+type+'-'+Date.now()+'.'+ext;
-  const {error:upErr}=await client.storage.from(BUCKET).upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false,cacheControl:'3600'});
+  const ext=extFor(file.type,file);
+  const mime=file.type||({'mp3':'audio/mpeg','m4a':'audio/mp4','aac':'audio/aac','ogg':'audio/ogg','webm':'audio/webm','wav':'audio/wav'}[ext]||'');
+  const allowed=['audio/mpeg','audio/mp4','audio/aac','audio/ogg','audio/webm','audio/wav','audio/x-wav','audio/mp4a-latm'];
+  if(!allowed.includes(mime))throw Error('Не вдалося визначити дозволений аудіоформат. Перейменуйте файл із розширенням MP3, M4A, AAC, OGG, WebM або WAV.');
+  const path='audio-guide/'+activePlace.id+'/'+selectedPoint+'/'+language+'/'+type+'-'+Date.now()+'.'+ext;
+  const {error:upErr}=await client.storage.from(BUCKET).upload(path,file,{contentType:mime,upsert:false,cacheControl:'3600'});
   if(upErr)throw upErr;
   let duration=null;
   try{duration=await new Promise(resolve=>{const a=document.createElement('audio');a.preload='metadata';a.onloadedmetadata=()=>{const d=Math.round(a.duration);URL.revokeObjectURL(a.src);resolve(Number.isFinite(d)&&d>0?d:null);};a.onerror=()=>resolve(null);a.src=URL.createObjectURL(file);});}catch(e){}
-  const row={point_id:selectedPoint,language,audio_type:type,storage_path:path,mime_type:file.type||'audio/mpeg',duration_seconds:duration,enabled:old?old.enabled:false,updated_at:new Date().toISOString()};
+  const row={point_id:selectedPoint,language,audio_type:type,storage_path:path,mime_type:mime,duration_seconds:duration,enabled:old?old.enabled:false,updated_at:new Date().toISOString()};
   const {error:dbErr}=await client.from('audio_guide_content').upsert(row,{onConflict:'point_id,language,audio_type'});
   if(dbErr){await client.storage.from(BUCKET).remove([path]);throw dbErr;}
   if(old?.storage_path&&old.storage_path!==path){
