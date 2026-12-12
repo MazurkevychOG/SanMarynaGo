@@ -1449,7 +1449,7 @@
 
 /* Brief visual feedback for confirmation and transfer actions. */
 button.action-success-flash,input.action-success-flash{background-color:#16a34a!important;border-color:#16a34a!important;color:#fff!important;transition:background-color .1s ease,border-color .1s ease,color .1s ease}
-.audio-guide-mark{display:inline-flex;align-items:center;justify-content:center;margin-left:6px;width:19px;height:19px;border-radius:50%;background:#f4c542;color:#263238;border:1px solid rgba(0,0,0,.16);font-family:serif;font-size:16px;line-height:1;vertical-align:middle;flex:0 0 auto}
+.audio-guide-mark{display:inline-flex;align-items:center;justify-content:center;margin-left:6px;width:19px;height:19px;border-radius:0;background:transparent;color:inherit;border:0;box-shadow:none;font-family:serif;font-size:18px;line-height:1;vertical-align:middle;flex:0 0 auto}
 </style>
     <!-- Supabase client: public project URL + Publishable key only. Do NOT put a Secret/service_role key here. -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
@@ -7707,7 +7707,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     }
     function markerIcon(p, i, sz) {
         const color = p.selected ? '#e74c3c' : '#4285F4';
-        const badge = p.hasAudioGuide ? '<span aria-label="Audio guide" title="Audio guide" style="position:absolute;right:-9px;top:-9px;width:18px;height:18px;border-radius:50%;background:#f4c542;color:#263238;border:2px solid white;box-shadow:0 1px 4px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-family:serif;font-size:15px;line-height:1;font-weight:700">𝄞</span>' : '';
+        const badge = p.hasAudioGuide ? '<span aria-label="Audio guide" title="Audio guide" style="position:absolute;left:50%;top:-22px;transform:translateX(-50%);width:20px;height:20px;background:transparent;color:#fff;border:0;box-shadow:0 1px 3px rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;font-family:serif;font-size:19px;line-height:1;font-weight:700;pointer-events:none">𝄞</span>' : '';
         const pad = p.hasAudioGuide ? 12 : 0;
         return L.divIcon({
             className: '',
