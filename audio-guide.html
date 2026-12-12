@@ -280,7 +280,7 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
   clearForm();await loadPoints();say('Точку та її аудіофайли видалено.','ok');
  }
  async function run(fn){try{await fn();}catch(e){console.error(e);say(e?.message||'Сталася помилка.','error');}}
- function returnToApp(){const ref=document.referrer;try{const u=new URL(ref);if(u.origin===location.origin&&u.pathname.startsWith('/SanMarynaGo/')){history.back();return;}}catch(e){}location.replace('./');}
+ function returnToApp(){if(window.parent!==window){window.parent.postMessage({type:'sanmaryna-close-admin'},location.origin);return;}location.replace('./');}
  $('backBtn').onclick=returnToApp;$('loadPlaceBtn').onclick=()=>run(loadPlace);
  $('saveSettingsBtn').onclick=()=>run(saveSettings);$('newPointBtn').onclick=newPoint;
  $('refreshPointsBtn').onclick=()=>run(loadPoints);$('savePointBtn').onclick=()=>run(savePoint);
