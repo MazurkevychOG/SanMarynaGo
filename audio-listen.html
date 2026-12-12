@@ -77,7 +77,8 @@ audio{width:100%;margin-top:10px}.toolbar{display:flex;gap:10px;align-items:cent
    await audio.play();say('Відтворюється: '+p.name);
   }catch(e){console.error(e);say('Не вдалося відтворити аудіо: '+(e.message||e),true);}
  }
- $('place').onchange=render;$('language').onchange=render;$('back').onclick=()=>location.href='./';
+ function returnToApp(){const ref=document.referrer;try{const u=new URL(ref);if(u.origin===location.origin&&u.pathname.startsWith('/SanMarynaGo/')){history.back();return;}}catch(e){}location.replace('./');}
+ $('place').onchange=render;$('language').onchange=render;$('back').onclick=returnToApp;
  try{initMap();load().catch(e=>{console.error(e);say('Помилка завантаження аудіогіда: '+e.message,true);});}catch(e){say(e.message,true);}
 })();
 </script></body></html>
