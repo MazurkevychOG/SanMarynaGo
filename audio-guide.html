@@ -193,8 +193,6 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
   if(!selectedPoint)throw Error('Спочатку збережіть аудіоточку.');
   const file=$('audioFile').files[0];if(!file)throw Error('Оберіть аудіофайл.');
   if(file.size>52428800)throw Error('Файл перевищує ліміт 50 MiB.');
-  const allowed=['audio/mpeg','audio/mp4','audio/aac','audio/ogg','audio/webm','audio/wav','audio/x-wav','audio/mp4a-latm'];
-  if(file.type&&!allowed.includes(file.type))throw Error('Цей формат аудіо не дозволений. Використайте MP3, M4A, AAC, OGG, WebM або WAV.');
   const language=$('language').value.trim(),type=$('audioType').value;
   if(!/^[a-z]{2,3}(-[A-Z]{2})?$/.test(language))throw Error('Мова має бути у форматі uk, en або sq.');
   const old=assets.find(a=>a.language===language&&a.audio_type===type);
