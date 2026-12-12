@@ -299,7 +299,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
 
 <script>
 (() => {
-  const actionWords = /\\b(save|saved|upload|uploaded|download|downloaded|import|imported|export|exported|publish|published|confirm|confirmed|submit|submitted|update|updated|create|created|add|added|done|ok|send|sent)\\b|зберег|завантаж|імпорт|експорт|підтверд|створ|онов|додати|відправ|готов/i;
+  const actionWords = /\b(save|saved|upload|uploaded|download|downloaded|import|imported|export|exported|publish|published|confirm|confirmed|submit|submitted|update|updated|create|created|add|added|done|ok|send|sent)\\b|зберег|завантаж|імпорт|експорт|підтверд|створ|онов|додати|відправ|готов/i;
   let lastButton = null, resetTimer = 0;
   document.addEventListener('click', event => {
     const button = event.target && event.target.closest ? event.target.closest('button, input[type="submit"], input[type="button"]') : null;
