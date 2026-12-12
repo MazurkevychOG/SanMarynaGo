@@ -301,7 +301,15 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
   }
 
   $('closeAdminBtn').addEventListener('click', () => {
-    window.location.href = './';
+    const ref = document.referrer;
+    try {
+      const previous = new URL(ref);
+      if (previous.origin === window.location.origin && previous.pathname.startsWith('/SanMarynaGo/')) {
+        window.history.back();
+        return;
+      }
+    } catch (e) {}
+    window.location.replace('./');
   });
   $('refreshBtn').addEventListener('click', async () => {
     $('refreshBtn').disabled = true;
