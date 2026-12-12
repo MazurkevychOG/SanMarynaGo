@@ -205,7 +205,23 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
   if(q.error)throw q.error;selectedPoint=q.data.id;$('pointId').value=selectedPoint;$('deletePointBtn').disabled=false;
   await loadPoints();await loadAssets();say('Аудіоточку збережено.','ok');
  }
- function extFor(mime,file){const map={'audio/mpeg':'mp3','audio/mp4':'m4a','audio/aac':'aac','audio/ogg':'ogg','audio/webm':'webm','audio/wav':'wav','audio/x-wav':'wav','audio/mp4a-latm':'m4a'};return map[mime]||file.name.split('.').pop().toLowerCase();}
+ function audioFormat(file){
+  const ext=String(file.name.split('.').pop()||'').toLowerCase();
+  const formats={
+   mp3:{mime:'audio/mpeg',ext:'mp3'},
+   m4a:{mime:'audio/mp4',ext:'m4a'},
+   mp4:{mime:'audio/mp4',ext:'mp4'},
+   aac:{mime:'audio/aac',ext:'aac'},
+   ogg:{mime:'audio/ogg',ext:'ogg'},
+   oga:{mime:'audio/ogg',ext:'oga'},
+   opus:{mime:'audio/ogg',ext:'opus'},
+   webm:{mime:'audio/webm',ext:'webm'},
+   wav:{mime:'audio/wav',ext:'wav'}
+  };
+  const format=formats[ext];
+  if(!format)throw Error('Непідтримуване розширення файлу. Використайте MP3, M4A, MP4, AAC, OGG, OGA, OPUS, WebM або WAV.');
+  return format;
+ }
  async function uploadAudio(){
   const button=$('uploadAudioBtn');
   if(button.disabled){say('Завантаження вже виконується. Зачекайте завершення.');return;}
@@ -219,10 +235,8 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
   const language=$('language').value.trim(),type=$('audioType').value;
   if(!/^[a-z]{2,3}(-[A-Z]{2})?$/.test(language))throw Error('Мова має бути у форматі uk, en або sq.');
   const old=assets.find(a=>a.language===language&&a.audio_type===type);
-  const ext=extFor(file.type,file);
-  const mime=file.type||({'mp3':'audio/mpeg','m4a':'audio/mp4','aac':'audio/aac','ogg':'audio/ogg','webm':'audio/webm','wav':'audio/wav'}[ext]||'');
-  const allowed=['audio/mpeg','audio/mp4','audio/aac','audio/ogg','audio/webm','audio/wav','audio/x-wav','audio/mp4a-latm'];
-  if(!allowed.includes(mime))throw Error('Не вдалося визначити дозволений аудіоформат. Перейменуйте файл із розширенням MP3, M4A, AAC, OGG, WebM або WAV.');
+  // Use the filename extension: browsers may report empty or generic file.type values.
+  const format=audioFormat(file),ext=format.ext,mime=format.mime;
   const path='audio-guide/'+activePlace.id+'/'+selectedPoint+'/'+language+'/'+type+'-'+Date.now()+'.'+ext;
   say('Завантаження файлу «'+file.name+'» до Supabase Storage…');
   const {error:upErr}=await client.storage.from(BUCKET).upload(path,file,{contentType:mime,upsert:false,cacheControl:'3600'});
