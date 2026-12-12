@@ -109,7 +109,7 @@ self.addEventListener('fetch', event => {
     if (url.origin === self.location.origin) {
         if (url.pathname.endsWith('/sw.js')) return;
         // Standalone admin pages must be loaded as their own documents, not replaced by index.html.
-        if (url.pathname.endsWith('/admin.html') || url.pathname.endsWith('/audio-guide.html')) return;
+        if (url.pathname.endsWith('/admin.html') || url.pathname.endsWith('/audio-guide.html') || url.pathname.endsWith('/audio-listen.html')) return;
         const isIndex = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
         if (isIndex) {
             if (url.searchParams.has('_')) return;          // «is there a new version?» → straight to the network
