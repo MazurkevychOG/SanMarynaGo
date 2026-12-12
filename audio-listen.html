@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SanMarynaGO — Аудіогід</title>
+<title>SanMarynaGO — Audio Guide</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -23,11 +23,11 @@ audio{width:100%;margin-top:10px}.toolbar{display:flex;gap:10px;align-items:cent
 @media(max-width:720px){.layout{grid-template-columns:1fr}#map{height:300px}main{padding:12px 9px 34px}}
 </style></head>
 <body><main>
-<header><div><h1>🎧 Аудіогід SanMarynaGO</h1><div class="muted">Слухайте розповіді про цікаві місця</div></div><button class="secondary" id="back">← До SanMarynaGO</button></header>
-<div id="status" role="status">Завантаження опублікованих аудіогідів…</div>
-<section class="panel"><div class="toolbar"><label for="place" style="font-weight:600">Місце:</label><select id="place"><option value="">Завантаження…</option></select><label for="language" style="font-weight:600">Мова:</label><select id="language"><option value="uk">Українська</option></select></div><p class="hint">Оберіть точку на карті або у списку та запустіть коротку чи повну розповідь. GPS для попереднього прослуховування не потрібен.</p></section>
-<div class="layout"><section class="panel"><h2>Карта аудіоточок</h2><div id="map"></div></section><section class="panel"><h2>Опубліковані розповіді</h2><div id="points" class="muted">Завантаження…</div></section></div>
-<section class="panel"><h2 id="nowTitle">Програвач</h2><div id="nowInfo" class="muted">Оберіть розповідь у списку.</div><audio id="player" controls preload="none"></audio></section>
+<header><div><h1>🎧 SanMarynaGO Audio Guide</h1><div class="muted">Listen to stories about interesting places</div></div><button class="secondary" id="back">← Back to SanMarynaGO</button></header>
+<div id="status" role="status">Loading published audio guides…</div>
+<section class="panel"><div class="toolbar"><label for="place" style="font-weight:600">Place:</label><select id="place"><option value="">Loading…</option></select><label for="language" style="font-weight:600">Language:</label><select id="language"><option value="uk">Ukrainian</option></select></div><p class="hint">Select a point on the map or in the list and play the short or full story. GPS is not required for preview listening.</p></section>
+<div class="layout"><section class="panel"><h2>Audio points map</h2><div id="map"></div></section><section class="panel"><h2>Published stories</h2><div id="points" class="muted">Loading…</div></section></div>
+<section class="panel"><h2 id="nowTitle">Audio player</h2><div id="nowInfo" class="muted">Select a story from the list.</div><audio id="player" controls preload="none"></audio></section>
 </main>
 <script>
 (()=>{
@@ -39,9 +39,9 @@ audio{width:100%;margin-top:10px}.toolbar{display:flex;gap:10px;align-items:cent
  const placeName=p=>p?.payload?.name||p?.payload?.title||p?.id||'Місце без назви';
  function initMap(){map=L.map('map').setView([41.1,20.1],8);L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'}).addTo(map);}
  async function load(){
-  if(!db)throw Error('Не вдалося завантажити Supabase SDK.');
+  if(!db)throw Error('Could not load the Supabase SDK.');
   const s=await db.from('audio_guide_place_settings').select('place_id').eq('enabled',true);if(s.error)throw s.error;
-  const ids=(s.data||[]).map(x=>String(x.place_id));if(!ids.length){say('Поки немає опублікованих аудіогідів.');$('place').innerHTML='';$('points').textContent='Немає опублікованих аудіоточок.';return;}
+  const ids=(s.data||[]).map(x=>String(x.place_id));if(!ids.length){say('No audio guides have been published yet.');$('place').innerHTML='';$('points').textContent='No published audio points.';return;}
   const [pr,cr,pl]=await Promise.all([
    db.from('sanmaryna_places').select('id,payload').in('id',ids),
    db.from('audio_guide_points').select('*').in('place_id',ids).eq('enabled',true).order('sort_order').order('created_at'),
@@ -51,20 +51,20 @@ audio{width:100%;margin-top:10px}.toolbar{display:flex;gap:10px;align-items:cent
   places=pr.data||[];points=cr.data||[];const pids=points.map(x=>x.id);assets=(pl.data||[]).filter(x=>pids.includes(x.point_id));
   const valid=places.filter(p=>points.some(x=>String(x.place_id)===String(p.id)&&assets.some(a=>a.point_id===x.id)));
   $('place').innerHTML=valid.map(p=>'<option value="'+esc(p.id)+'">'+esc(placeName(p))+'</option>').join('');
-  if(!valid.length){say('Опублікованих аудіозаписів поки немає.');$('points').textContent='Немає доступних розповідей.';return;}
-  render();say('Знайдено '+points.filter(p=>assets.some(a=>a.point_id===p.id)).length+' опублікованих аудіоточок.');
+  if(!valid.length){say('Опублікованих аудіозаписів поки немає.');$('points').textContent='No stories are available.';return;}
+  render();say('Found '+points.filter(p=>assets.some(a=>a.point_id===p.id)).length+' published audio points.');
  }
  function currentPoints(){const id=$('place').value;return points.filter(p=>String(p.place_id)===id&&assets.some(a=>a.point_id===p.id));}
  function render(){
   const list=currentPoints();const langs=[...new Set(assets.filter(a=>list.some(p=>p.id===a.point_id)).map(a=>a.language))];
-  const previous=$('language').value;$('language').innerHTML=langs.map(l=>'<option value="'+esc(l)+'">'+esc(({uk:'Українська',en:'English',sq:'Shqip'}[l]||l))+'</option>').join('');
+  const previous=$('language').value;$('language').innerHTML=langs.map(l=>'<option value="'+esc(l)+'">'+esc(({uk:'Ukrainian',en:'English',sq:'Shqip'}[l]||l))+'</option>').join('');
   if(langs.includes(previous))$('language').value=previous;
   $('points').innerHTML=list.length?list.map(p=>{
    const as=assets.filter(a=>a.point_id===p.id&&a.language===$('language').value);
    const desc=p.description?'<p class="muted">'+esc(p.description)+'</p>':'';
-   const buttons=as.map(a=>'<button data-play="'+esc(a.id)+'">'+(a.audio_type==='short'?'▶ Коротка розповідь':'▶ Повна розповідь')+(a.duration_seconds?' · '+Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'')+'</button>').join('');
-   return '<article class="point" id="point-'+esc(p.id)+'"><h3>'+esc(p.name)+'</h3>'+desc+'<div class="hint">Радіус точки: '+Number(p.trigger_radius_m||30)+' м</div><div class="actions">'+(buttons||'<span class="hint">Немає записів вибраною мовою.</span>')+'</div></article>';
-  }).join(''):'Для цього місця немає опублікованих розповідей.';
+   const buttons=as.map(a=>'<button data-play="'+esc(a.id)+'">'+(a.audio_type==='short'?'▶ Short story':'▶ Full story')+(a.duration_seconds?' · '+Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'')+'</button>').join('');
+   return '<article class="point" id="point-'+esc(p.id)+'"><h3>'+esc(p.name)+'</h3>'+desc+'<div class="hint">Point radius: '+Number(p.trigger_radius_m||30)+' м</div><div class="actions">'+(buttons||'<span class="hint">No recordings are available in the selected language.</span>')+'</div></article>';
+  }).join(''):'There are no published stories for this place.';
   Object.values(markers).forEach(m=>map.removeLayer(m));markers={};
   list.forEach(p=>{const m=L.marker([p.latitude,p.longitude]).addTo(map).bindPopup('<b>'+esc(p.name)+'</b>');m.on('click',()=>{$('point-'+p.id)?.scrollIntoView({behavior:'smooth',block:'center'});});markers[p.id]=m;});
   if(list.length){const bounds=L.latLngBounds(list.map(p=>[p.latitude,p.longitude]));map.fitBounds(bounds.pad(.18),{maxZoom:16});}
@@ -72,13 +72,13 @@ audio{width:100%;margin-top:10px}.toolbar{display:flex;gap:10px;align-items:cent
  }
  async function play(id){
   const a=assets.find(x=>x.id===id);if(!a)return;
-  try{say('Готую аудіо до відтворення…');const {data,error}=await db.storage.from(BUCKET).createSignedUrl(a.storage_path,3600);if(error)throw error;
-   const p=points.find(x=>x.id===a.point_id);const audio=$('player');audio.pause();audio.src=data.signedUrl;$('nowTitle').textContent=p.name+' — '+(a.audio_type==='short'?'коротка розповідь':'повна розповідь');$('nowInfo').textContent='Мова: '+a.language+' · '+(a.duration_seconds?Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'тривалість невідома');
-   await audio.play();say('Відтворюється: '+p.name);
-  }catch(e){console.error(e);say('Не вдалося відтворити аудіо: '+(e.message||e),true);}
+  try{say('Preparing audio for playback…');const {data,error}=await db.storage.from(BUCKET).createSignedUrl(a.storage_path,3600);if(error)throw error;
+   const p=points.find(x=>x.id===a.point_id);const audio=$('player');audio.pause();audio.src=data.signedUrl;$('nowTitle').textContent=p.name+' — '+(a.audio_type==='short'?'коротка розповідь':'повна розповідь');$('nowInfo').textContent='Language: '+a.language+' · '+(a.duration_seconds?Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'duration unknown');
+   await audio.play();say('Now playing: '+p.name);
+  }catch(e){console.error(e);say('Could not play audio: '+(e.message||e),true);}
  }
- function returnToApp(){const ref=document.referrer;try{const u=new URL(ref);if(u.origin===location.origin&&u.pathname.startsWith('/SanMarynaGo/')){history.back();return;}}catch(e){}location.replace('./');}
+ function returnToApp(){if(window.parent!==window){window.parent.postMessage({type:'sanmaryna-close-admin'},location.origin);return;}location.replace('./');}
  $('place').onchange=render;$('language').onchange=render;$('back').onclick=returnToApp;
- try{initMap();load().catch(e=>{console.error(e);say('Помилка завантаження аудіогіда: '+e.message,true);});}catch(e){say(e.message,true);}
+ try{initMap();load().catch(e=>{console.error(e);say('Error loading audio guide: '+e.message,true);});}catch(e){say(e.message,true);}
 })();
 </script></body></html>
