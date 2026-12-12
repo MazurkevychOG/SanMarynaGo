@@ -7691,7 +7691,7 @@
     }
     function markerIcon(p, i, sz) {
         const color = p.selected ? '#e74c3c' : '#4285F4';
-        const badge = p.hasAudioGuide ? '<span class="audio-guide-marker-badge" aria-label="Audio guide">𝄞</span>' : '';
+        const badge = p.hasAudioGuide ? '<span aria-label="Audio guide" title="Audio guide" style="position:absolute;right:-9px;top:-9px;width:18px;height:18px;border-radius:50%;background:#f4c542;color:#263238;border:2px solid white;box-shadow:0 1px 4px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-family:serif;font-size:15px;line-height:1;font-weight:700">𝄞</span>' : '';
         const pad = p.hasAudioGuide ? 12 : 0;
         return L.divIcon({
             className: '',
