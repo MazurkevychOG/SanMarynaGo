@@ -7708,8 +7708,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     }
     function markerIcon(p, i, sz) {
         const color = p.selected ? '#e74c3c' : '#4285F4';
-        const badge = p.hasAudioGuide ? '<span aria-label="Audio guide" title="Audio guide" style="position:absolute;left:50%;top:-22px;transform:translateX(-50%);width:20px;height:20px;background:transparent;color:#fff;border:0;box-shadow:0 1px 3px rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;font-family:serif;font-size:19px;line-height:1;font-weight:700;pointer-events:none">𝄞</span>' : '';
-        const pad = p.hasAudioGuide ? 12 : 0;
+        const badge = p.hasAudioGuide ? '<span aria-label="Audio guide" title="Audio guide" style="position:absolute;right:-7px;top:-7px;width:19px;height:19px;background:transparent;color:#fff;border:0;outline:0;box-shadow:none;display:flex;align-items:center;justify-content:center;font-family:serif;font-size:20px;line-height:1;font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.9);pointer-events:none">𝄞</span>' : '';
+        const pad = 0;
         return L.divIcon({
             className: '',
             html: `<div data-idx="${i}" style="position:relative;background:${color};color:white;border-radius:50%;width:${sz}px;height:${sz}px;display:flex;align-items:center;justify-content:center;font-size:${sz > 30 ? 13 : 11}px;font-weight:700;border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.35);${p.selected ? 'transform:scale(1.15);' : ''}">${i + 1}${badge}</div>`,
