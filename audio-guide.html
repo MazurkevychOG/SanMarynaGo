@@ -167,9 +167,20 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
  }
  function newPoint(){
   if(!activePlace){say('Спочатку виберіть батьківську картку.','error');return;}
-  clearForm(false);$('pointEnabled').checked=false;
-  const c=coordsOf(activePlace);if(c)setCoords(c[0],c[1],true);
-  $('pointName').focus();say('Вкажіть назву й координати нової аудіоточки.');
+  // Preserve the position explicitly selected on the map before opening a new point form.
+  const lat=$('latitude').value, lng=$('longitude').value;
+  const hasPickedCoords=lat!==''&&lng!==''&&Number.isFinite(Number(lat))&&Number.isFinite(Number(lng));
+  const picked=hasPickedCoords?{lat:Number(lat),lng:Number(lng)}:null;
+  clearForm(false);
+  $('pointEnabled').checked=false;
+  if(picked)setCoords(picked.lat,picked.lng,false);
+  else {
+   const c=coordsOf(activePlace);
+   if(c)setCoords(c[0],c[1],false);
+  }
+  $('deletePointBtn').disabled=true;
+  $('pointName').focus();
+  say(picked?'Координати вибраної на карті позиції збережено. Вкажіть назву нової аудіоточки.':'Вкажіть назву й координати нової аудіоточки.');
  }
  async function selectPoint(id){
   const p=points.find(x=>x.id===id);if(!p)return;
