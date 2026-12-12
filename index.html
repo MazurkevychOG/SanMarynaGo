@@ -4240,7 +4240,18 @@
             if (lookupError) throw lookupError;
             if (!existingRow) return true;
         }
-        // Видаляємо Storage-файли ДО рядка картки: Storage RLS перевіряє власника через sanmaryna_places.
+        // Перевіряємо право видалення до будь-яких змін у Storage.
+        // RPC бачить також вимкнені аудіогіди, приховані звичайним RLS-читанням.
+        const { data: canDelete, error: permissionError } = await client.rpc('can_delete_place', {
+            p_place_id: String(card.id)
+        });
+        if (permissionError) throw permissionError;
+        if (canDelete !== true) {
+            const blocked = new Error('Цю картку не можна видалити, оскільки до неї прив’язаний аудіогід. Зверніться до адміністратора.');
+            blocked.code = 'AUDIO_GUIDE_DELETE_BLOCKED';
+            throw blocked;
+        }
+        // Storage RLS перевіряє власника через sanmaryna_places, тому медіа прибираємо після RPC-перевірки, але до рядка картки.
         await sbRemoveCardMedia(client, card.id);
         const { count, error } = await client.from('sanmaryna_places')
             .delete({ count: 'exact' }).eq('id', String(card.id));
@@ -4861,7 +4872,9 @@
             await sbDeleteCardFromCloud(p);
         } catch (err) {
             console.error('Supabase card delete failed:', err);
-            toast('Картку не видалено з хмари: ' + (err.message || 'помилка'));
+            toast(err && err.code === 'AUDIO_GUIDE_DELETE_BLOCKED'
+                ? err.message
+                : 'Картку не видалено з хмари: ' + (err.message || 'помилка'));
             return;
         }
         const ed = document.getElementById('editIndex').value;
