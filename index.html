@@ -7696,7 +7696,7 @@
         return L.divIcon({
             className: '',
             html: `<div data-idx="${i}" style="position:relative;background:${color};color:white;border-radius:50%;width:${sz}px;height:${sz}px;display:flex;align-items:center;justify-content:center;font-size:${sz > 30 ? 13 : 11}px;font-weight:700;border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.35);${p.selected ? 'transform:scale(1.15);' : ''}">${i + 1}${badge}</div>`,
-            iconSize: [sz + pad, sz + pad], iconAnchor: [(sz + pad) / 2, (sz + pad) / 2]
+            iconSize: [sz + pad, sz + pad], iconAnchor: [sz / 2, sz / 2]
         });
     }
     function refreshMarkerStates() {                         // міняємо лише ті маркери, у яких змінився стан «вибрано»
