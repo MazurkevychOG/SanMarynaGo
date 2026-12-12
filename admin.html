@@ -29,24 +29,17 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 .tablewrap{overflow:auto;max-height:560px}pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font:12px/1.4 ui-monospace,monospace}
 .pill{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:2px 8px;font-size:12px}
 @media(max-width:600px){main{padding:16px 10px 32px}.panel{padding:13px}h1{font-size:21px}}
+ .back-home{white-space:nowrap;font-weight:600;border-radius:9px;padding:10px 14px}
 </style>
 </head>
 <body>
 <main>
-  <header>
-    <h1>SanMarynaGo — адмін-панель</h1>
-    <div class="muted">Статистика користувачів та журнал подій Supabase</div>
-  </header>
+  <header class="row" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h1>SanMarynaGO — Admin Panel</h1><div class="muted">User statistics and Supabase activity log</div></div><button class="secondary back-home" id="closeAdminBtn" type="button">← Back to home</button></header>
 
   <div id="status" class="panel" role="status">Перевіряємо адміністративний доступ…</div>
 
   <section id="dashboard" class="hidden">
     <div class="panel">
-      <div class="row" style="justify-content:space-between">
-        <div class="row">
-          <button class="secondary" id="closeAdminBtn" type="button">← Back to SanMarynaGO</button>
-        </div>
-      </div>
     </div>
     <section class="panel">
       <h2>Загальна статистика</h2>
@@ -144,7 +137,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
     if (!session?.user) {
       currentUser = null; loadToken++;
       $('dashboard').classList.add('hidden');
-      window.location.replace('./');
+      status('Please sign in to SanMarynaGO with an administrator account, then reopen this panel.', true);
       return;
     }
     $('status').classList.add('hidden');
@@ -190,9 +183,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
     if (roleError) throw roleError;
     if (!role) {
       $('dashboard').classList.add('hidden');
-      status('Доступ заборонено. Повернення на головну сторінку…', true);
-      await client.auth.signOut();
-      window.location.replace('./');
+      status('Access denied: administrator role was not confirmed. Use “Back to home” to leave this panel.', true);
       return;
     }
 
