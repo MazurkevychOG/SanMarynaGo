@@ -9313,17 +9313,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 
 <!-- Admin pages are hosted in an overlay so the main SPA stays alive underneath. -->
 <div id="smgAdminOverlay" aria-hidden="true" style="display:none;position:fixed;inset:0;z-index:100000;background:#fff">
-  <div style="height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;background:#102a43;color:#fff">
-    <b id="smgAdminOverlayTitle">SanMarynaGO</b>
-    <button type="button" id="smgAdminOverlayClose" style="border:0;border-radius:8px;padding:8px 14px;font-weight:700">✕ Закрити</button>
-  </div>
-  <iframe id="smgAdminFrame" title="SanMarynaGO admin" src="about:blank" style="display:block;border:0;width:100%;height:calc(100% - 48px);background:#fff"></iframe>
+  <iframe id="smgAdminFrame" title="SanMarynaGO panel" src="about:blank" style="display:block;border:0;width:100%;height:100%;background:#fff"></iframe>
 </div>
 <script>
 (function(){
   const overlay=document.getElementById('smgAdminOverlay');
   const frame=document.getElementById('smgAdminFrame');
-  const title=document.getElementById('smgAdminOverlayTitle');
   if(!overlay||!frame)return;
   function closeAdminOverlay(){
     overlay.style.display='none';overlay.setAttribute('aria-hidden','true');
@@ -9336,12 +9331,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     frame.src=url;
   }
   document.addEventListener('click',function(e){
-    const link=e.target&&e.target.closest?e.target.closest('#adminPanelBtn,#audioGuideAdminBtn'):null;
+    const link=e.target&&e.target.closest?e.target.closest('#adminPanelBtn,#audioGuideAdminBtn,#audioGuidePublicBtn'):null;
     if(!link)return;
     e.preventDefault();e.stopPropagation();
-    openAdminOverlay(link.getAttribute('href'),link.id==='adminPanelBtn'?'🛡 Admin panel':'🎧 Audio Guide Management');
+    openAdminOverlay(link.getAttribute('href'),link.id==='adminPanelBtn'?'🛡 Admin panel':(link.id==='audioGuideAdminBtn'?'🎧 Audio Guide Management':'🎧 Audio Guide'));
   },true);
-  document.getElementById('smgAdminOverlayClose').addEventListener('click',closeAdminOverlay);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay.style.display==='block')closeAdminOverlay();});
   window.addEventListener('message',e=>{
     if(e.origin!==location.origin||e.source!==frame.contentWindow)return;
