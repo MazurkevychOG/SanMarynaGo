@@ -208,6 +208,36 @@ Rules:
 
 Provide Start/End audio walk, session status, current point/audio type, progress, pause/resume, explicit **Listen to full story**, queue count/next-point indication, and a clear state when no audio is available.
 
+
+## 10. Pre-tour browse and listening mode
+
+Visitors must be able to explore the audio guide before starting a walk, including from home. This mode does not require GPS permission and must not start an audio-walk session.
+
+### Browse experience
+- Show all published/enabled audio-guide points belonging to the selected parent place.
+- Provide both a map with point markers and a scrollable/list view; selecting a list item highlights its map marker and vice versa.
+- Show point name, description, available languages, and short/full audio durations where available.
+- Allow visitors to open a point and manually play its short or full story at any time, without entering the geofence and without enabling automatic playback.
+- Manual preview playback must use the same single-player rule: no overlapping audio. If another clip is already playing, the UI must offer to stop/replace it or wait until it finishes; it must never mix two clips.
+- The browse list/map must remain usable when location permission is denied or unavailable. An optional “show my location” feature may be offered only after permission.
+- Browsing and manual playback must not mark a point as automatically visited/played in a later walk session.
+
+### Prepare for the walk / offline download
+- Provide a clear **Download audio for offline use** action for the selected parent place.
+- Let the visitor choose the desired language and download all published short/full assets, or selected points/assets.
+- Show total download size when available, progress, per-file status, and failures; allow retry and removal of downloaded audio.
+- Store downloaded assets in a dedicated bounded audio cache, separate from existing app/data/map tile caches.
+- Confirm that downloaded files are playable before reporting the selected audio walk as ready offline.
+- The app must distinguish “available online” from “downloaded for offline use”.
+- Do not require GPS to download or verify audio. Network access is required for initial download; playback after successful download must work with the network disabled.
+- If an audio item is not downloaded and the device is offline, show a clear unavailable-offline state instead of silently failing.
+
+### Relationship to walk mode
+- Browse mode is the default discovery/preview mode.
+- **Start audio walk** explicitly enters the GPS-triggered session described in the GPS and queue sections.
+- Only walk mode can automatically enqueue and play short introductions based on proximity.
+- Manual listening in browse mode never activates geofences, queues nearby points, or changes the walk session state.
+
 ## 11. Offline requirements
 
 Allow visitors to download an audio walk's enabled point metadata and audio before starting. Use a dedicated bounded audio cache, verify files before marking available offline, show progress/size/failures, and allow cleanup. Do not alter existing Service Worker caching until audio caching is tested independently. First prototype may validate online playback first.
