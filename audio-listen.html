@@ -25,6 +25,7 @@ audio{width:100%;margin-top:10px}.toolbar{display:flex;gap:10px;align-items:cent
 
 /* Brief visual feedback for confirmation and transfer actions. */
 button.action-success-flash,input.action-success-flash{background-color:#16a34a!important;border-color:#16a34a!important;color:#fff!important;transition:background-color .1s ease,border-color .1s ease,color .1s ease}
+.audio-guide-mark{display:inline-flex;align-items:center;justify-content:center;margin-left:6px;width:19px;height:19px;border-radius:50%;background:#f4c542;color:#263238;border:1px solid rgba(0,0,0,.16);font-family:serif;font-size:16px;line-height:1;vertical-align:middle;flex:0 0 auto}
 </style></head>
 <body><main>
 <header><div><h1>🎧 SanMarynaGO Audio Guide</h1><div class="muted">Listen to stories about interesting places</div></div><button class="secondary back-home" id="back" type="button">← Back to home</button></header>
@@ -67,7 +68,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    const as=assets.filter(a=>a.point_id===p.id&&a.language===$('language').value);
    const desc=p.description?'<p class="muted">'+esc(p.description)+'</p>':'';
    const buttons=as.map(a=>'<button data-play="'+esc(a.id)+'">'+(a.audio_type==='short'?'▶ Short story':'▶ Full story')+(a.duration_seconds?' · '+Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'')+'</button>').join('');
-   return '<article class="point" id="point-'+esc(p.id)+'"><h3>'+esc(p.name)+'</h3>'+desc+'<div class="hint">Point radius: '+Number(p.trigger_radius_m||30)+' m</div><div class="actions">'+(buttons||'<span class="hint">No recordings are available in the selected language.</span>')+'</div></article>';
+   return '<article class="point" id="point-'+esc(p.id)+'"><h3>'+esc(p.name)+' <span class="audio-guide-mark" title="Published audio guide" aria-label="Published audio guide">𝄞</span></h3>'+desc+'<div class="hint">Point radius: '+Number(p.trigger_radius_m||30)+' m</div><div class="actions">'+(buttons||'<span class="hint">No recordings are available in the selected language.</span>')+'</div></article>';
   }).join(''):'There are no published stories for this place.';
   Object.values(markers).forEach(m=>map.removeLayer(m));markers={};
   list.forEach(p=>{const m=L.marker([p.latitude,p.longitude]).addTo(map).bindPopup('<b>'+esc(p.name)+'</b>');m.on('click',()=>{$('point-'+p.id)?.scrollIntoView({behavior:'smooth',block:'center'});});markers[p.id]=m;});
