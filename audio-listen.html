@@ -21,6 +21,7 @@ button{background:var(--blue);border-color:var(--blue);color:white;cursor:pointe
 .point h3{margin:0 0 4px;font-size:16px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.actions button{font-size:14px}
 audio{width:100%;margin-top:10px}.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.toolbar select{min-width:180px}
 .back-home{white-space:nowrap;font-weight:600;border-radius:9px;padding:10px 14px;margin-left:auto;flex-shrink:0}
+.gps-toolbar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-top:12px}.gps-toolbar button{min-width:150px}.gps-active{background:#16834a!important;border-color:#16834a!important}
 @media(max-width:720px){.layout{grid-template-columns:1fr}#map{height:300px}main{padding:12px 9px 34px}}
 
 /* Brief visual feedback for confirmation and transfer actions. */
@@ -30,7 +31,9 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
 <body><main>
 <header><div><h1>🎧 SanMarynaGO Audio Guide</h1><div class="muted">Listen to stories about interesting places</div></div><button class="secondary back-home" id="back" type="button">← Back to home</button></header>
 <div id="status" role="status">Loading published audio guides…</div>
-<section class="panel"><div class="toolbar"><label for="place" style="font-weight:600">Place:</label><select id="place"><option value="">Loading…</option></select><label for="language" style="font-weight:600">Language:</label><select id="language"><option value="uk">Ukrainian</option></select></div><p class="hint">Select a point on the map or in the list and play the short or full story. GPS is not required for preview listening.</p></section>
+<section class="panel"><div class="toolbar"><label for="place" style="font-weight:600">Place:</label><select id="place"><option value="">Loading…</option></select><label for="language" style="font-weight:600">Language:</label><select id="language"><option value="uk">Ukrainian</option></select></div><p class="hint">Select a point on the map or in the list and play the short or full story. GPS is not required for preview listening.</p>
+<div class="gps-toolbar"><button id="startWalk" type="button">▶ Start audio walk</button><button id="stopWalk" class="secondary" type="button" disabled>■ Stop</button><span id="gpsStatus" class="hint" role="status">GPS walk is off.</span></div>
+<p class="hint">During an audio walk, short stories start automatically when you reach a published point. Full stories remain manual. If a story is playing, the next one waits in the queue.</p></section>
 <div class="layout"><section class="panel"><h2>Audio points map</h2><div id="map"></div></section><section class="panel"><h2>Published stories</h2><div id="points" class="muted">Loading…</div></section></div>
 <section class="panel"><h2 id="nowTitle">Audio player</h2><div id="nowInfo" class="muted">Select a story from the list.</div><audio id="player" controls preload="none"></audio></section>
 </main>
@@ -39,7 +42,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  const URL='https://krdvrbphkzbkrrahiknq.supabase.co',KEY='sb_publishable_rAEnvsjXJyUfHab4ynL3Wg_CquBYQVj',BUCKET='sanmaryna-audio';
  const db=window.supabase?.createClient(URL,KEY,{auth:{persistSession:false,autoRefreshToken:false}});
  const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- let places=[],points=[],assets=[],map,markers={},activePoint=null;
+ let places=[],points=[],assets=[],map,markers={},activePoint=null,watchId=null,walking=false,walkQueue=[],queuedIds=new Set(),playedIds=new Set(),queueBusy=false;
  const say=(s,bad=false)=>{$('status').textContent=s;$('status').style.background=bad?'#fcebea':'#eaf1f8';$('status').style.color=bad?'#8f2b25':'#24445f';};
  const placeName=p=>p?.payload?.name||p?.payload?.title||p?.id||'Untitled place';
  function initMap(){map=L.map('map').setView([41.1,20.1],8);L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'}).addTo(map);}
@@ -75,15 +78,73 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   if(list.length){const bounds=L.latLngBounds(list.map(p=>[p.latitude,p.longitude]));map.fitBounds(bounds.pad(.18),{maxZoom:16});}
   $('points').querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>play(b.dataset.play));
  }
- async function play(id){
-  const a=assets.find(x=>x.id===id);if(!a)return;
-  try{say('Preparing audio for playback…');const {data,error}=await db.storage.from(BUCKET).createSignedUrl(a.storage_path,3600);if(error)throw error;
+ async function playAsset(id,fromQueue=false){
+  const a=assets.find(x=>x.id===id);if(!a)return false;
+  try{say(fromQueue?'Playing next nearby audio story…':'Preparing audio for playback…');const {data,error}=await db.storage.from(BUCKET).createSignedUrl(a.storage_path,3600);if(error)throw error;
    const p=points.find(x=>x.id===a.point_id);const audio=$('player');audio.pause();audio.src=data.signedUrl;$('nowTitle').textContent=p.name+' — '+(a.audio_type==='short'?'short story':'full story');$('nowInfo').textContent='Language: '+a.language+' · '+(a.duration_seconds?Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'duration unknown');
-   await audio.play();say('Now playing: '+p.name);
-  }catch(e){console.error(e);say('Could not play audio: '+(e.message||e),true);}
+   await audio.play();say('Now playing: '+p.name);return true;
+  }catch(e){console.error(e);say('Could not play audio: '+(e.message||e),true);return false;}
  }
+ async function play(id){await playAsset(id,false);}
+ function updateGpsStatus(message){$('gpsStatus').textContent=message;}
+ function distanceMeters(lat1,lon1,lat2,lon2){
+  const rad=v=>v*Math.PI/180,R=6371000,dLat=rad(lat2-lat1),dLon=rad(lon2-lon1);
+  const a=Math.sin(dLat/2)**2+Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(dLon/2)**2;
+  return 2*R*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+ }
+ function enqueueNearby(lat,lon){
+  const list=currentPoints();
+  list.forEach(point=>{
+   const pid=String(point.id);
+   if(playedIds.has(pid)||queuedIds.has(pid))return;
+   const d=distanceMeters(lat,lon,Number(point.latitude),Number(point.longitude));
+   const radius=Math.max(10,Number(point.trigger_radius_m)||30);
+   if(d>radius)return;
+   const audio=assets.find(a=>a.point_id===point.id&&a.language===$('language').value&&a.audio_type==='short');
+   if(!audio)return;
+   walkQueue.push({pointId:pid,audioId:audio.id});queuedIds.add(pid);
+   updateGpsStatus('Reached: '+point.name+'. Added to audio queue ('+walkQueue.length+').');
+  });
+  processWalkQueue();
+ }
+ async function processWalkQueue(){
+  const audio=$('player');
+  if(queueBusy||!walking||!walkQueue.length||(!audio.paused&&!audio.ended))return;
+  queueBusy=true;
+  const next=walkQueue.shift();queuedIds.delete(next.pointId);playedIds.add(next.pointId);
+  await playAsset(next.audioId,true);
+  queueBusy=false;
+  if(audio.paused||audio.ended)processWalkQueue();
+ }
+ function stopWalk(){
+  walking=false;
+  if(watchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(watchId);watchId=null;}
+  $('startWalk').disabled=false;$('startWalk').classList.remove('gps-active');$('stopWalk').disabled=true;
+  updateGpsStatus('GPS walk is off.');
+ }
+ function startWalk(){
+  if(!navigator.geolocation){updateGpsStatus('This browser does not support GPS location.');return;}
+  if(!currentPoints().length){updateGpsStatus('There are no published audio points for this place.');return;}
+  if(!assets.some(a=>a.language===$('language').value&&a.audio_type==='short'&&currentPoints().some(p=>p.id===a.point_id))){updateGpsStatus('No short stories are published in this language.');return;}
+  if(walking)return;
+  walkQueue=[];queuedIds.clear();playedIds.clear();walking=true;
+  $('startWalk').disabled=true;$('startWalk').classList.add('gps-active');$('stopWalk').disabled=false;
+  updateGpsStatus('Requesting GPS permission…');
+  watchId=navigator.geolocation.watchPosition(pos=>{
+   const {latitude,longitude,accuracy}=pos.coords;
+   updateGpsStatus('GPS active · accuracy ±'+Math.round(accuracy)+' m · waiting for nearby points.');
+   enqueueNearby(latitude,longitude);
+  },err=>{
+   const messages={1:'Location permission denied. Allow location access in browser settings.',2:'Current location is unavailable.',3:'GPS request timed out.'};
+   updateGpsStatus(messages[err.code]||'GPS error: '+err.message);stopWalk();
+  },{enableHighAccuracy:true,maximumAge:3000,timeout:15000});
+ }
+ $('player').addEventListener('ended',()=>{if(walking)processWalkQueue();});
+ $('player').addEventListener('play',()=>{if(walking)updateGpsStatus('Audio is playing · next nearby stories will wait in the queue.');});
+ $('startWalk').onclick=startWalk;$('stopWalk').onclick=stopWalk;
+ window.addEventListener('pagehide',stopWalk);
  function returnToApp(){if(window.parent!==window){window.parent.postMessage({type:'sanmaryna-close-admin'},location.origin);return;}location.replace('./');}
- $('place').onchange=render;$('language').onchange=render;$('back').onclick=returnToApp;
+ $('place').onchange=()=>{if(walking)stopWalk();walkQueue=[];queuedIds.clear();playedIds.clear();render();};$('language').onchange=()=>{if(walking)stopWalk();walkQueue=[];queuedIds.clear();playedIds.clear();render();};$('back').onclick=returnToApp;
  try{initMap();load().catch(e=>{console.error(e);say('Error loading audio guide: '+e.message,true);});}catch(e){say(e.message,true);}
 })();
 </script>
