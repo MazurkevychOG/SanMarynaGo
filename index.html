@@ -2858,7 +2858,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             const canManageCard = canEditCard(p);
             // Є власне посилання Google — відкриваємо його; немає — завжди карта за координатами картки
             // The chain (the card has its own Google link) stands BEFORE the name and is the only active element; the name itself is plain text
-            const link = (url ? `<a href="${esc(url)}" target="_blank" rel="noopener" class="gm-chain-link" title="Google Maps" aria-label="Open the Google Maps link">🔗</a>` : '') + `<span class="place-name-link pn-static">${esc(p.name)}</span>${p.hasAudioGuide ? '<span class="audio-guide-mark" title="Published audio guide" aria-label="Published audio guide">𝄞</span>' : ''};
+            const link = (url ? `<a href="${esc(url)}" target="_blank" rel="noopener" class="gm-chain-link" title="Google Maps" aria-label="Open the Google Maps link">🔗</a>` : '') + `<span class="place-name-link pn-static">${esc(p.name)}</span>` + (p.hasAudioGuide ? '<span class="audio-guide-mark" title="Published audio guide" aria-label="Published audio guide">𝄞</span>' : '');
 
             row.innerHTML = `
                 ${canManageCard ? '<div class="swipe-actions"><button type="button" class="act act-edit" data-a="edit" title="Edit">✎<span>Edit</span></button><button type="button" class="act act-del" data-a="del" title="Delete">🗑<span>Delete</span></button></div>' : '<div class="swipe-actions" aria-hidden="true"></div>'}
@@ -2894,6 +2894,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         scheduleThumbs();                                        // мініатюри для власних фото
         scheduleElev();                                          // висота над рівнем моря для кожної картки
         updateMapMarkers();
+        if (!audioGuideMarkersRequested) { audioGuideMarkersRequested = true; loadAudioGuideMarkerIds(); }
     }
 
     // ===== Свайп вліво: показує кнопки «Змінити» і «Видалити» =====
@@ -7671,6 +7672,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
 
     let markerByIdx = [];
     const audioGuidePlaceIds = new Set();
+    let audioGuideMarkersRequested = false;
     async function loadAudioGuideMarkerIds() {
         const db = window.SANMARYNA_SUPABASE;
         if (!db) return;
