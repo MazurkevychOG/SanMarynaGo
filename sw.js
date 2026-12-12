@@ -108,8 +108,8 @@ self.addEventListener('fetch', event => {
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
     if (url.origin === self.location.origin) {
         if (url.pathname.endsWith('/sw.js')) return;
-        // Admin page must be loaded from the network, not replaced by index.html.
-        if (url.pathname.endsWith('/admin.html')) return;
+        // Standalone admin pages must be loaded as their own documents, not replaced by index.html.
+        if (url.pathname.endsWith('/admin.html') || url.pathname.endsWith('/audio-guide.html')) return;
         const isIndex = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
         if (isIndex) {
             if (url.searchParams.has('_')) return;          // «is there a new version?» → straight to the network
