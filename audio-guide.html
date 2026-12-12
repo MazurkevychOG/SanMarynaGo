@@ -162,7 +162,7 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
   if(error)throw error;points=data||[];renderPoints();
  }
  function renderPoints(){
-  $('pointsList').innerHTML=points.length?points.map(p=>'<div class="point'+(p.id===selectedPoint?' active':'')+'"><div class="row" style="justify-content:space-between"><strong>'+esc(p.name)+'</strong><span class="hint">'+(p.enabled?'Enabled':'Disabled')+'</span></div><small>'+Number(p.latitude).toFixed(5)+', '+Number(p.longitude).toFixed(5)+' · radius '+p.trigger_radius_m+' м</small><div style="margin-top:7px"><button class="secondary" data-edit="'+p.id+'">Edit</button></div></div>').join(''):'No audio points yet. Click “New audio point” to add one.';
+  $('pointsList').innerHTML=points.length?points.map(p=>'<div class="point'+(p.id===selectedPoint?' active':'')+'"><div class="row" style="justify-content:space-between"><strong>'+esc(p.name)+'</strong><span class="hint">'+(p.enabled?'Enabled':'Disabled')+'</span></div><small>'+Number(p.latitude).toFixed(5)+', '+Number(p.longitude).toFixed(5)+' · radius '+p.trigger_radius_m+' m</small><div style="margin-top:7px"><button class="secondary" data-edit="'+p.id+'">Edit</button></div></div>').join(''):'No audio points yet. Click “New audio point” to add one.';
   $('pointsList').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>selectPoint(b.dataset.edit));
  }
  function clearForm(clearMap=true){
@@ -231,7 +231,7 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
   if(!activePlace)throw Error('Select a parent place card first.');
   if(!selectedPoint)throw Error('Select a saved audio point from the list or save a new one first.');
   const file=$('audioFile').files[0];if(!file)throw Error('Choose an audio file for the selected story type.');
-  say('Preparing file “'+file.name+'» ('+($('audioType').value==='short'?'short':'full')+' розповідь)…');
+  say('Preparing file “'+file.name+'» ('+($('audioType').value==='short'?'short':'full')+' story)…');
   if(file.size>52428800)throw Error('File exceeds the 50 MiB limit.');
   const language=$('language').value.trim(),type=$('audioType').value;
   if(!/^[a-z]{2,3}(-[A-Z]{2})?$/.test(language))throw Error('Language must use the format uk, en, or sq.');
@@ -252,7 +252,7 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
    const {error:rmErr}=await client.storage.from(BUCKET).remove([old.storage_path]);
    if(rmErr)say('The new file was saved, but the old file could not be deleted. Check Storage: '+rmErr.message,'error');
   }
-  $('audioFile').value='';$('audioFileInfo').textContent='No file selected.';await loadAssets();say('Audio file завантажено як '+(type==='short'?'short':'full')+' story. It has not been published yet.','ok');
+  $('audioFile').value='';$('audioFileInfo').textContent='No file selected.';await loadAssets();say('Audio file uploaded as '+(type==='short'?'short':'full')+' story. It has not been published yet.','ok');
   } finally {button.disabled=false;}
  }
  async function loadAssets(){
@@ -265,7 +265,7 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
   const shortAssets=assets.filter(a=>a.audio_type==='short');
   const fullAssets=assets.filter(a=>a.audio_type==='full');
   $('assetsList').innerHTML='<section><h3>Short stories ('+shortAssets.length+')</h3>'+rows(shortAssets)+'</section><section style="margin-top:16px"><h3>Full stories ('+fullAssets.length+')</h3>'+rows(fullAssets)+'</section>';
-  $('assetsList').querySelectorAll('[data-edit-audio]').forEach(b=>b.onclick=()=>{const a=assets.find(x=>x.id===b.dataset.editAudio);if(!a)return;$('language').value=a.language;$('audioType').value=a.audio_type;$('audioFile').value='';$('audioFileInfo').textContent='To replace this file, choose a new file: '+a.language+' · '+(a.audio_type==='short'?'short':'full')+' розповідь. The current file will remain until the new file is saved successfully.';$('audioFile').scrollIntoView({behavior:'smooth',block:'center'});say('Replacement selected: '+a.language+' · '+(a.audio_type==='short'?'short':'full')+'. Виберіть новий файл і натисніть «Upload / replace audio».');});
+  $('assetsList').querySelectorAll('[data-edit-audio]').forEach(b=>b.onclick=()=>{const a=assets.find(x=>x.id===b.dataset.editAudio);if(!a)return;$('language').value=a.language;$('audioType').value=a.audio_type;$('audioFile').value='';$('audioFileInfo').textContent='To replace this file, choose a new file: '+a.language+' · '+(a.audio_type==='short'?'short':'full')+' story. The current file will remain until the new file is saved successfully.';$('audioFile').scrollIntoView({behavior:'smooth',block:'center'});say('Replacement selected: '+a.language+' · '+(a.audio_type==='short'?'short':'full')+'. Choose a new file and click “Upload / replace audio”.');});
   $('assetsList').querySelectorAll('[data-enabled]').forEach(el=>el.onchange=async()=>{const a=assets.find(x=>x.id===el.dataset.enabled);const {error}=await client.from('audio_guide_content').update({enabled:el.checked,updated_at:new Date().toISOString()}).eq('id',a.id);if(error){el.checked=!el.checked;throw error;}await loadAssets();});
   $('assetsList').querySelectorAll('[data-play]').forEach(b=>b.onclick=async()=>{const a=assets.find(x=>x.id===b.dataset.play);const {data,error}=await client.storage.from(BUCKET).createSignedUrl(a.storage_path,3600);if(error)throw error;let audio=$('audioPreview');if(!audio){audio=document.createElement('audio');audio.id='audioPreview';audio.controls=true;$('assetsList').appendChild(audio);}audio.src=data.signedUrl;await audio.play();});
   $('assetsList').querySelectorAll('[data-remove]').forEach(b=>b.onclick=async()=>{const a=assets.find(x=>x.id===b.dataset.remove);if(!confirm('Delete this audio file and its metadata?'))return;const {error:rm}=await client.storage.from(BUCKET).remove([a.storage_path]);if(rm)throw rm;const {error:del}=await client.from('audio_guide_content').delete().eq('id',a.id);if(del)throw del;await loadAssets();say('Audio file deleted.','ok');});
@@ -286,8 +286,8 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
  $('saveSettingsBtn').onclick=()=>run(saveSettings);$('newPointBtn').onclick=newPoint;
  $('refreshPointsBtn').onclick=()=>run(loadPoints);$('savePointBtn').onclick=()=>run(savePoint);
  $('clearPointBtn').onclick=()=>clearForm();$('deletePointBtn').onclick=()=>run(deletePoint);
- $('audioFile').onchange=()=>{const f=$('audioFile').files[0];$('audioFileInfo').textContent=f?'Selected for '+($('audioType').value==='short'?'короткої':'повної')+' розповіді: '+f.name+' ('+(f.size/1048576).toFixed(2)+' MiB).':'No file selected.';};
- $('audioType').onchange=()=>{ $('audioFile').value='';$('audioFileInfo').textContent='Type changed to '+($('audioType').value==='short'?'short':'full')+' розповідь. Choose the corresponding file again. Refreshing both audio lists…';if(selectedPoint)run(loadAssets); };
+ $('audioFile').onchange=()=>{const f=$('audioFile').files[0];$('audioFileInfo').textContent=f?'Selected for '+($('audioType').value==='short'?'short':'full')+' story: '+f.name+' ('+(f.size/1048576).toFixed(2)+' MiB).':'No file selected.';};
+ $('audioType').onchange=()=>{ $('audioFile').value='';$('audioFileInfo').textContent='Type changed to '+($('audioType').value==='short'?'short':'full')+' story. Choose the corresponding file again. Refreshing both audio lists…';if(selectedPoint)run(loadAssets); };
  $('uploadAudioBtn').onclick=()=>{say('Upload request received. Checking the file and selected audio point…');run(uploadAudio);};$('refreshAssetsBtn').onclick=()=>run(loadAssets);
  $('placeSelect').onchange=()=>{activePlace=null;selectedPoint=null;clearForm();if($('placeSelect').value)run(loadPlace);};
  init().catch(e=>say(e.message||'Could not initialize the page.','error'));
