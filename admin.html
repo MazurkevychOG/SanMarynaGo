@@ -30,6 +30,9 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 .pill{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:2px 8px;font-size:12px}
 @media(max-width:600px){main{padding:16px 10px 32px}.panel{padding:13px}h1{font-size:21px}}
  .back-home{white-space:nowrap;font-weight:600;border-radius:9px;padding:10px 14px}
+
+/* Brief visual feedback for confirmation and transfer actions. */
+button.action-success-flash,input.action-success-flash{background-color:#16a34a!important;border-color:#16a34a!important;color:#fff!important;transition:background-color .1s ease,border-color .1s ease,color .1s ease}
 </style>
 </head>
 <body>
@@ -325,6 +328,24 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
   client.auth.onAuthStateChange((_event, session) => {
     if (!session) showSession(null);                                // вихід (також з іншої вкладки): без звернень до Supabase всередині колбека
   });
+})();
+</script>
+
+<script>
+(() => {
+  const actionWords = /\\b(save|saved|upload|uploaded|download|downloaded|import|imported|export|exported|publish|published|confirm|confirmed|submit|submitted|update|updated|create|created|add|added|done|ok|send|sent)\\b|зберег|завантаж|імпорт|експорт|підтверд|створ|онов|додати|відправ|готов/i;
+  let lastButton = null, resetTimer = 0;
+  document.addEventListener('click', event => {
+    const button = event.target && event.target.closest ? event.target.closest('button, input[type="submit"], input[type="button"]') : null;
+    if (!button || button.disabled) return;
+    const label = [button.textContent, button.getAttribute('aria-label'), button.title, button.value].filter(Boolean).join(' ');
+    if (!button.hasAttribute('data-success-flash') && !actionWords.test(label)) return;
+    if (lastButton) lastButton.classList.remove('action-success-flash');
+    clearTimeout(resetTimer);
+    lastButton = button;
+    button.classList.add('action-success-flash');
+    resetTimer = setTimeout(() => { button.classList.remove('action-success-flash'); if (lastButton === button) lastButton = null; }, 100);
+  }, true);
 })();
 </script>
 </body>
