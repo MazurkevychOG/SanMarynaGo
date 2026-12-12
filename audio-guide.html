@@ -208,7 +208,7 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
  function extFor(mime,file){const map={'audio/mpeg':'mp3','audio/mp4':'m4a','audio/aac':'aac','audio/ogg':'ogg','audio/webm':'webm','audio/wav':'wav','audio/x-wav':'wav','audio/mp4a-latm':'m4a'};return map[mime]||file.name.split('.').pop().toLowerCase();}
  async function uploadAudio(){
   const button=$('uploadAudioBtn');
-  if(button.disabled)return;
+  if(button.disabled){say('Завантаження вже виконується. Зачекайте завершення.');return;}
   button.disabled=true;
   try{
   if(!activePlace)throw Error('Спочатку виберіть батьківську картку.');
@@ -268,7 +268,7 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
  $('clearPointBtn').onclick=()=>clearForm();$('deletePointBtn').onclick=()=>run(deletePoint);
  $('audioFile').onchange=()=>{const f=$('audioFile').files[0];$('audioFileInfo').textContent=f?'Вибрано для '+($('audioType').value==='short'?'короткої':'повної')+' розповіді: '+f.name+' ('+(f.size/1048576).toFixed(2)+' MiB).':'Файл не вибрано.';};
  $('audioType').onchange=()=>{ $('audioFile').value='';$('audioFileInfo').textContent='Тип змінено на '+($('audioType').value==='short'?'коротку':'повну')+' розповідь. Оберіть відповідний файл заново.'; };
- $('uploadAudioBtn').onclick=()=>run(uploadAudio);$('refreshAssetsBtn').onclick=()=>run(loadAssets);
+ $('uploadAudioBtn').onclick=()=>{say('Команду завантаження отримано. Перевіряю файл і вибрану аудіоточку…');run(uploadAudio);};$('refreshAssetsBtn').onclick=()=>run(loadAssets);
  $('placeSelect').onchange=()=>{activePlace=null;selectedPoint=null;clearForm();if($('placeSelect').value)run(loadPlace);};
  init().catch(e=>say(e.message||'Не вдалося ініціалізувати сторінку.','error'));
 })();
