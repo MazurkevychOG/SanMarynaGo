@@ -1,6 +1,6 @@
 # SanMarynaGO Audio Guide — Technical Specification
 
-**Status:** Design draft (database and application changes not deployed)  
+**Status:** Database schema and administrator management prototype deployed; visitor playback, preview/offline mode, and GPS-triggered playback remain to be implemented.  
 **Target:** Existing SanMarynaGO web app, followed by an iOS-capable build  
 **Decision owner:** Product requirements confirmed in chat
 
@@ -95,6 +95,17 @@ Database cascades remove dependent metadata if a parent place is deleted, but ca
 Do not store transient playback state in the place catalogue. Keep session ID, visited/queued point IDs, current item, FIFO queue, playback state, and offline status in the client session.
 
 ## 4. Admin interface — create and manage points in the app
+
+**Current implementation:** `audio-guide.html` is the first administrator management page, linked from the main app settings and shown only when the signed-in account has a row in `admin_roles`. It supports:
+- selecting an existing parent place from `sanmaryna_places`;
+- enabling/disabling the parent guide and setting minimum accepted GPS accuracy;
+- creating/editing GPS points by map click or draggable marker;
+- setting point name, description, trigger radius, and enabled state;
+- uploading/replacing short and full audio by language;
+- previewing files with temporary signed URLs;
+- deleting an audio asset or a point, with Storage objects removed before point metadata.
+
+This is an initial web administration tool, not the visitor-facing audio guide. It does not yet implement public preview, offline downloads, geofence playback, FIFO queue, or locked-screen/background playback. Background playback still requires a native iOS implementation.
 
 Add a dedicated **Audio Guide Management** entry visible only to an administrator.
 
