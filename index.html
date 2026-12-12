@@ -4732,6 +4732,7 @@
               `<label class="cv-lbl" for="cvUrl">Google Maps link</label><input class="cv-in" id="cvUrl" type="text" value="${esc(p.gmapsUrl || '')}" ${editing ? '' : 'readonly'} placeholder="—">` +
               `<label class="cv-lbl" for="cvCountry">Country</label><input class="cv-in" id="cvCountry" type="text" value="${esc(p.country || '')}" ${editing ? '' : 'readonly'}>` +
               (editing ? '<div class="cv-note">Select or deselect place types above, then save your changes.</div>' : `<a class="cv-open" href="${esc(gUrl(p))}" target="_blank" rel="noopener">📍 Open in Google Maps</a>`) +
+              `<div class="cv-sec">🎧 Аудіоточки</div><div id="cvAudioMount" class="cv-audio-mount">Завантаження аудіоточок…</div>` +
               `<div class="cv-sec">Reviews</div><div id="rvCloudMount">Loading shared reviews…</div>` +
               (p.owner ? `<div class="cv-note">Owner: ${esc(p.owner)}</div>` : '') +
               (can ? '' : '<div class="cv-note">View only: you can add your own reviews. A card is edited by its owner and by Alex.</div>') +
@@ -4745,8 +4746,89 @@
         const v = el.querySelector('.cv-photo video'); if (v) v.addEventListener('click', e => e.stopPropagation());
         if (editing) el.querySelectorAll('#cvName,#cvCoords,#cvUrl,#cvCountry').forEach(inp => inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); cvSave(); } }));
         cvFitHeight();
+        cvRenderAudioSection(p.id);
         rvRenderCardSection(p.id);
     }
+
+    // Visitor audio playback inside the place card. Reads only published points/assets.
+    const _cvAudioState = { placeId: null, points: [], assets: [], language: 'uk', audio: null, currentUrl: null };
+    async function cvRenderAudioSection(pid) {
+        const mount = document.getElementById('cvAudioMount');
+        if (!mount) return;
+        const db = window.SANMARYNA_SUPABASE;
+        if (!db) { mount.textContent = 'Аудіогід тимчасово недоступний: немає з’єднання з базою.'; return; }
+        mount.textContent = 'Завантаження аудіоточок…';
+        _cvAudioState.placeId = String(pid);
+        try {
+            const setting = await db.from('audio_guide_place_settings').select('place_id').eq('place_id', String(pid)).eq('enabled', true).maybeSingle();
+            if (setting.error) throw setting.error;
+            if (!setting.data) { mount.textContent = 'Для цього місця аудіогід ще не опубліковано.'; return; }
+            const pointsResult = await db.from('audio_guide_points').select('id,place_id,name,description,sort_order,enabled').eq('place_id', String(pid)).eq('enabled', true).order('sort_order').order('created_at');
+            if (pointsResult.error) throw pointsResult.error;
+            const points = pointsResult.data || [];
+            if (!points.length) { mount.textContent = 'Для цього місця поки немає опублікованих аудіоточок.'; return; }
+            const ids = points.map(x => x.id);
+            const assetsResult = await db.from('audio_guide_content').select('id,point_id,language,audio_type,storage_path,duration_seconds,enabled').in('point_id', ids).eq('enabled', true).order('language').order('audio_type');
+            if (assetsResult.error) throw assetsResult.error;
+            const assets = assetsResult.data || [];
+            _cvAudioState.points = points;
+            _cvAudioState.assets = assets;
+            if (!assets.length) { mount.textContent = 'Аудіозаписи для цих точок ще не опубліковані.'; return; }
+            const langs = [...new Set(assets.map(x => x.language))];
+            if (!langs.includes(_cvAudioState.language)) _cvAudioState.language = langs.includes('uk') ? 'uk' : langs[0];
+            const langLabel = x => ({uk:'Українська',en:'English',sq:'Shqip'}[x] || x);
+            mount.innerHTML = '<div class="cv-audio-tools"><label>Мова <select id="cvAudioLanguage" class="cv-in">' +
+                langs.map(x => '<option value="' + esc(x) + '"' + (x === _cvAudioState.language ? ' selected' : '') + '>' + esc(langLabel(x)) + '</option>').join('') +
+                '</select></label></div>' +
+                '<div class="cv-audio-list">' + points.map(p => {
+                    const available = assets.filter(a => a.point_id === p.id && a.language === _cvAudioState.language);
+                    const desc = p.description ? '<div class="cv-audio-desc">' + esc(p.description) + '</div>' : '';
+                    const controls = available.map(a => '<button type="button" class="cv-audio-play" data-audio-id="' + esc(a.id) + '">▶ ' +
+                        (a.audio_type === 'short' ? 'Коротка розповідь' : 'Повна розповідь') +
+                        (a.duration_seconds ? ' · ' + Math.floor(a.duration_seconds/60) + ':' + String(a.duration_seconds%60).padStart(2,'0') : '') + '</button>').join('');
+                    return '<details class="cv-audio-point"><summary>' + esc(p.name) + '</summary>' + desc +
+                        '<div class="cv-audio-actions">' + (controls || '<span class="cv-audio-muted">Немає записів цією мовою.</span>') + '</div></details>';
+                }).join('') + '</div><div class="cv-audio-player" id="cvAudioPlayer" hidden><div class="cv-audio-now" id="cvAudioNow"></div><audio id="cvAudioElement" controls preload="none" playsinline></audio></div>';
+            const select = mount.querySelector('#cvAudioLanguage');
+            if (select) select.onchange = () => { _cvAudioState.language = select.value; cvRenderAudioSection(pid); };
+            mount.querySelectorAll('[data-audio-id]').forEach(btn => btn.onclick = () => cvPlayAudio(btn.dataset.audioId, pid));
+        } catch (e) {
+            console.warn('Card audio guide load failed:', e);
+            mount.textContent = 'Не вдалося завантажити аудіоточки: ' + (e.message || e);
+        }
+    }
+    async function cvPlayAudio(assetId, pid) {
+        const db = window.SANMARYNA_SUPABASE;
+        const asset = _cvAudioState.assets.find(x => String(x.id) === String(assetId));
+        if (!db || !asset || String(_cvAudioState.placeId) !== String(pid)) return;
+        const mount = document.getElementById('cvAudioMount');
+        const playerWrap = mount && mount.querySelector('#cvAudioPlayer');
+        const audio = mount && mount.querySelector('#cvAudioElement');
+        const title = mount && mount.querySelector('#cvAudioNow');
+        if (!audio || !playerWrap) return;
+        try {
+            const btns = mount.querySelectorAll('[data-audio-id]');
+            btns.forEach(b => b.disabled = true);
+            if (title) title.textContent = 'Готую аудіо…';
+            const result = await db.storage.from('sanmaryna-audio').createSignedUrl(asset.storage_path, 3600);
+            if (result.error) throw result.error;
+            const point = _cvAudioState.points.find(x => String(x.id) === String(asset.point_id));
+            audio.pause();
+            audio.src = result.data.signedUrl;
+            if (title) title.textContent = (point ? point.name : 'Аудіоточка') + ' — ' + (asset.audio_type === 'short' ? 'коротка розповідь' : 'повна розповідь');
+            playerWrap.hidden = false;
+            await audio.play();
+        } catch (e) {
+            console.error('Card audio playback failed:', e);
+            if (title) title.textContent = 'Не вдалося відтворити аудіо: ' + (e.message || e);
+        } finally {
+            mount && mount.querySelectorAll('[data-audio-id]').forEach(b => b.disabled = false);
+        }
+    }
+    const _cvAudioCss = document.createElement('style');
+    _cvAudioCss.textContent = '#cardView .cv-audio-tools{margin:6px 0 10px}#cardView .cv-audio-tools label{display:flex;align-items:center;gap:10px;font-size:13px}#cardView .cv-audio-tools select{max-width:190px;margin:0}#cardView .cv-audio-point{border:1px solid #d9e1e8;border-radius:10px;margin:7px 0;background:rgba(255,255,255,.65);overflow:hidden}#cardView .cv-audio-point summary{cursor:pointer;padding:11px 13px;font-weight:650}#cardView .cv-audio-desc{padding:0 13px 8px;color:#64748b;font-size:13px}#cardView .cv-audio-actions{display:flex;flex-wrap:wrap;gap:7px;padding:0 12px 12px}#cardView .cv-audio-play{border:0;border-radius:8px;background:#e7f1f7;color:#164e63;padding:9px 12px;font:inherit;font-size:13px;cursor:pointer}#cardView .cv-audio-play:disabled{opacity:.5}#cardView .cv-audio-muted{font-size:12px;color:#64748b}#cardView .cv-audio-player{position:sticky;bottom:0;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px;margin-top:10px;box-shadow:0 2px 12px #0001}#cardView .cv-audio-now{font-size:13px;font-weight:650;margin-bottom:7px}#cardView .cv-audio-player audio{width:100%;height:38px}';
+    document.head.appendChild(_cvAudioCss);
+
     let _rvFocusRatingPid = null;
     async function rvRenderCardSection(pid) { const m=document.getElementById("rvCloudMount"); if(!m)return; try { const rows=await rvLoadPlace(pid,false); const live=document.getElementById("rvCloudMount"); if(live) live.outerHTML=rvCloudHtml(places.find(x=>String(x.id)===String(pid))||{id:pid},rows); if(String(_rvFocusRatingPid)===String(pid)){_rvFocusRatingPid=null;requestAnimationFrame(()=>{const rate=document.querySelector("#cardView .rv-rate"),body=document.querySelector("#cardView .cv-body");if(rate&&body){const top=rate.getBoundingClientRect().top-body.getBoundingClientRect().top+body.scrollTop;body.scrollTo({top:Math.max(0,top-12),behavior:"smooth"});}});} } catch(e) { console.warn(e); const live=document.getElementById("rvCloudMount"); if(live) live.textContent="Could not load shared reviews: "+e.message; } }
     document.addEventListener("click",e=>{const rating=e.target.closest&&e.target.closest("#placesTable .rv-average");if(!rating)return;const row=rating.closest(".place-row");if(!row)return;const i=places.findIndex(p=>String(p.id)===String(row.dataset.id));if(i<0)return;e.preventDefault();e.stopPropagation();_rvFocusRatingPid=String(places[i].id);openCardView(i);},true);
