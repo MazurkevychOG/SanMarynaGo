@@ -6521,6 +6521,7 @@
     }
     function openMobileMap() {
         placeMap();
+        loadAudioGuideMarkerIds();
         toggleMobileForm(false);
         document.body.classList.add('map-open');
         if (!map) initMap(); else { map.invalidateSize(); updateMapMarkers(); }
@@ -7665,12 +7666,37 @@
     }
 
     let markerByIdx = [];
+    const audioGuidePlaceIds = new Set();
+    async function loadAudioGuideMarkerIds() {
+        const db = window.SANMARYNA_SUPABASE;
+        if (!db) return;
+        try {
+            const settings = await db.from('audio_guide_place_settings').select('place_id').eq('enabled', true);
+            if (settings.error) throw settings.error;
+            const placeIds = [...new Set((settings.data || []).map(x => String(x.place_id)))];
+            if (!placeIds.length) return;
+            const pointsResult = await db.from('audio_guide_points').select('id,place_id').in('place_id', placeIds).eq('enabled', true);
+            if (pointsResult.error) throw pointsResult.error;
+            const pointIds = (pointsResult.data || []).map(x => x.id);
+            if (!pointIds.length) return;
+            const assetsResult = await db.from('audio_guide_content').select('point_id').in('point_id', pointIds).eq('enabled', true);
+            if (assetsResult.error) throw assetsResult.error;
+            const playablePointIds = new Set((assetsResult.data || []).map(x => String(x.point_id)));
+            (pointsResult.data || []).forEach(point => {
+                if (playablePointIds.has(String(point.id))) audioGuidePlaceIds.add(String(point.place_id));
+            });
+            places.forEach(p => { p.hasAudioGuide = audioGuidePlaceIds.has(String(p.id)); });
+            updateMapMarkers();
+        } catch (e) { console.warn('Audio guide map markers unavailable:', e); }
+    }
     function markerIcon(p, i, sz) {
         const color = p.selected ? '#e74c3c' : '#4285F4';
+        const badge = p.hasAudioGuide ? '<span class="audio-guide-marker-badge" aria-label="Audio guide">𝄞</span>' : '';
+        const pad = p.hasAudioGuide ? 12 : 0;
         return L.divIcon({
             className: '',
-            html: `<div data-idx="${i}" style="background:${color};color:white;border-radius:50%;width:${sz}px;height:${sz}px;display:flex;align-items:center;justify-content:center;font-size:${sz > 30 ? 13 : 11}px;font-weight:700;border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.35);${p.selected ? 'transform:scale(1.15);' : ''}">${i + 1}</div>`,
-            iconSize: [sz, sz], iconAnchor: [sz / 2, sz / 2]
+            html: `<div data-idx="${i}" style="position:relative;background:${color};color:white;border-radius:50%;width:${sz}px;height:${sz}px;display:flex;align-items:center;justify-content:center;font-size:${sz > 30 ? 13 : 11}px;font-weight:700;border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.35);${p.selected ? 'transform:scale(1.15);' : ''}">${i + 1}${badge}</div>`,
+            iconSize: [sz + pad, sz + pad], iconAnchor: [(sz + pad) / 2, (sz + pad) / 2]
         });
     }
     function refreshMarkerStates() {                         // міняємо лише ті маркери, у яких змінився стан «вибрано»
@@ -7678,8 +7704,8 @@
         const sz = isCoarse() ? 34 : 26;
         markerByIdx.forEach((mk, i) => {
             const p = places[i];
-            if (!mk || !p || mk._sel === !!p.selected) return;
-            mk._sel = !!p.selected;
+            if (!mk || !p || (mk._sel === !!p.selected && mk._audio === !!p.hasAudioGuide)) return;
+            mk._sel = !!p.selected; mk._audio = !!p.hasAudioGuide;
             mk.setIcon(markerIcon(p, i, sz)); mk.setZIndexOffset(p.selected ? 500 : 0);
         });
     }
@@ -7696,7 +7722,7 @@
             if (hasF && !p.selected && !passFilter(p, fRef)) return;                  // filtered out (the card numbers stay the same)
             const icon = markerIcon(p, i, sz);
             const mk = L.marker(c, { icon, keyboard: false, zIndexOffset: p.selected ? 500 : 0 });
-            mk._sel = !!p.selected; markerByIdx[i] = mk;
+            mk._sel = !!p.selected; mk._audio = !!p.hasAudioGuide; markerByIdx[i] = mk;
             const tipOpts = { permanent: true, interactive: false, direction: 'top', offset: [0, -sz / 2], className: 'map-name-tip' };
             if (shownNames.has(p.id)) mk.bindTooltip(esc(p.name), tipOpts);
             // коротке натискання: показати назву й залишити; наступне — сховати
