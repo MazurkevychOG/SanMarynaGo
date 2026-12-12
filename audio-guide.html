@@ -144,7 +144,12 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
   await loadPoints();
  }
  async function saveSettings(){
-  if(!activePlace)throw Error('Виберіть батьківську картку.');
+  // Resolve the currently selected parent card even if the user saves immediately after choosing it.
+  if(!activePlace){
+   const id=$('placeSelect').value;
+   activePlace=places.find(p=>String(p.id)===id)||null;
+  }
+  if(!activePlace)throw Error('Спочатку виберіть батьківську картку зі списку.');
   const accuracy=Number($('minAccuracy').value);if(!Number.isInteger(accuracy)||accuracy<5||accuracy>200)throw Error('Точність GPS має бути від 5 до 200 м.');
   const {error}=await client.from('audio_guide_place_settings').upsert({place_id:String(activePlace.id),enabled:$('guideEnabled').checked,min_accuracy_m:accuracy,updated_at:new Date().toISOString()},{onConflict:'place_id'});
   if(error)throw error;say('Налаштування аудіогіда збережено.','ok');
@@ -252,7 +257,7 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
  $('refreshPointsBtn').onclick=()=>run(loadPoints);$('savePointBtn').onclick=()=>run(savePoint);
  $('clearPointBtn').onclick=()=>clearForm();$('deletePointBtn').onclick=()=>run(deletePoint);
  $('uploadAudioBtn').onclick=()=>run(uploadAudio);$('refreshAssetsBtn').onclick=()=>run(loadAssets);
- $('placeSelect').onchange=()=>{activePlace=null;selectedPoint=null;clearForm();};
+ $('placeSelect').onchange=()=>{activePlace=null;selectedPoint=null;clearForm();if($('placeSelect').value)run(loadPlace);};
  init().catch(e=>say(e.message||'Не вдалося ініціалізувати сторінку.','error'));
 })();
 </script>
