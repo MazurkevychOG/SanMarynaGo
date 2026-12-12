@@ -4866,7 +4866,7 @@
         const p = places[i];
         if (!p) return;
         if (!canEditCard(p)) { toast('Немає прав на видалення цієї картки.'); return; }
-        const ok = await confirmDialog('Delete place?', '«' + p.name + '» will be deleted with all photos and videos.', 'Delete');
+        const ok = await confirmDialog('Are you sure?', 'Are you sure you want to delete “' + p.name + '”? All photos and videos will also be deleted.', 'Delete');
         if (!ok) return;
         try {
             await sbDeleteCardFromCloud(p);
