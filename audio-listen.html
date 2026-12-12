@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SanMarynaGO — Аудіогід</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{color-scheme:light;--bg:#f3f5f7;--panel:#fff;--ink:#17212b;--muted:#687583;--line:#dfe5eb;--blue:#2878c7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1100px;margin:auto;padding:18px 12px 44px}h1{font-size:24px;margin:0}h2{font-size:18px;margin:0 0 10px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+button,select{font:inherit;border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:#fff;color:var(--ink);max-width:100%}
+button{background:var(--blue);border-color:var(--blue);color:white;cursor:pointer}button.secondary{background:white;color:var(--ink)}
+#status{padding:10px 12px;border-radius:9px;background:#eaf1f8;color:#24445f;margin:10px 0}.muted,.hint{color:var(--muted)}.hint{font-size:12px}
+#map{height:340px;border:1px solid var(--line);border-radius:12px;z-index:1}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.9fr);gap:12px}
+.point{background:white;border:1px solid var(--line);border-radius:12px;padding:12px;margin:9px 0}
+.point h3{margin:0 0 4px;font-size:16px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.actions button{font-size:14px}
+audio{width:100%;margin-top:10px}.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.toolbar select{min-width:180px}
+@media(max-width:720px){.layout{grid-template-columns:1fr}#map{height:300px}main{padding:12px 9px 34px}}
+</style></head>
+<body><main>
+<header><div><h1>🎧 Аудіогід SanMarynaGO</h1><div class="muted">Слухайте розповіді про цікаві місця</div></div><button class="secondary" id="back">← До SanMarynaGO</button></header>
+<div id="status" role="status">Завантаження опублікованих аудіогідів…</div>
+<section class="panel"><div class="toolbar"><label for="place" style="font-weight:600">Місце:</label><select id="place"><option value="">Завантаження…</option></select><label for="language" style="font-weight:600">Мова:</label><select id="language"><option value="uk">Українська</option></select></div><p class="hint">Оберіть точку на карті або у списку та запустіть коротку чи повну розповідь. GPS для попереднього прослуховування не потрібен.</p></section>
+<div class="layout"><section class="panel"><h2>Карта аудіоточок</h2><div id="map"></div></section><section class="panel"><h2>Опубліковані розповіді</h2><div id="points" class="muted">Завантаження…</div></section></div>
+<section class="panel"><h2 id="nowTitle">Програвач</h2><div id="nowInfo" class="muted">Оберіть розповідь у списку.</div><audio id="player" controls preload="none"></audio></section>
+</main>
+<script>
+(()=>{
+ const URL='https://krdvrbphkzbkrrahiknq.supabase.co',KEY='sb_publishable_rAEnvsjXJyUfHab4ynL3Wg_CquBYQVj',BUCKET='sanmaryna-audio';
+ const db=window.supabase?.createClient(URL,KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+ const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ let places=[],points=[],assets=[],map,markers={},activePoint=null;
+ const say=(s,bad=false)=>{$('status').textContent=s;$('status').style.background=bad?'#fcebea':'#eaf1f8';$('status').style.color=bad?'#8f2b25':'#24445f';};
+ const placeName=p=>p?.payload?.name||p?.payload?.title||p?.id||'Місце без назви';
+ function initMap(){map=L.map('map').setView([41.1,20.1],8);L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'}).addTo(map);}
+ async function load(){
+  if(!db)throw Error('Не вдалося завантажити Supabase SDK.');
+  const s=await db.from('audio_guide_place_settings').select('place_id').eq('enabled',true);if(s.error)throw s.error;
+  const ids=(s.data||[]).map(x=>String(x.place_id));if(!ids.length){say('Поки немає опублікованих аудіогідів.');$('place').innerHTML='';$('points').textContent='Немає опублікованих аудіоточок.';return;}
+  const [pr,cr,pl]=await Promise.all([
+   db.from('sanmaryna_places').select('id,payload').in('id',ids),
+   db.from('audio_guide_points').select('*').in('place_id',ids).eq('enabled',true).order('sort_order').order('created_at'),
+   db.from('audio_guide_content').select('*').eq('enabled',true).order('language').order('audio_type')
+  ]);
+  if(pr.error)throw pr.error;if(cr.error)throw cr.error;if(pl.error)throw pl.error;
+  places=pr.data||[];points=cr.data||[];const pids=points.map(x=>x.id);assets=(pl.data||[]).filter(x=>pids.includes(x.point_id));
+  const valid=places.filter(p=>points.some(x=>String(x.place_id)===String(p.id)&&assets.some(a=>a.point_id===x.id)));
+  $('place').innerHTML=valid.map(p=>'<option value="'+esc(p.id)+'">'+esc(placeName(p))+'</option>').join('');
+  if(!valid.length){say('Опублікованих аудіозаписів поки немає.');$('points').textContent='Немає доступних розповідей.';return;}
+  render();say('Знайдено '+points.filter(p=>assets.some(a=>a.point_id===p.id)).length+' опублікованих аудіоточок.');
+ }
+ function currentPoints(){const id=$('place').value;return points.filter(p=>String(p.place_id)===id&&assets.some(a=>a.point_id===p.id));}
+ function render(){
+  const list=currentPoints();const langs=[...new Set(assets.filter(a=>list.some(p=>p.id===a.point_id)).map(a=>a.language))];
+  const previous=$('language').value;$('language').innerHTML=langs.map(l=>'<option value="'+esc(l)+'">'+esc(({uk:'Українська',en:'English',sq:'Shqip'}[l]||l))+'</option>').join('');
+  if(langs.includes(previous))$('language').value=previous;
+  $('points').innerHTML=list.length?list.map(p=>{
+   const as=assets.filter(a=>a.point_id===p.id&&a.language===$('language').value);
+   const desc=p.description?'<p class="muted">'+esc(p.description)+'</p>':'';
+   const buttons=as.map(a=>'<button data-play="'+esc(a.id)+'">'+(a.audio_type==='short'?'▶ Коротка розповідь':'▶ Повна розповідь')+(a.duration_seconds?' · '+Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'')+'</button>').join('');
+   return '<article class="point" id="point-'+esc(p.id)+'"><h3>'+esc(p.name)+'</h3>'+desc+'<div class="hint">Радіус точки: '+Number(p.trigger_radius_m||30)+' м</div><div class="actions">'+(buttons||'<span class="hint">Немає записів вибраною мовою.</span>')+'</div></article>';
+  }).join(''):'Для цього місця немає опублікованих розповідей.';
+  Object.values(markers).forEach(m=>map.removeLayer(m));markers={};
+  list.forEach(p=>{const m=L.marker([p.latitude,p.longitude]).addTo(map).bindPopup('<b>'+esc(p.name)+'</b>');m.on('click',()=>{$('point-'+p.id)?.scrollIntoView({behavior:'smooth',block:'center'});});markers[p.id]=m;});
+  if(list.length){const bounds=L.latLngBounds(list.map(p=>[p.latitude,p.longitude]));map.fitBounds(bounds.pad(.18),{maxZoom:16});}
+  $('points').querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>play(b.dataset.play));
+ }
+ async function play(id){
+  const a=assets.find(x=>x.id===id);if(!a)return;
+  try{say('Готую аудіо до відтворення…');const {data,error}=await db.storage.from(BUCKET).createSignedUrl(a.storage_path,3600);if(error)throw error;
+   const p=points.find(x=>x.id===a.point_id);const audio=$('player');audio.pause();audio.src=data.signedUrl;$('nowTitle').textContent=p.name+' — '+(a.audio_type==='short'?'коротка розповідь':'повна розповідь');$('nowInfo').textContent='Мова: '+a.language+' · '+(a.duration_seconds?Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'тривалість невідома');
+   await audio.play();say('Відтворюється: '+p.name);
+  }catch(e){console.error(e);say('Не вдалося відтворити аудіо: '+(e.message||e),true);}
+ }
+ $('place').onchange=render;$('language').onchange=render;$('back').onclick=()=>location.href='./';
+ try{initMap();load().catch(e=>{console.error(e);say('Помилка завантаження аудіогіда: '+e.message,true);});}catch(e){say(e.message,true);}
+})();
+</script></body></html>
