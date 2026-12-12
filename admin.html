@@ -21,7 +21,7 @@ try {
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
 main{max-width:1200px;margin:auto;padding:24px 16px 48px}h1{font-size:25px;margin:0 0 6px}h2{font-size:18px;margin:0 0 14px}.muted{color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
 input,button,select{font:inherit;border-radius:9px;border:1px solid var(--line);padding:10px 12px;background:var(--panel);color:var(--text)}
-button{background:var(--accent);border-color:var(--accent);color:white;cursor:pointer}button:disabled{opacity:.55;cursor:wait}
+button{background:var(--accent);border-color:var(--accent);color:white;cursor:pointer}button:disabled{opacity:.55;cursor:wait}.secondary{background:var(--panel);color:var(--text);border-color:var(--line)}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row input{min-width:220px;flex:1}.hidden{display:none!important}
 #status{margin-top:10px;color:var(--muted)}#status.error{color:var(--bad)}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.stat{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px}.stat b{display:block;font-size:25px;margin-top:5px}
@@ -44,7 +44,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
     <div class="panel">
       <div class="row" style="justify-content:space-between">
         <div class="row">
-          <button id="closeAdminBtn" type="button">Закрити адмін-панель</button>
+          <button class="secondary" id="closeAdminBtn" type="button">← Back to SanMarynaGO</button>
         </div>
       </div>
     </div>
