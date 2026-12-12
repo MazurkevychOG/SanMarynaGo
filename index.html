@@ -2396,6 +2396,7 @@
             <label class="set-row"><span>🌙 Dark mode</span><span class="switch"><input type="checkbox" id="themeDark"><i></i></span></label>
             <button type="button" class="set-btn" id="manageTypesBtn" onclick="closeSettings();openTypes()">🏷 Place types</button>
             <a class="set-btn" id="adminPanelBtn" href="admin.html" hidden style="text-decoration:none">🛡 Admin panel</a>
+            <a class="set-btn" id="audioGuideAdminBtn" href="audio-guide.html" hidden style="text-decoration:none">🎧 Audio Guide Management</a>
         </div>
         <div class="settings-section">
             <h3>Sound</h3>
@@ -8519,6 +8520,8 @@
         if (typesBtn) { typesBtn.hidden = !admin; if (admin) typesBtn.style.removeProperty('display'); else typesBtn.style.setProperty('display', 'none', 'important'); }
         const adminBtn = document.getElementById('adminPanelBtn');
         if (adminBtn) { adminBtn.hidden = !admin; if (admin) adminBtn.style.removeProperty('display'); else adminBtn.style.setProperty('display', 'none', 'important'); }
+        const audioGuideBtn = document.getElementById('audioGuideAdminBtn');
+        if (audioGuideBtn) { audioGuideBtn.hidden = !admin; if (admin) audioGuideBtn.style.removeProperty('display'); else audioGuideBtn.style.setProperty('display', 'none', 'important'); }
     }
     // Hide only edit/delete controls offline; do not rebuild card rows or force image URLs to reload.
     window.addEventListener('offline', () => {
