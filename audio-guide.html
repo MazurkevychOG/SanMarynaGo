@@ -8,8 +8,13 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light";}catch(e){document.documentElement.dataset.theme="light";}</script>
 <style>
-:root{color-scheme:light;--bg:#f3f5f7;--panel:#fff;--ink:#17212b;--muted:#687583;--line:#dfe5eb;--blue:#2878c7;--red:#bd3e35;--green:#23845b}
+:root{color-scheme:light;--bg:#f8f9fa;--panel:#fff;--ink:#17212b;--muted:#687583;--line:#dfe5eb;--blue:#2878c7;--red:#bd3e35;--green:#23845b}
+html[data-theme="dark"]{color-scheme:dark;--bg:#252d3a;--panel:#1e2530;--ink:#e2e8f0;--muted:#aeb9ca;--line:#465068;--blue:#4285f4;--red:#bd3e35;--green:#23845b}
+html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea,html[data-theme="dark"] button.secondary{background:#232b38;color:var(--ink);border-color:var(--line)}
+html[data-theme="dark"] #status{background:#263247;color:#d7e5f8}html[data-theme="dark"] #status.error{background:#482c32;color:#ffd9d9}html[data-theme="dark"] #status.ok{background:#203c32;color:#c9f2dc}
+.audio-upload-row{display:flex;align-items:center;gap:12px;margin-top:8px}.audio-upload-row label{flex:0 0 180px;margin:0}.audio-upload-row input[type=file]{flex:1;min-width:0;width:100%}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
 main{max-width:1180px;margin:auto;padding:22px 14px 50px}h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:0 0 12px}h3{font-size:16px;margin:0 0 8px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}.muted{color:var(--muted)}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
@@ -21,7 +26,7 @@ label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{displa
 #status{padding:11px 13px;border-radius:10px;background:#eaf1f8;color:#24445f;margin:12px 0}#status.error{background:#fcebea;color:#8f2b25}#status.ok{background:#e8f5ee;color:#1e6847}
 .inline{display:flex;gap:8px;align-items:center}.inline input[type=checkbox]{width:auto}.hint{font-size:12px;color:var(--muted)}audio{width:100%;margin-top:8px}
 .back-home{white-space:nowrap;font-weight:600;border-radius:9px;padding:10px 14px;margin-left:auto;flex-shrink:0}
-@media(max-width:760px){main{padding:14px 9px 36px}.grid{grid-template-columns:1fr}#map{height:320px}.panel{padding:12px}.fieldgrid{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){main{padding:14px 9px 36px}.grid{grid-template-columns:1fr}#map{height:320px}.panel{padding:12px}.fieldgrid{grid-template-columns:1fr 1fr}.audio-upload-row{gap:8px}.audio-upload-row label{flex:0 0 112px;font-size:12px}.audio-upload-row input[type=file]{font-size:12px;padding:7px 4px}}
 
 /* Brief visual feedback for confirmation and transfer actions. */
 button.action-success-flash,input.action-success-flash{background-color:#16a34a!important;border-color:#16a34a!important;color:#fff!important;transition:background-color .1s ease,border-color .1s ease,color .1s ease}
@@ -71,9 +76,9 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    <div><label>Language</label><input id="language" value="uk" placeholder="uk, en, sq"></div>
    <div><label>Audio file limit</label><input value="50 MiB per file" disabled></div>
   </div>
-  <label>Short story — automatic</label><input id="shortAudioFile" type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/webm,audio/wav,audio/x-wav,.mp3,.m4a,.mp4,.aac,.ogg,.webm,.wav">
+  <div class="audio-upload-row"><label for="shortAudioFile">Short story — automatic</label><input id="shortAudioFile" type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/webm,audio/wav,audio/x-wav,.mp3,.m4a,.mp4,.aac,.ogg,.webm,.wav"></div>
   <div id="shortAudioInfo" class="hint">No new short recording selected. Existing recording will be kept.</div>
-  <label>Full story — manual</label><input id="fullAudioFile" type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/webm,audio/wav,audio/x-wav,.mp3,.m4a,.mp4,.aac,.ogg,.webm,.wav">
+  <div class="audio-upload-row"><label for="fullAudioFile">Full story — manual</label><input id="fullAudioFile" type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/webm,audio/wav,audio/x-wav,.mp3,.m4a,.mp4,.aac,.ogg,.webm,.wav"></div>
   <div id="fullAudioInfo" class="hint">No new full recording selected. Existing recording will be kept.</div>
   <div id="assetsList" style="margin-top:12px" class="muted">Select a point to view its saved recordings.</div>
   <div class="row" style="margin-top:18px">
