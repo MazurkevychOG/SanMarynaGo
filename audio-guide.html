@@ -239,6 +239,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    if(selectedPoint)q=await client.from('audio_guide_points').update(payload).eq('id',selectedPoint).select('id').single();
    else{payload.sort_order=points.length;q=await client.from('audio_guide_points').insert(payload).select('id').single();}
    if(q.error)throw q.error;selectedPoint=q.data.id;$('pointId').value=selectedPoint;$('deletePointBtn').disabled=false;pointWasSaved=true;
+   const {error:assetStateError}=await client.from('audio_guide_content').update({enabled:$('pointEnabled').checked,updated_at:new Date().toISOString()}).eq('point_id',selectedPoint);
+   if(assetStateError)throw assetStateError;
    for(const item of files){
     const format=audioFormat(item.file),path='audio-guide/'+activePlace.id+'/'+selectedPoint+'/'+language+'/'+item.type+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,7)+'.'+format.ext;
     say('Uploading '+(item.type==='short'?'short':'full')+' recording…');
@@ -268,7 +270,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   const formats={
    mp3:{mime:'audio/mpeg',ext:'mp3'},
    m4a:{mime:'audio/mp4',ext:'m4a'},
-   mp4:{mime:'video/mp4',ext:'mp4'},
+   mp4:{mime:'audio/mp4',ext:'mp4'},
    aac:{mime:'audio/aac',ext:'aac'},
    ogg:{mime:'audio/ogg',ext:'ogg'},
    oga:{mime:'audio/ogg',ext:'oga'},
