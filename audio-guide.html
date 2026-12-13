@@ -35,50 +35,52 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
 </header>
 <div id="status" role="status">Checking administrator access…</div>
 <section id="workspace" class="hidden">
- <div class="panel">
-  <h2>1. Parent place card</h2>
-  <div class="row"><div style="flex:1;min-width:240px"><select id="placeSelect"><option value="">Loading place cards…</option></select></div><button id="loadPlaceBtn">Open audio guide</button></div>
+ <section class="panel">
+  <h2>Audio point — one form</h2>
+  <label>Parent place card</label>
+  <div class="row"><div style="flex:1;min-width:240px"><select id="placeSelect"><option value="">Loading place cards…</option></select></div><button class="secondary" id="loadPlaceBtn" type="button">Load points</button></div>
   <div class="fieldgrid">
-   <div><label class="inline"><input type="checkbox" id="guideEnabled"> Audio guide is published</label></div>
+   <div><label class="inline"><input type="checkbox" id="guideEnabled"> Publish audio guide for this place</label></div>
    <div><label>Minimum GPS accuracy, m</label><input id="minAccuracy" type="number" min="5" max="200" value="30"></div>
   </div>
-  <div class="row" style="margin-top:10px"><button id="saveSettingsBtn">Save audio guide settings</button><span class="hint">Publishing the parent place card makes enabled points available.</span></div>
- </div>
- <section class="panel">
-  <h2>2. Listening points</h2>
-  <div class="row"><button id="newPointBtn">＋ New audio point</button><button class="secondary" id="refreshPointsBtn">Refresh list</button></div>
+  <div class="divider" style="height:1px;background:var(--line);margin:16px 0"></div>
+  <h3>Listening points</h3>
+  <div class="row"><button class="secondary" id="newPointBtn" type="button">＋ New audio point</button><button class="secondary" id="refreshPointsBtn" type="button">Refresh list</button></div>
   <div id="pointsList" class="muted" style="margin-top:10px">Select a parent place card first.</div>
- </section>
- <section class="panel" id="gpsLocationPanel">
-  <h2>3. Point GPS location</h2>
-  <p class="hint">Click the map to set the coordinates. You can drag the marker. The map does not change the parent card coordinates.</p>
+  <div class="divider" style="height:1px;background:var(--line);margin:16px 0"></div>
+  <h3>GPS location</h3>
+  <p class="hint">Click the map to set the coordinates. You can drag the marker. The parent card coordinates will not change.</p>
   <div id="map"></div>
   <div class="fieldgrid">
    <div><label>Latitude</label><input id="latitude" type="number" step="any" placeholder="41.123456"></div>
    <div><label>Longitude</label><input id="longitude" type="number" step="any" placeholder="19.123456"></div>
   </div>
- </section>
- <section class="panel">
-  <h2>4. Audio point details</h2>
+  <div class="divider" style="height:1px;background:var(--line);margin:16px 0"></div>
+  <h3>Point details</h3>
   <input type="hidden" id="pointId">
   <div class="fieldgrid">
-   <div><label>Point name</label><input id="pointName" maxlength="160" placeholder="For example, Venetian Tower"></div>
+   <div><label>Point name</label><input id="pointName" maxlength="160" placeholder="For example, Hotel Hado"></div>
    <div><label>Automatic playback radius, m</label><input id="radius" type="number" min="10" max="500" value="30"></div>
   </div>
   <label>Description for visitors</label><textarea id="description" rows="2" placeholder="Brief description of the place"></textarea>
-  <div class="row" style="margin-top:10px"><label class="inline"><input type="checkbox" id="pointEnabled"> Point is active</label><button id="savePointBtn">Save point</button><button class="secondary" id="clearPointBtn">Clear form</button><button class="danger" id="deletePointBtn">Delete point and audio</button></div>
- </section>
- <section class="panel">
-  <h2>5. Audio files</h2>
-  <p class="hint">One short and one full recording per point and language. Switching the type does not delete or hide uploaded recordings. To replace audio, click “Replace file” next to the recording, select a new file, and upload it. The previous file is kept until the new file uploads successfully and its metadata is updated. Maximum file size: 50 MiB.</p>
+  <label class="inline" style="margin-top:12px"><input type="checkbox" id="pointEnabled" checked> Activate this point for visitors</label>
+  <div class="divider" style="height:1px;background:var(--line);margin:16px 0"></div>
+  <h3>Audio recordings</h3>
+  <p class="hint">Choose one language and optionally add a short automatic story, a full manual story, or both. The recordings and point settings are saved together with the single button below. When the point is active, newly uploaded recordings are published automatically.</p>
   <div class="fieldgrid">
-   <div><label>Language (BCP-47)</label><input id="language" value="uk" placeholder="uk, en, sq"></div>
-   <div><label>Audio type</label><select id="audioType"><option value="short">Short story — automatic</option><option value="full">Full story — manual</option></select></div>
+   <div><label>Language</label><input id="language" value="uk" placeholder="uk, en, sq"></div>
+   <div><label>Audio file limit</label><input value="50 MiB per file" disabled></div>
   </div>
-  <label>Audio file</label><input id="audioFile" type="file" accept="audio/mpeg,audio/mp4,video/mp4,audio/aac,audio/ogg,audio/webm,audio/wav,audio/x-wav,.mp3,.m4a,.mp4,.aac,.ogg,.webm,.wav">
-  <div id="audioFileInfo" class="hint" style="margin-top:6px">No file selected.</div>
-  <div class="row" style="margin-top:10px"><button id="uploadAudioBtn">Upload / replace audio</button><button class="secondary" id="refreshAssetsBtn">Refresh audio list</button></div>
-  <div id="assetsList" style="margin-top:12px" class="muted">Select a point to view its audio files.</div>
+  <label>Short story — automatic</label><input id="shortAudioFile" type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/webm,audio/wav,audio/x-wav,.mp3,.m4a,.mp4,.aac,.ogg,.webm,.wav">
+  <div id="shortAudioInfo" class="hint">No new short recording selected. Existing recording will be kept.</div>
+  <label>Full story — manual</label><input id="fullAudioFile" type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/webm,audio/wav,audio/x-wav,.mp3,.m4a,.mp4,.aac,.ogg,.webm,.wav">
+  <div id="fullAudioInfo" class="hint">No new full recording selected. Existing recording will be kept.</div>
+  <div id="assetsList" style="margin-top:12px" class="muted">Select a point to view its saved recordings.</div>
+  <div class="row" style="margin-top:18px">
+   <button id="saveAllBtn" type="button">Save audio point and recordings</button>
+   <button class="secondary" id="clearPointBtn" type="button">Clear form</button>
+   <button class="danger" id="deletePointBtn" type="button" disabled>Delete point and audio</button>
+  </div>
  </section>
 </section>
 </main>
@@ -155,7 +157,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   activePlace=places.find(p=>String(p.id)===id);if(!activePlace)throw Error('Place card not found.');
   const {data,error}=await client.from('audio_guide_place_settings').select('*').eq('place_id',id).maybeSingle();
   if(error)throw error;
-  $('guideEnabled').checked=!!data?.enabled;$('minAccuracy').value=data?.min_accuracy_m??30;
+  $('guideEnabled').checked=data?!!data.enabled:true;$('minAccuracy').value=data?.min_accuracy_m??30;
   const parentCoords=coordsOf(activePlace);
   if(parentCoords){map.setView(parentCoords,15);if(!selectedPoint)setCoords(parentCoords[0],parentCoords[1],false);}
   else if(!selectedPoint){map.setView([41.1,20.1],8);clearForm(false);}
@@ -183,7 +185,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   $('pointsList').querySelectorAll('[data-delete-point]').forEach(b=>b.onclick=()=>run(()=>deletePoint(b.dataset.deletePoint)));
  }
  function clearForm(clearMap=true){
-  selectedPoint=null;$('pointId').value='';$('pointName').value='';$('description').value='';$('radius').value=30;$('pointEnabled').checked=false;
+  selectedPoint=null;$('pointId').value='';$('pointName').value='';$('description').value='';$('radius').value=30;$('pointEnabled').checked=true;
   $('latitude').value='';$('longitude').value='';
   if(clearMap&&marker){map.removeLayer(marker);marker=null;}
   $('assetsList').textContent='Select a saved point to view its audio files.';
@@ -225,16 +227,52 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   setTimeout(showMap,300);
   loadAssets().catch(e=>{console.error(e);say('Point selected, but audio files could not be loaded: '+(e?.message||'unknown error'),'error');});
  }
- async function savePoint(){
-  if(!activePlace)throw Error('Select a parent place card.');
-  const name=$('pointName').value.trim();if(!name)throw Error('Enter an audio point name.');
-  const c=currentCoords(),radius=Number($('radius').value);if(!Number.isInteger(radius)||radius<10||radius>500)throw Error('Radius must be between 10 and 500 m.');
-  const payload={place_id:String(activePlace.id),name,description:$('description').value.trim()||null,...c,trigger_radius_m:radius,enabled:$('pointEnabled').checked,updated_at:new Date().toISOString()};
-  let q;
-  if(selectedPoint)q=await client.from('audio_guide_points').update(payload).eq('id',selectedPoint).select('id').single();
-  else {payload.sort_order=points.length;q=await client.from('audio_guide_points').insert(payload).select('id').single();}
-  if(q.error)throw q.error;selectedPoint=q.data.id;$('pointId').value=selectedPoint;$('deletePointBtn').disabled=false;
-  await loadPoints();await loadAssets();say('Audio point saved.','ok');
+ async function saveAll(){
+  const button=$('saveAllBtn');if(button.disabled)return;button.disabled=true;
+  let pointWasSaved=false;
+  try{
+   if(!activePlace){const id=$('placeSelect').value;activePlace=places.find(p=>String(p.id)===id)||null;}
+   if(!activePlace)throw Error('Select a parent place card first.');
+   const name=$('pointName').value.trim();if(!name)throw Error('Enter an audio point name.');
+   const c=currentCoords(),radius=Number($('radius').value);
+   if(!Number.isInteger(radius)||radius<10||radius>500)throw Error('Radius must be between 10 and 500 m.');
+   const accuracy=Number($('minAccuracy').value);
+   if(!Number.isInteger(accuracy)||accuracy<5||accuracy>200)throw Error('GPS accuracy must be between 5 and 200 m.');
+   const language=$('language').value.trim();
+   if(!/^[a-z]{2,3}(-[A-Z]{2})?$/.test(language))throw Error('Language must use the format uk, en, or sq.');
+   const files=[{type:'short',file:$('shortAudioFile').files[0]},{type:'full',file:$('fullAudioFile').files[0]}].filter(x=>x.file);
+   for(const x of files){if(x.file.size>52428800)throw Error('File '+x.file.name+' exceeds the 50 MiB limit.');audioFormat(x.file);}
+   say('Saving audio guide settings…');
+   const {error:settingsError}=await client.from('audio_guide_place_settings').upsert({place_id:String(activePlace.id),enabled:$('guideEnabled').checked,min_accuracy_m:accuracy,updated_at:new Date().toISOString()},{onConflict:'place_id'});
+   if(settingsError)throw settingsError;
+   const payload={place_id:String(activePlace.id),name,description:$('description').value.trim()||null,...c,trigger_radius_m:radius,enabled:$('pointEnabled').checked,updated_at:new Date().toISOString()};
+   let q;
+   if(selectedPoint)q=await client.from('audio_guide_points').update(payload).eq('id',selectedPoint).select('id').single();
+   else{payload.sort_order=points.length;q=await client.from('audio_guide_points').insert(payload).select('id').single();}
+   if(q.error)throw q.error;selectedPoint=q.data.id;$('pointId').value=selectedPoint;$('deletePointBtn').disabled=false;pointWasSaved=true;
+   for(const item of files){
+    const format=audioFormat(item.file),path='audio-guide/'+activePlace.id+'/'+selectedPoint+'/'+language+'/'+item.type+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,7)+'.'+format.ext;
+    say('Uploading '+(item.type==='short'?'short':'full')+' recording…');
+    const {error:uploadError}=await client.storage.from(BUCKET).upload(path,item.file,{contentType:format.mime,upsert:false,cacheControl:'3600'});
+    if(uploadError)throw uploadError;
+    let duration=null;
+    try{duration=await new Promise(resolve=>{const a=document.createElement('audio');a.preload='metadata';a.onloadedmetadata=()=>{const d=Math.round(a.duration);URL.revokeObjectURL(a.src);resolve(Number.isFinite(d)&&d>0?d:null);};a.onerror=()=>resolve(null);a.src=URL.createObjectURL(item.file);});}catch(e){}
+    const old=assets.find(a=>a.language===language&&a.audio_type===item.type);
+    const row={point_id:selectedPoint,language,audio_type:item.type,storage_path:path,mime_type:format.mime,duration_seconds:duration,enabled:$('pointEnabled').checked,updated_at:new Date().toISOString()};
+    const {error:assetError}=await client.from('audio_guide_content').upsert(row,{onConflict:'point_id,language,audio_type'});
+    if(assetError){await client.storage.from(BUCKET).remove([path]);throw assetError;}
+    if(old?.storage_path&&old.storage_path!==path){const {error:removeError}=await client.storage.from(BUCKET).remove([old.storage_path]);if(removeError)console.warn('Old audio file cleanup failed:',removeError.message);}
+   }
+   $('shortAudioFile').value='';$('fullAudioFile').value='';
+   $('shortAudioInfo').textContent='No new short recording selected. Existing recording will be kept.';
+   $('fullAudioInfo').textContent='No new full recording selected. Existing recording will be kept.';
+   await loadPoints();await loadAssets();
+   say(files.length?'Audio point and selected recordings saved together.':'Audio point saved. Existing recordings were kept.','ok');
+  }catch(e){
+   console.error(e);
+   say((pointWasSaved?'Point/settings were saved, but a later step failed: ':'')+(e?.message||'Could not save audio point.'),'error');
+   throw e;
+  }finally{button.disabled=false;}
  }
  function audioFormat(file){
   const ext=String(file.name.split('.').pop()||'').toLowerCase();
@@ -291,12 +329,9 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   if(error)throw error;assets=data||[];renderAssets();
  }
  function renderAssets(){
-  const rows=list=>list.length?list.map(a=>'<div class="asset"><div><b>'+esc(a.language)+' · '+(a.audio_type==='short'?'Short':'Full')+'</b><div class="hint">'+esc(a.storage_path.split('/').pop())+' · '+(a.duration_seconds?Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'duration unknown')+'</div><label class="inline"><input type="checkbox" data-enabled="'+a.id+'" '+(a.enabled?'checked':'')+'> Published</label></div><div class="row"><button class="secondary" data-edit-audio="'+a.id+'">Replace file</button><button class="secondary" data-play="'+a.id+'">Play</button><button class="danger" data-remove="'+a.id+'">Delete</button></div></div>').join(''):'<div class="hint">No recordings of this type yet.</div>';
-  const shortAssets=assets.filter(a=>a.audio_type==='short');
-  const fullAssets=assets.filter(a=>a.audio_type==='full');
-  $('assetsList').innerHTML='<section><h3>Short stories ('+shortAssets.length+')</h3>'+rows(shortAssets)+'</section><section style="margin-top:16px"><h3>Full stories ('+fullAssets.length+')</h3>'+rows(fullAssets)+'</section>';
-  $('assetsList').querySelectorAll('[data-edit-audio]').forEach(b=>b.onclick=()=>{const a=assets.find(x=>x.id===b.dataset.editAudio);if(!a)return;$('language').value=a.language;$('audioType').value=a.audio_type;$('audioFile').value='';$('audioFileInfo').textContent='To replace this file, choose a new file: '+a.language+' · '+(a.audio_type==='short'?'short':'full')+' story. The current file will remain until the new file is saved successfully.';$('audioFile').scrollIntoView({behavior:'smooth',block:'center'});say('Replacement selected: '+a.language+' · '+(a.audio_type==='short'?'short':'full')+'. Choose a new file and click “Upload / replace audio”.');});
-  $('assetsList').querySelectorAll('[data-enabled]').forEach(el=>el.onchange=async()=>{const a=assets.find(x=>x.id===el.dataset.enabled);const {error}=await client.from('audio_guide_content').update({enabled:el.checked,updated_at:new Date().toISOString()}).eq('id',a.id);if(error){el.checked=!el.checked;throw error;}await loadAssets();});
+  const rows=list=>list.length?list.map(a=>'<div class="asset"><div><b>'+esc(a.language)+' · '+(a.audio_type==='short'?'Short automatic':'Full manual')+'</b><div class="hint">'+esc(a.storage_path.split('/').pop())+' · '+(a.duration_seconds?Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'duration unknown')+' · '+(a.enabled?'Published':'Not published')+'</div></div><div class="row"><button class="secondary" data-play="'+a.id+'">Play</button><button class="danger" data-remove="'+a.id+'">Delete</button></div></div>').join(''):'<div class="hint">No recordings of this type yet.</div>';
+  const shortAssets=assets.filter(a=>a.audio_type==='short'),fullAssets=assets.filter(a=>a.audio_type==='full');
+  $('assetsList').innerHTML='<h3>Saved recordings</h3><section>'+rows(shortAssets)+'</section><section style="margin-top:12px">'+rows(fullAssets)+'</section>';
   $('assetsList').querySelectorAll('[data-play]').forEach(b=>b.onclick=async()=>{const a=assets.find(x=>x.id===b.dataset.play);const {data,error}=await client.storage.from(BUCKET).createSignedUrl(a.storage_path,3600);if(error)throw error;let audio=$('audioPreview');if(!audio){audio=document.createElement('audio');audio.id='audioPreview';audio.controls=true;$('assetsList').appendChild(audio);}audio.src=data.signedUrl;await audio.play();});
   $('assetsList').querySelectorAll('[data-remove]').forEach(b=>b.onclick=async()=>{const a=assets.find(x=>x.id===b.dataset.remove);if(!confirm('Delete this audio file and its metadata?'))return;const {error:rm}=await client.storage.from(BUCKET).remove([a.storage_path]);if(rm)throw rm;const {error:del}=await client.from('audio_guide_content').delete().eq('id',a.id);if(del)throw del;await loadAssets();say('Audio file deleted.','ok');});
  }
@@ -320,12 +355,12 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  async function run(fn){try{await fn();}catch(e){console.error(e);say(e?.message||'An error occurred.','error');}}
  function returnToApp(){if(window.parent!==window){window.parent.postMessage({type:'sanmaryna-close-admin'},location.origin);return;}location.replace('./');}
  $('backBtn').onclick=returnToApp;$('loadPlaceBtn').onclick=()=>run(loadPlace);
- $('saveSettingsBtn').onclick=()=>run(saveSettings);$('newPointBtn').onclick=newPoint;
- $('refreshPointsBtn').onclick=()=>run(loadPoints);$('savePointBtn').onclick=()=>run(savePoint);
+ $('newPointBtn').onclick=newPoint;$('refreshPointsBtn').onclick=()=>run(loadPoints);
+ $('saveAllBtn').onclick=()=>run(saveAll);
  $('clearPointBtn').onclick=()=>clearForm();$('deletePointBtn').onclick=()=>run(deletePoint);
- $('audioFile').onchange=()=>{const f=$('audioFile').files[0];$('audioFileInfo').textContent=f?'Selected for '+($('audioType').value==='short'?'short':'full')+' story: '+f.name+' ('+(f.size/1048576).toFixed(2)+' MiB).':'No file selected.';};
- $('audioType').onchange=()=>{ $('audioFile').value='';$('audioFileInfo').textContent='Type changed to '+($('audioType').value==='short'?'short':'full')+' story. Choose the corresponding file again. Refreshing both audio lists…';if(selectedPoint)run(loadAssets); };
- $('uploadAudioBtn').onclick=()=>{say('Upload request received. Checking the file and selected audio point…');run(uploadAudio);};$('refreshAssetsBtn').onclick=()=>run(loadAssets);
+ const updateFileInfo=(id,label)=>{const f=$(id).files[0];$(id.replace('File','Info')).textContent=f?'Selected: '+f.name+' ('+(f.size/1048576).toFixed(2)+' MiB).':label;};
+ $('shortAudioFile').onchange=()=>updateFileInfo('shortAudioFile','No new short recording selected. Existing recording will be kept.');
+ $('fullAudioFile').onchange=()=>updateFileInfo('fullAudioFile','No new full recording selected. Existing recording will be kept.');
  $('placeSelect').onchange=()=>{activePlace=null;selectedPoint=null;clearForm();if($('placeSelect').value)run(loadPlace);};
  init().catch(e=>say(e.message||'Could not initialize the page.','error'));
 })();
