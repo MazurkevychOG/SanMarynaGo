@@ -2857,20 +2857,6 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         }
     }
 
-    // Ask the service worker to save every remote card image for later offline use.
-    function precachePlaceImages() {
-        try {
-            const urls = [...new Set(places.flatMap(p => (p.media || []).flatMap(m => {
-                if (!m || typeof m !== 'object' || String(m.type || '').startsWith('video/')) return [];
-                return [m.thumb, m.data].filter(u => typeof u === 'string' && /^https?:\\/\\//i.test(u));
-            })))];
-            if (!urls.length || !('serviceWorker' in navigator)) return;
-            const send = worker => { if (worker) worker.postMessage({ type: 'cache-images', urls }); };
-            if (navigator.serviceWorker.controller) send(navigator.serviceWorker.controller);
-            else navigator.serviceWorker.ready.then(reg => send(reg.active)).catch(() => {});
-        } catch (e) { console.warn('Image precache skipped:', e); }
-    }
-
     function render() {
         closeOpenRow(true);
         const tbody = document.getElementById('placesTable');
@@ -5129,16 +5115,10 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         const c = navigator.connection;
         if (!weak && c) weak = /(^|-)2g$/.test(c.effectiveType || '') || (c.downlink > 0 && c.downlink < 0.3) || c.rtt > 1500;
         if (!weak) {
-            const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 3000);
-            try {
-                // A CORS-readable Supabase endpoint is used instead of no-cors: opaque responses
-                // can succeed even behind a captive portal or without real internet access.
-                await fetch(window.SANMARYNA_SUPABASE_URL + '/storage/v1/', {
-                    method: 'HEAD', mode: 'cors', cache: 'no-store', signal: ctl.signal
-                });
-                weak = false;
-            } catch (e) { weak = true; }
-            finally { clearTimeout(to); }
+            const ctl = new AbortController(), t0 = Date.now(), to = setTimeout(() => ctl.abort(), 2500);
+            try { await fetch('https://www.gstatic.com/generate_204?_=' + t0, { mode: 'no-cors', cache: 'no-store', signal: ctl.signal }); weak = Date.now() - t0 > 2000; }
+            catch (e) { weak = true; }
+            clearTimeout(to);
         }
         if (weak !== NET_WEAK) { NET_WEAK = weak; applyNetState(); }
         if (typeof updateOfflineIcon === 'function') updateOfflineIcon();
@@ -5635,7 +5615,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         });
         window.addEventListener('load', async () => {
             try {
-                const reg = await navigator.serviceWorker.register('sw.js?v=20261213-4', { updateViaCache: 'none' });
+                const reg = await navigator.serviceWorker.register('sw.js?v=20261213-3', { updateViaCache: 'none' });
                 // Force an update check instead of waiting for the browser's periodic check.
                 await reg.update();
             } catch (err) { console.warn('Service worker:', err); }
@@ -9228,8 +9208,6 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         initMap();
         buildSplashCities();
         window.splashHide && window.splashHide();
-        // Save remote thumbnails and originals in the background; do not delay the first render.
-        setTimeout(precachePlaceImages, 1500);
         // Refresh road distances in the background; update ordering only after fresh data arrives.
         refreshDrive().then(() => {
             if (!stateReady) return;
