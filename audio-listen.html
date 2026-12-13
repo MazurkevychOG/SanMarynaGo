@@ -109,8 +109,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  }
  async function playAsset(id,fromQueue=false){
   const a=assets.find(x=>x.id===id);if(!a)return false;
-  try{say(fromQueue?'Playing next nearby audio story…':'Preparing audio for playback…');let audioUrl;if(a.offlineBlob){audioUrl=URL.createObjectURL(a.offlineBlob);}else{const {data,error}=await db.storage.from(BUCKET).createSignedUrl(a.storage_path,3600);if(error)throw error;audioUrl=data.signedUrl;}
-   const p=points.find(x=>x.id===a.point_id);const audio=$('player');audio.pause();if(audio.dataset.objectUrl)URL.revokeObjectURL(audio.dataset.objectUrl);audio.dataset.objectUrl=a.offlineBlob?audioUrl:'';audio.src=audioUrl;$('nowTitle').textContent=p.name+' — '+(a.audio_type==='short'?'short story':'full story');$('nowInfo').textContent='Language: '+a.language+' · '+(a.duration_seconds?Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'duration unknown');
+  try{say(fromQueue?'Playing next nearby audio story…':'Preparing audio for playback…');let audioUrl;if(a.offlineBlob){audioUrl=window.URL.createObjectURL(a.offlineBlob);}else{const {data,error}=await db.storage.from(BUCKET).createSignedUrl(a.storage_path,3600);if(error)throw error;audioUrl=data.signedUrl;}
+   const p=points.find(x=>x.id===a.point_id);const audio=$('player');audio.pause();if(audio.dataset.objectUrl)window.URL.revokeObjectURL(audio.dataset.objectUrl);audio.dataset.objectUrl=a.offlineBlob?audioUrl:'';audio.src=audioUrl;$('nowTitle').textContent=p.name+' — '+(a.audio_type==='short'?'short story':'full story');$('nowInfo').textContent='Language: '+a.language+' · '+(a.duration_seconds?Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'duration unknown');
    await audio.play();say('Now playing: '+p.name);return true;
   }catch(e){console.error(e);say('Could not play audio: '+(e.message||e),true);return false;}
  }
