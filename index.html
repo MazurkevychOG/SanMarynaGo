@@ -1435,13 +1435,15 @@
             .mobile-header .app-brand {
                 align-items: flex-start;
                 justify-content: center;
+                width: max-content;
+                max-width: 100%;
                 min-width: 0;
                 text-align: left;
             }
-            /* Mobile: connection badge directly below the final letters "GO" */
+            /* Mobile: keep the status icon tight to the right edge of "SanMarynaGO". */
             .mobile-header .app-status-ic {
                 align-self: flex-end;
-                margin: -1px 0 0 auto;
+                margin: -5px 0 0 auto;
                 width: 17px;
                 height: 17px;
             }
@@ -1449,7 +1451,12 @@
                 width: 12px;
                 height: 12px;
             }
-            .mobile-header .mobile-title,
+            .mobile-header .mobile-title {
+                display: block;
+                width: max-content;
+                max-width: 100%;
+                text-align: left;
+            }
             .mobile-header .app-user {
                 display: block;
                 width: 100%;
