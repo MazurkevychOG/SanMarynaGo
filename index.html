@@ -1450,6 +1450,7 @@
 /* Brief visual feedback for confirmation and transfer actions. */
 button.action-success-flash,input.action-success-flash{background-color:#16a34a!important;border-color:#16a34a!important;color:#fff!important;transition:background-color .1s ease,border-color .1s ease,color .1s ease}
 .audio-guide-mark{display:inline-flex;align-items:center;justify-content:center;margin:0 0 2px;width:22px;height:22px;border-radius:0;background:transparent;color:inherit;border:0;box-shadow:none;font-family:serif;font-size:21px;line-height:1;vertical-align:middle;flex:0 0 auto}
+@media (min-width: 701px) { .audio-guide-marker-badge { background:#f28c28 !important; border-radius:50%; color:#fff !important; } }
 
         @media (max-width: 700px) { .audio-guide-mark { width: 29px; height: 29px; font-size: 27.3px; } }
 </style>
@@ -7710,7 +7711,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     }
     function markerIcon(p, i, sz) {
         const color = p.selected ? '#e74c3c' : '#4285F4';
-        const badge = p.hasAudioGuide ? '<span aria-label="Audio guide" title="Audio guide" style="position:absolute;right:-7px;top:-7px;width:19px;height:19px;background:transparent;color:#fff;border:0;outline:0;box-shadow:none;display:flex;align-items:center;justify-content:center;font-family:serif;font-size:20px;line-height:1;font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.9);pointer-events:none">𝄞</span>' : '';
+        const badge = p.hasAudioGuide ? '<span class="audio-guide-marker-badge" aria-label="Audio guide" title="Audio guide" style="position:absolute;right:-7px;top:-7px;width:19px;height:19px;background:transparent;color:#fff;border:0;outline:0;box-shadow:none;display:flex;align-items:center;justify-content:center;font-family:serif;font-size:20px;line-height:1;font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.9);pointer-events:none">𝄞</span>' : '';
         const pad = 0;
         return L.divIcon({
             className: '',
