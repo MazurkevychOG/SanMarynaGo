@@ -5141,28 +5141,40 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     // ЗАСТОСУНОК Google Maps напряму (а не сайт у браузері, який офлайн не завантажується).
     const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const IS_ANDROID = /Android/i.test(navigator.userAgent);
-    // Слабкий/відсутній інтернет визначається автоматично: офлайн, 2G/дуже повільна мережа або «пінг» не пройшов за 2,5 с
+    // Офлайн визначається так само, як у режимі польоту: немає реального зв'язку з сервером — NET_WEAK=true.
+    // Сам факт наявності мобільного сигналу (navigator.onLine=true) не означає, що інтернет доступний.
     let NET_WEAK = navigator.onLine === false;
     function isOfflineRoute() { return NET_WEAK; }
     function applyNetState() {
-        document.querySelectorAll('a[data-off]').forEach(a => { a.style.display = NET_WEAK ? '' : 'none'; });   // visible when internet is weak or unavailable
-        // A mobile data signal without internet follows the same offline path as airplane mode.
+        document.querySelectorAll('a[data-off]').forEach(a => { a.style.display = NET_WEAK ? '' : 'none'; });
         if (NET_WEAK) {
             document.querySelectorAll('.swipe-actions').forEach(el => { el.style.display = 'none'; el.setAttribute('aria-hidden', 'true'); });
         } else if (stateReady) { render(); }
     }
     async function checkNet() {
         let weak = navigator.onLine === false;
-        const c = navigator.connection;
-        if (!weak && c) weak = /(^|-)2g$/.test(c.effectiveType || '') || (c.downlink > 0 && c.downlink < 0.3) || c.rtt > 1500;
         if (!weak) {
-            const ctl = new AbortController(), t0 = Date.now(), to = setTimeout(() => ctl.abort(), 2500);
-            try { await fetch('https://www.gstatic.com/generate_204?_=' + t0, { mode: 'no-cors', cache: 'no-store', signal: ctl.signal }); weak = Date.now() - t0 > 2000; }
-            catch (e) { weak = true; }
-            clearTimeout(to);
+            const ctl = new AbortController();
+            const timeout = setTimeout(() => ctl.abort(), 3500);
+            try {
+                // CORS-запит саме до Supabase, від якого залежить хмарна частина застосунку.
+                // Будь-яка HTTP-відповідь означає, що сервер доступний; помилка мережі/таймаут — офлайн.
+                await fetch(window.SANMARYNA_SUPABASE_URL.replace(/\\/$/, '') + '/rest/v1/', {
+                    method: 'GET',
+                    headers: { apikey: window.SANMARYNA_SUPABASE_ANON_KEY },
+                    cache: 'no-store',
+                    signal: ctl.signal
+                });
+                weak = false;
+            } catch (e) {
+                weak = true;
+            } finally {
+                clearTimeout(timeout);
+            }
         }
         if (weak !== NET_WEAK) { NET_WEAK = weak; applyNetState(); }
         if (typeof updateOfflineIcon === 'function') updateOfflineIcon();
+        return !NET_WEAK;
     }
     addEventListener('online', async () => { await checkNet(); }); addEventListener('offline', () => { NET_WEAK = true; applyNetState(); if (typeof updateOfflineIcon === 'function') updateOfflineIcon(); });
     if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener('change', checkNet);
