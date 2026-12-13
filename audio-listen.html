@@ -72,9 +72,19 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   const valid=places.filter(p=>points.some(x=>String(x.place_id)===String(p.id)&&assets.some(a=>a.point_id===x.id)));
   $('place').innerHTML=valid.map(p=>'<option value="'+esc(p.id)+'">'+esc(placeName(p))+'</option>').join('');
   if(!valid.length){say('No audio recordings have been published yet.');$('points').textContent='No stories are available.';return;}
-  render();say('Found '+points.filter(p=>assets.some(a=>a.point_id===p.id)).length+' published audio points.');
+  render();attachOfflineBlobs();say('Found '+points.filter(p=>assets.some(a=>a.point_id===p.id)).length+' published audio points.');
  }
  function currentPoints(){const id=$('place').value;return points.filter(p=>String(p.place_id)===id&&assets.some(a=>a.point_id===p.id));}
+ async function attachOfflineBlobs(){
+  try{
+   const placeId=$('place').value,language=$('language').value;
+   if(!placeId||!language)return;
+   const pkg=await offlineGet(offlineKey(placeId,language));
+   if(!pkg||!Array.isArray(pkg.assets))return;
+   const saved=new Map(pkg.assets.map(a=>[String(a.id),a]));
+   assets=assets.map(a=>{const local=saved.get(String(a.id));return local&&local.blob?{...a,offlineBlob:local.blob,offlineOnly:true}:a;});
+  }catch(e){console.warn('Could not attach locally saved audio:',e);}
+ }
  function render(){
   const list=currentPoints();const langs=[...new Set(assets.filter(a=>list.some(p=>p.id===a.point_id)).map(a=>a.language))];
   const previous=$('language').value;$('language').innerHTML=langs.map(l=>'<option value="'+esc(l)+'">'+esc(({uk:'Ukrainian',en:'English',sq:'Shqip'}[l]||l))+'</option>').join('');
@@ -88,7 +98,14 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   Object.values(markers).forEach(m=>map.removeLayer(m));markers={};
   list.forEach(p=>{const m=L.marker([p.latitude,p.longitude]).addTo(map).bindPopup('<b>'+esc(p.name)+'</b>');m.on('click',()=>{$('point-'+p.id)?.scrollIntoView({behavior:'smooth',block:'center'});});markers[p.id]=m;});
   if(list.length){const bounds=L.latLngBounds(list.map(p=>[p.latitude,p.longitude]));map.fitBounds(bounds.pad(.18),{maxZoom:16});}
-  $('points').querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>play(b.dataset.play));
+  $('points').onclick=event=>{
+   const button=event.target.closest('[data-play]');
+   if(!button)return;
+   event.preventDefault();
+   const id=button.dataset.play;
+   say('Play selected · preparing audio…');
+   playAsset(id,false);
+  };
  }
  async function playAsset(id,fromQueue=false){
   const a=assets.find(x=>x.id===id);if(!a)return false;
@@ -156,7 +173,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  $('startWalk').onclick=startWalk;$('stopWalk').onclick=stopWalk;
  window.addEventListener('pagehide',stopWalk);
  function returnToApp(){if(window.parent!==window){window.parent.postMessage({type:'sanmaryna-close-admin'},location.origin);return;}location.replace('./');}
- $('place').onchange=()=>{if(walking)stopWalk();walkQueue=[];queuedIds.clear();playedIds.clear();if(offlineMode)applyOfflinePackage();else{render();showOfflineInfo();}};$('language').onchange=()=>{if(walking)stopWalk();walkQueue=[];queuedIds.clear();playedIds.clear();if(offlineMode)applyOfflinePackage();else{render();showOfflineInfo();}};$('back').onclick=returnToApp;$('downloadOffline').onclick=downloadOffline;
+ $('place').onchange=()=>{if(walking)stopWalk();walkQueue=[];queuedIds.clear();playedIds.clear();if(offlineMode)applyOfflinePackage();else{render();attachOfflineBlobs();showOfflineInfo();}};$('language').onchange=()=>{if(walking)stopWalk();walkQueue=[];queuedIds.clear();playedIds.clear();if(offlineMode)applyOfflinePackage();else{render();attachOfflineBlobs();showOfflineInfo();}};$('back').onclick=returnToApp;$('downloadOffline').onclick=downloadOffline;
  try{initMap();load().then(showOfflineInfo).catch(async e=>{console.warn('Online audio guide unavailable; trying offline package.',e);try{await loadOfflinePackages();}catch(offlineError){console.error(offlineError);say('Online load failed and no usable offline package was found: '+offlineError.message,true);}});}catch(e){say(e.message,true);}
 })();
 </script>
