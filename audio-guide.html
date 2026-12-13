@@ -178,8 +178,9 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   if(error)throw error;points=data||[];renderPoints();
  }
  function renderPoints(){
-  $('pointsList').innerHTML=points.length?points.map(p=>'<div class="point'+(p.id===selectedPoint?' active':'')+'"><div class="row" style="justify-content:space-between"><strong>'+esc(p.name)+'</strong><span class="hint">'+(p.enabled?'Enabled':'Disabled')+'</span></div><small>'+Number(p.latitude).toFixed(5)+', '+Number(p.longitude).toFixed(5)+' · radius '+p.trigger_radius_m+' m</small><div style="margin-top:7px"><button class="secondary" data-edit="'+p.id+'">Edit</button></div></div>').join(''):'No audio points yet. Click “New audio point” to add one.';
+  $('pointsList').innerHTML=points.length?points.map(p=>'<div class="point'+(String(p.id)===String(selectedPoint)?' active':'')+'"><div class="row" style="justify-content:space-between"><strong>'+esc(p.name)+'</strong><span class="hint">'+(p.enabled?'Enabled':'Disabled')+'</span></div><small>'+Number(p.latitude).toFixed(5)+', '+Number(p.longitude).toFixed(5)+' · radius '+p.trigger_radius_m+' m</small><div class="row" style="margin-top:7px"><button class="secondary" data-edit="'+esc(p.id)+'">Edit</button><button class="danger" data-delete-point="'+esc(p.id)+'">Delete point + audio</button></div></div>').join(''):'No audio points yet. Click “New audio point” to add one.';
   $('pointsList').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>selectPoint(b.dataset.edit));
+  $('pointsList').querySelectorAll('[data-delete-point]').forEach(b=>b.onclick=()=>run(()=>deletePoint(b.dataset.deletePoint)));
  }
  function clearForm(clearMap=true){
   selectedPoint=null;$('pointId').value='';$('pointName').value='';$('description').value='';$('radius').value=30;$('pointEnabled').checked=false;
@@ -206,20 +207,23 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   say(picked?'The selected map coordinates have been saved. Enter a name for the new audio point.':'Enter a name and coordinates for the new audio point.');
  }
  async function selectPoint(id){
-  const p=points.find(x=>x.id===id);if(!p)return;
-  selectedPoint=id;$('pointId').value=p.id;$('pointName').value=p.name;$('description').value=p.description||'';
+  const p=points.find(x=>String(x.id)===String(id));if(!p)return;
+  selectedPoint=p.id;$('pointId').value=p.id;$('pointName').value=p.name;$('description').value=p.description||'';
   $('radius').value=p.trigger_radius_m;$('pointEnabled').checked=!!p.enabled;
   $('deletePointBtn').disabled=false;renderPoints();
-  await loadAssets();
-  // The GPS panel is below the listening-points list. Bring it into view after Edit,
-  // then let Leaflet measure its visible container before moving the marker.
-  $('gpsLocationPanel').scrollIntoView({behavior:'smooth',block:'center'});
-  requestAnimationFrame(()=>{
+  // Update GPS immediately. Audio metadata loading must never block map rendering.
+  $('latitude').value=String(p.latitude);$('longitude').value=String(p.longitude);
+  $('gpsLocationPanel').scrollIntoView({behavior:'smooth',block:'start'});
+  const showMap=()=>{
+   if(!map){initMap();}
    if(!map)return;
    refreshMapLayout();
    setCoords(p.latitude,p.longitude,true);
-   setTimeout(()=>refreshMapLayout(),500);
-  });
+   [150,450,900].forEach(ms=>setTimeout(()=>{if(map){refreshMapLayout();if(marker)marker.setLatLng([Number(p.latitude),Number(p.longitude)]);}},ms));
+  };
+  requestAnimationFrame(showMap);
+  setTimeout(showMap,300);
+  loadAssets().catch(e=>{console.error(e);say('Point selected, but audio files could not be loaded: '+(e?.message||'unknown error'),'error');});
  }
  async function savePoint(){
   if(!activePlace)throw Error('Select a parent place card.');
@@ -296,15 +300,22 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   $('assetsList').querySelectorAll('[data-play]').forEach(b=>b.onclick=async()=>{const a=assets.find(x=>x.id===b.dataset.play);const {data,error}=await client.storage.from(BUCKET).createSignedUrl(a.storage_path,3600);if(error)throw error;let audio=$('audioPreview');if(!audio){audio=document.createElement('audio');audio.id='audioPreview';audio.controls=true;$('assetsList').appendChild(audio);}audio.src=data.signedUrl;await audio.play();});
   $('assetsList').querySelectorAll('[data-remove]').forEach(b=>b.onclick=async()=>{const a=assets.find(x=>x.id===b.dataset.remove);if(!confirm('Delete this audio file and its metadata?'))return;const {error:rm}=await client.storage.from(BUCKET).remove([a.storage_path]);if(rm)throw rm;const {error:del}=await client.from('audio_guide_content').delete().eq('id',a.id);if(del)throw del;await loadAssets();say('Audio file deleted.','ok');});
  }
- async function deletePoint(){
-  if(!selectedPoint)return;
-  if(!confirm('Delete this point and all its audio files? This action cannot be undone.'))return;
-  const {data,error}=await client.from('audio_guide_content').select('id,storage_path').eq('point_id',selectedPoint);
+ async function deletePoint(pointId=selectedPoint){
+  const id=pointId??selectedPoint;if(!id)return;
+  const point=points.find(p=>String(p.id)===String(id));
+  const pointLabel=point?.name||'this audio point';
+  if(!confirm('Delete “'+pointLabel+'” and all its audio files? This action cannot be undone.'))return;
+  const {data,error}=await client.from('audio_guide_content').select('id,storage_path').eq('point_id',id);
   if(error)throw error;
-  const paths=(data||[]).map(x=>x.storage_path);
-  if(paths.length){const {error:rm}=await client.storage.from(BUCKET).remove(paths);if(rm)throw Error('Could not delete audio files; the point was kept so you can retry: '+rm.message);}
-  const {error:del}=await client.from('audio_guide_points').delete().eq('id',selectedPoint);if(del)throw del;
-  clearForm();await loadPoints();say('Point and its audio files deleted.','ok');
+  const paths=(data||[]).map(x=>x.storage_path).filter(Boolean);
+  if(paths.length){
+   const {error:rm}=await client.storage.from(BUCKET).remove(paths);
+   if(rm)throw Error('Could not delete audio files; the point was kept so you can retry: '+rm.message);
+  }
+  const {error:del}=await client.from('audio_guide_points').delete().eq('id',id);
+  if(del)throw del;
+  if(String(selectedPoint)===String(id))clearForm();
+  await loadPoints();say('Audio point and all its audio files deleted.','ok');
  }
  async function run(fn){try{await fn();}catch(e){console.error(e);say(e?.message||'An error occurred.','error');}}
  function returnToApp(){if(window.parent!==window){window.parent.postMessage({type:'sanmaryna-close-admin'},location.origin);return;}location.replace('./');}
