@@ -5592,7 +5592,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         try {
             const urls = [...new Set(places.flatMap(p => (p.media || []).flatMap(m => {
                 if (!m || typeof m !== 'object' || String(m.type || '').startsWith('video/')) return [];
-                return [m.thumb, m.data].filter(u => typeof u === 'string' && /^https?:\\/\\//i.test(u));
+                return [m.thumb, m.data].filter(u => typeof u === 'string' && /^https?:\/\//i.test(u));
             })))];
             if (!urls.length || !('serviceWorker' in navigator)) return;
             const send = worker => { if (worker) worker.postMessage({ type: 'cache-images', urls }); };
