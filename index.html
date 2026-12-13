@@ -5614,7 +5614,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         });
         window.addEventListener('load', async () => {
             try {
-                const reg = await navigator.serviceWorker.register('sw.js?v=20261213-1', { updateViaCache: 'none' });
+                const reg = await navigator.serviceWorker.register('sw.js?v=20261213-2', { updateViaCache: 'none' });
                 // Force an update check instead of waiting for the browser's periodic check.
                 await reg.update();
             } catch (err) { console.warn('Service worker:', err); }
