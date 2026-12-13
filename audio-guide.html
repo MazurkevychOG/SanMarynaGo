@@ -208,11 +208,18 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  async function selectPoint(id){
   const p=points.find(x=>x.id===id);if(!p)return;
   selectedPoint=id;$('pointId').value=p.id;$('pointName').value=p.name;$('description').value=p.description||'';
-  $('radius').value=p.trigger_radius_m;$('pointEnabled').checked=!!p.enabled;setCoords(p.latitude,p.longitude,true);
+  $('radius').value=p.trigger_radius_m;$('pointEnabled').checked=!!p.enabled;
   $('deletePointBtn').disabled=false;renderPoints();
   await loadAssets();
-  // Audio assets can change the page layout after the Edit action; refresh the map only after that finishes.
-  refreshMapLayout();
+  // The GPS panel is below the listening-points list. Bring it into view after Edit,
+  // then let Leaflet measure its visible container before moving the marker.
+  $('gpsLocationPanel').scrollIntoView({behavior:'smooth',block:'center'});
+  requestAnimationFrame(()=>{
+   if(!map)return;
+   refreshMapLayout();
+   setCoords(p.latitude,p.longitude,true);
+   setTimeout(()=>refreshMapLayout(),500);
+  });
  }
  async function savePoint(){
   if(!activePlace)throw Error('Select a parent place card.');
