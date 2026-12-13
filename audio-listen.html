@@ -35,7 +35,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
 <div class="gps-toolbar"><button id="startWalk" type="button">▶ Start audio walk</button><button id="stopWalk" class="secondary" type="button" disabled>■ Stop</button><span id="gpsStatus" class="hint" role="status">GPS walk is off.</span></div>
 <p class="hint">During an audio walk, short stories start automatically when you reach a published point. Full stories remain manual. If a story is playing, the next one waits in the queue.</p></section>
 <div class="layout"><section class="panel"><h2>Audio points map</h2><div id="map"></div></section><section class="panel"><h2>Published stories</h2><div id="points" class="muted">Loading…</div></section></div>
-<section class="panel"><h2 id="nowTitle">Audio player</h2><div id="nowInfo" class="muted">Select a story from the list.</div><audio id="player" controls preload="none"></audio></section>
+<section class="panel"><h2 id="nowTitle">Audio player</h2><div id="nowInfo" class="muted">Select a story from the list.</div><audio id="player" controls preload="auto" playsinline webkit-playsinline></audio></section>
 </main>
 <script>
 (()=>{
@@ -52,7 +52,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  function formatBytes(n){return n<1024*1024?Math.round(n/1024)+' KB':(n/1024/1024).toFixed(1)+' MB';}
  async function showOfflineInfo(){try{const p=await offlineGet(offlineKey($('place').value,$('language').value));$('offlineInfo').textContent=p?'Available offline · '+formatBytes(p.bytes||0)+' · saved '+new Date(p.savedAt).toLocaleString():'Not downloaded for offline use.';}catch(e){$('offlineInfo').textContent='Offline storage unavailable in this browser.';}}
  async function downloadOffline(){const placeId=$('place').value,language=$('language').value,list=currentPoints();if(!placeId||!list.length){say('Select a place with published stories first.',true);return;}const chosen=assets.filter(a=>list.some(p=>p.id===a.point_id)&&a.language===language);if(!chosen.length){say('No published audio in the selected language.',true);return;}const btn=$('downloadOffline');btn.disabled=true;let total=0;try{say('Downloading audio for offline use…');const saved=[];for(let i=0;i<chosen.length;i++){const a=chosen[i];say('Downloading audio '+(i+1)+' of '+chosen.length+'…');const {data,error}=await db.storage.from(BUCKET).createSignedUrl(a.storage_path,3600);if(error)throw error;const response=await fetch(data.signedUrl);if(!response.ok)throw Error('Audio download failed ('+response.status+').');const blob=await response.blob();if(!blob.size)throw Error('An audio file is empty.');total+=blob.size;saved.push({...a,blob});}const place=places.find(p=>String(p.id)===String(placeId));const pkg={key:offlineKey(placeId,language),placeId:String(placeId),placeName:placeName(place),language,points:list.map(p=>({...p})),assets:saved,bytes:total,savedAt:new Date().toISOString()};await offlinePut(pkg);say('Offline package saved: '+formatBytes(total)+'. You can now listen without internet.');await showOfflineInfo();}catch(e){console.error(e);say('Could not download offline audio: '+(e.message||e),true);}finally{btn.disabled=false;}}
- function applyOfflinePackage(){const placeId=$('place').value;const matching=offlinePackages.filter(p=>String(p.placeId)===String(placeId));const languages=[...new Set(matching.map(p=>p.language))];const current=$('language').value;$('language').innerHTML=languages.map(l=>'<option value="'+esc(l)+'">'+esc(({uk:'Ukrainian',en:'English',sq:'Shqip'}[l]||l))+'</option>').join('');if(languages.includes(current))$('language').value=current;const pkg=matching.find(p=>p.language===$('language').value)||matching[0];points=pkg?(pkg.points||[]):[];assets=pkg?(pkg.assets||[]).map(a=>({...a,offlineBlob:a.blob,offlineOnly:true})):[];places=pkg?[{id:pkg.placeId,payload:{name:pkg.placeName}}]:[];render();showOfflineInfo();}
+ function applyOfflinePackage(){const placeId=$('place').value;const matching=offlinePackages.filter(p=>String(p.placeId)===String(placeId));const languages=[...new Set(matching.map(p=>p.language))];const current=$('language').value;$('language').innerHTML=languages.map(l=>'<option value="'+esc(l)+'">'+esc(({uk:'Ukrainian',en:'English',sq:'Shqip'}[l]||l))+'</option>').join('');if(languages.includes(current))$('language').value=current;const pkg=matching.find(p=>p.language===$('language').value)||matching[0];points=pkg?(pkg.points||[]):[];assets=pkg?(pkg.assets||[]).map(a=>({...a,offlineBlob:a.blob,offlineOnly:true})):[];places=pkg?[{id:pkg.placeId,payload:{name:pkg.placeName}}]:[];render();prepareAudioSources();showOfflineInfo();}
  async function loadOfflinePackages(){offlinePackages=await offlineGetAll();if(!offlinePackages.length)throw Error('No offline audio packages are saved on this device. Connect to the internet and download a place first.');offlineMode=true;const unique=[...new Map(offlinePackages.map(p=>[String(p.placeId),p])).values()];$('place').innerHTML=unique.map(p=>'<option value="'+esc(p.placeId)+'">'+esc(p.placeName)+'</option>').join('');$('place').value=unique[0].placeId;applyOfflinePackage();say('Offline mode: using audio saved on this device.');}
 
  const say=(s,bad=false)=>{$('status').textContent=s;$('status').style.background=bad?'#fcebea':'#eaf1f8';$('status').style.color=bad?'#8f2b25':'#24445f';};
@@ -72,9 +72,19 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   const valid=places.filter(p=>points.some(x=>String(x.place_id)===String(p.id)&&assets.some(a=>a.point_id===x.id)));
   $('place').innerHTML=valid.map(p=>'<option value="'+esc(p.id)+'">'+esc(placeName(p))+'</option>').join('');
   if(!valid.length){say('No audio recordings have been published yet.');$('points').textContent='No stories are available.';return;}
-  render();attachOfflineBlobs();say('Found '+points.filter(p=>assets.some(a=>a.point_id===p.id)).length+' published audio points.');
+  render();attachOfflineBlobs().then(prepareAudioSources);say('Found '+points.filter(p=>assets.some(a=>a.point_id===p.id)).length+' published audio points.');
  }
  function currentPoints(){const id=$('place').value;return points.filter(p=>String(p.place_id)===id&&assets.some(a=>a.point_id===p.id));}
+ async function prepareAudioSources(){
+  const list=currentPoints().filter(p=>true);
+  const targets=assets.filter(a=>a.language===$('language').value&&list.some(p=>p.id===a.point_id));
+  await Promise.all(targets.map(async a=>{
+   try{
+    if(a.offlineBlob){if(!a.playbackUrl)a.playbackUrl=window.URL.createObjectURL(a.offlineBlob);}
+    else if(!a.playbackUrl){const {data,error}=await db.storage.from(BUCKET).createSignedUrl(a.storage_path,3600);if(error)throw error;a.playbackUrl=data.signedUrl;}
+   }catch(e){console.warn('Audio source preparation failed:',a.id,e);}
+  }));
+ }
  async function attachOfflineBlobs(){
   try{
    const placeId=$('place').value,language=$('language').value;
@@ -109,10 +119,14 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  }
  async function playAsset(id,fromQueue=false){
   const a=assets.find(x=>x.id===id);if(!a)return false;
-  try{say(fromQueue?'Playing next nearby audio story…':'Preparing audio for playback…');let audioUrl;if(a.offlineBlob){audioUrl=window.URL.createObjectURL(a.offlineBlob);}else{const {data,error}=await db.storage.from(BUCKET).createSignedUrl(a.storage_path,3600);if(error)throw error;audioUrl=data.signedUrl;}
-   const p=points.find(x=>x.id===a.point_id);const audio=$('player');audio.pause();if(audio.dataset.objectUrl)window.URL.revokeObjectURL(audio.dataset.objectUrl);audio.dataset.objectUrl=a.offlineBlob?audioUrl:'';audio.src=audioUrl;$('nowTitle').textContent=p.name+' — '+(a.audio_type==='short'?'short story':'full story');$('nowInfo').textContent='Language: '+a.language+' · '+(a.duration_seconds?Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'duration unknown');
-   await audio.play();say('Now playing: '+p.name);return true;
-  }catch(e){console.error(e);say('Could not play audio: '+(e.message||e),true);return false;}
+  try{
+   if(!a.playbackUrl){say('Preparing audio for mobile playback… Please tap the play button again in a moment.');prepareAudioSources();return false;}
+   const p=points.find(x=>x.id===a.point_id);const audio=$('player');audio.pause();audio.src=a.playbackUrl;audio.load();
+   $('nowTitle').textContent=(p?.name||'Audio story')+' — '+(a.audio_type==='short'?'short story':'full story');
+   $('nowInfo').textContent='Language: '+a.language+' · '+(a.duration_seconds?Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'duration unknown');
+   const playRequest=audio.play();if(playRequest&&typeof playRequest.then==='function')await playRequest;
+   say('Now playing: '+(p?.name||'Audio story'));return true;
+  }catch(e){console.error(e);say('Could not play audio: '+(e.name||'Error')+' — '+(e.message||e),true);return false;}
  }
  async function play(id){await playAsset(id,false);}
  function updateGpsStatus(message){$('gpsStatus').textContent=message;}
@@ -173,7 +187,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  $('startWalk').onclick=startWalk;$('stopWalk').onclick=stopWalk;
  window.addEventListener('pagehide',stopWalk);
  function returnToApp(){if(window.parent!==window){window.parent.postMessage({type:'sanmaryna-close-admin'},location.origin);return;}location.replace('./');}
- $('place').onchange=()=>{if(walking)stopWalk();walkQueue=[];queuedIds.clear();playedIds.clear();if(offlineMode)applyOfflinePackage();else{render();attachOfflineBlobs();showOfflineInfo();}};$('language').onchange=()=>{if(walking)stopWalk();walkQueue=[];queuedIds.clear();playedIds.clear();if(offlineMode)applyOfflinePackage();else{render();attachOfflineBlobs();showOfflineInfo();}};$('back').onclick=returnToApp;$('downloadOffline').onclick=downloadOffline;
+ $('place').onchange=()=>{if(walking)stopWalk();walkQueue=[];queuedIds.clear();playedIds.clear();if(offlineMode)applyOfflinePackage();else{render();attachOfflineBlobs().then(prepareAudioSources);showOfflineInfo();}};$('language').onchange=()=>{if(walking)stopWalk();walkQueue=[];queuedIds.clear();playedIds.clear();if(offlineMode)applyOfflinePackage();else{render();attachOfflineBlobs();showOfflineInfo();}};$('back').onclick=returnToApp;$('downloadOffline').onclick=downloadOffline;
  try{initMap();load().then(showOfflineInfo).catch(async e=>{console.warn('Online audio guide unavailable; trying offline package.',e);try{await loadOfflinePackages();}catch(offlineError){console.error(offlineError);say('Online load failed and no usable offline package was found: '+offlineError.message,true);}});}catch(e){say(e.message,true);}
 })();
 </script>
