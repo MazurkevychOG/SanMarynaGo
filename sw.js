@@ -11,6 +11,7 @@ const DATA_CACHE = 'smg-data-v2';      // data, photos, other files of the site
 const TILE_CACHE = 'smg-tiles-v2';     // map tiles (images of other sites)
 const CDN_CACHE = 'smg-cdn-v2';        // scripts / styles of other sites
 const AUDIO_SHELL_CACHE = 'smg-audio-shell-v2'; // offline audio-listening page; refreshed shell
+const PHOTO_CACHE = 'smg-photos-v1';       // explicitly downloaded card photos and thumbnails
 const TILE_LIMIT = 3000;
 const INDEX_URL = new URL('index.html', self.registration.scope).href;
 
@@ -42,7 +43,7 @@ self.addEventListener('install', event => {
 
 self.addEventListener('activate', event => {
     event.waitUntil((async () => {
-        const keep = [APP_CACHE, DATA_CACHE, TILE_CACHE, CDN_CACHE, AUDIO_SHELL_CACHE];
+        const keep = [APP_CACHE, DATA_CACHE, TILE_CACHE, CDN_CACHE, AUDIO_SHELL_CACHE, PHOTO_CACHE];
         for (const k of await caches.keys()) if (k.startsWith('smg-') && !keep.includes(k)) await caches.delete(k);
         await self.clients.claim();
     })());
@@ -143,6 +144,14 @@ self.addEventListener('fetch', event => {
         event.respondWith(networkFirst(req));
         return;
     }
-    if (req.destination === 'image') { event.respondWith(staleWhileRevalidate(req, TILE_CACHE, TILE_LIMIT)); return; }
+    if (req.destination === 'image') {
+        event.respondWith((async () => {
+            const photos = await caches.open(PHOTO_CACHE);
+            const savedPhoto = await photos.match(req);
+            if (savedPhoto) return savedPhoto;
+            return staleWhileRevalidate(req, TILE_CACHE, TILE_LIMIT);
+        })());
+        return;
+    }
     if (req.destination === 'script' || req.destination === 'style' || req.destination === 'font') { event.respondWith(staleWhileRevalidate(req, CDN_CACHE, 200)); return; }
 });
