@@ -73,7 +73,7 @@ async function audioListenShell(request) {
     const stableUrl = new URL('audio-listen.html', self.registration.scope).href;
     try {
         const freshUrl = stableUrl + '?_smg_audio=' + Date.now();
-        const response = await fetch(new Request(freshUrl, { cache: 'no-store' }));
+        const response = await fetchWithTimeout(new Request(freshUrl, { cache: 'no-store' }), 3000);
         if (response && response.ok) await cache.put(stableUrl, response.clone());
         return response;
     } catch (e) {
@@ -116,7 +116,7 @@ async function networkFirst(request) {
 async function staleWhileRevalidate(request, cacheName, limit) {
     const c = await caches.open(cacheName);
     const hit = await c.match(request);
-    const net = fetch(request).then(r => {
+    const net = fetchWithTimeout(request, 5000).then(r => {
         if (r && (r.ok || r.type === 'opaque')) { c.put(request, r.clone()); if (limit) trim(cacheName, limit); }
         return r;
     }).catch(() => null);
