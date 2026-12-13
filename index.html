@@ -9410,7 +9410,13 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 (()=>{
  const buttons=()=>Array.from(document.querySelectorAll('.audio-walk-toggle'));
  const db=window.SANMARYNA_SUPABASE;
- let watch=null,active=false,loading=false,queue=[],queued=new Set(),played=new Set(),busy=false,points=[],assets=[],audio=null;
+ let watch=null,active=false,loading=false,queue=[],queued=new Set(),played=new Set(),busy=false,points=[],assets=[],audio=null,wakeLock=null;
+ async function keepScreenAwake(){
+  if(!active||!('wakeLock' in navigator)||document.visibilityState!=='visible')return;
+  try{if(wakeLock&&wakeLock.released===false)return;wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>{wakeLock=null;});}
+  catch(e){console.info('[Audio guide] Screen Wake Lock unavailable:',e&&e.message||e);}
+ }
+ async function releaseScreenWakeLock(){const lock=wakeLock;wakeLock=null;if(lock){try{await lock.release();}catch(e){}}}
  const setButton=(on,disabled=false)=>buttons().forEach(b=>{b.setAttribute('aria-pressed',String(on));b.title=on?'Stop automatic audio guide':'Start automatic audio guide';b.setAttribute('aria-label',b.title);b.disabled=disabled;});
  const notify=msg=>{if(typeof window.toast==='function')window.toast(msg);else console.info('[Audio guide]',msg);};
  const dist=(a,b,c,d)=>{const r=x=>x*Math.PI/180,R=6371000,dl=r(c-a),dn=r(d-b),q=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2;return 2*R*Math.atan2(Math.sqrt(q),Math.sqrt(1-q));};
@@ -9455,7 +9461,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   processQueue();
  }
  function stop(){
-  active=false;if(watch!==null&&navigator.geolocation){navigator.geolocation.clearWatch(watch);watch=null;}
+  active=false;releaseScreenWakeLock();if(watch!==null&&navigator.geolocation){navigator.geolocation.clearWatch(watch);watch=null;}
   queue=[];queued.clear();played.clear();busy=false;
   if(audio){audio.pause();audio.removeAttribute('src');audio.load();}
   setButton(false);notify('Automatic audio guide stopped.');
@@ -9470,14 +9476,16 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    const silent=new Uint8Array(844);const view=new DataView(silent.buffer);const put=(o,s)=>{for(let i=0;i<s.length;i++)silent[o+i]=s.charCodeAt(i);};put(0,'RIFF');view.setUint32(4,836,true);put(8,'WAVE');put(12,'fmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,8000,true);view.setUint32(28,8000,true);view.setUint16(32,1,true);view.setUint16(34,8,true);put(36,'data');view.setUint32(40,800,true);silent.fill(128,44);
    audio.src=URL.createObjectURL(new Blob([silent],{type:'audio/wav'}));const unlock=audio.play();if(unlock&&unlock.then)unlock.then(()=>{audio.pause();audio.currentTime=0;}).catch(()=>{});
    await loadData();
-   queue=[];queued.clear();played.clear();active=true;
+   queue=[];queued.clear();played.clear();active=true;keepScreenAwake();
    watch=navigator.geolocation.watchPosition(onPosition,err=>{notify(err.code===1?'Location permission denied. Allow GPS access.':'GPS error: '+err.message);stop();},{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
    setButton(true);notify('Automatic audio guide is on. GPS is monitoring published points.');
   }catch(e){console.error(e);setButton(false);notify('Could not start audio guide: '+(e.message||e));}
   finally{loading=false;buttons().forEach(b=>b.disabled=false);}
  }
  buttons().forEach(b=>b.addEventListener('click',()=>{if(active)stop();else start();}));
- window.addEventListener('pagehide',()=>{if(active&&watch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watch);});
+ document.addEventListener('visibilitychange',()=>{if(active&&document.visibilityState==='visible')keepScreenAwake();});
+ window.addEventListener('pageshow',()=>{if(active)keepScreenAwake();});
+ window.addEventListener('pagehide',()=>{if(active&&watch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watch);releaseScreenWakeLock();});
 })();
 </script>
 </body>
