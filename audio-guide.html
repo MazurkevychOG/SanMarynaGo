@@ -73,13 +73,13 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   <label class="inline" style="margin-top:12px"><input type="checkbox" id="pointEnabled" checked> Activate this point for visitors</label>
   <div class="divider" style="height:1px;background:var(--line);margin:16px 0"></div>
   <h3>Audio recordings</h3>
-  <p class="hint">Choose one language and optionally add a short automatic story, a full manual story, or both. The recordings and point settings are saved together with the single button below. When the point is active, newly uploaded recordings are published automatically.</p>
+  <p class="hint">Choose one language and add several short automatic stories. They will play one per visit to the point, in upload order. The full manual story remains a separate optional recording. Save everything with the button below.</p>
   <div class="fieldgrid">
    <div><label>Language</label><input id="language" value="uk" placeholder="uk, en, sq"></div>
    <div><label>Audio file limit</label><input value="50 MiB per file" disabled></div>
   </div>
-  <div class="audio-upload-row"><label for="shortAudioFile">Short story — automatic</label><input id="shortAudioFile" type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/webm,audio/wav,audio/x-wav,.mp3,.m4a,.mp4,.aac,.ogg,.webm,.wav"></div>
-  <div id="shortAudioInfo" class="hint">No new short recording selected. Existing recording will be kept.</div>
+  <div class="audio-upload-row"><label for="shortAudioFile">Short story — automatic</label><input id="shortAudioFile" type="file" multiple accept="audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/webm,audio/wav,audio/x-wav,.mp3,.m4a,.mp4,.aac,.ogg,.webm,.wav"></div>
+  <div id="shortAudioInfo" class="hint">You can select several short recordings at once. Existing recordings will be kept.</div>
   <div class="audio-upload-row"><label for="fullAudioFile">Full story — manual</label><input id="fullAudioFile" type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/webm,audio/wav,audio/x-wav,.mp3,.m4a,.mp4,.aac,.ogg,.webm,.wav"></div>
   <div id="fullAudioInfo" class="hint">No new full recording selected. Existing recording will be kept.</div>
   <div id="assetsList" style="margin-top:12px" class="muted">Select a point to view its saved recordings.</div>
@@ -236,7 +236,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    if(!Number.isInteger(accuracy)||accuracy<5||accuracy>200)throw Error('GPS accuracy must be between 5 and 200 m.');
    const language=$('language').value.trim();
    if(!/^[a-z]{2,3}(-[A-Z]{2})?$/.test(language))throw Error('Language must use the format uk, en, or sq.');
-   const files=[{type:'short',file:$('shortAudioFile').files[0]},{type:'full',file:$('fullAudioFile').files[0]}].filter(x=>x.file);
+   const files=[...Array.from($('shortAudioFile').files||[]).map(file=>({type:'short',file})),...Array.from($('fullAudioFile').files||[]).map(file=>({type:'full',file}))];
    for(const x of files){if(x.file.size>52428800)throw Error('File '+x.file.name+' exceeds the 50 MiB limit.');audioFormat(x.file);}
    say('Saving audio guide settings…');
    const {error:settingsError}=await client.from('audio_guide_place_settings').upsert({place_id:String(activePlace.id),enabled:$('guideEnabled').checked,min_accuracy_m:accuracy,updated_at:new Date().toISOString()},{onConflict:'place_id'});
@@ -255,14 +255,19 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     if(uploadError)throw uploadError;
     let duration=null;
     try{duration=await new Promise(resolve=>{const a=document.createElement('audio');a.preload='metadata';a.onloadedmetadata=()=>{const d=Math.round(a.duration);URL.revokeObjectURL(a.src);resolve(Number.isFinite(d)&&d>0?d:null);};a.onerror=()=>resolve(null);a.src=URL.createObjectURL(item.file);});}catch(e){}
-    const old=assets.find(a=>a.language===language&&a.audio_type===item.type);
+    const oldFull=item.type==='full'?assets.filter(a=>a.language===language&&a.audio_type==='full'):[];
     const row={point_id:selectedPoint,language,audio_type:item.type,storage_path:path,mime_type:format.mime,duration_seconds:duration,enabled:$('pointEnabled').checked,updated_at:new Date().toISOString()};
-    const {error:assetError}=await client.from('audio_guide_content').upsert(row,{onConflict:'point_id,language,audio_type'});
+    const {error:assetError}=await client.from('audio_guide_content').insert(row);
     if(assetError){await client.storage.from(BUCKET).remove([path]);throw assetError;}
-    if(old?.storage_path&&old.storage_path!==path){const {error:removeError}=await client.storage.from(BUCKET).remove([old.storage_path]);if(removeError)console.warn('Old audio file cleanup failed:',removeError.message);}
+    if(oldFull.length){
+     const oldIds=oldFull.map(a=>a.id),oldPaths=oldFull.map(a=>a.storage_path).filter(Boolean);
+     const {error:deleteError}=await client.from('audio_guide_content').delete().in('id',oldIds);
+     if(deleteError)console.warn('Previous full-story metadata cleanup failed:',deleteError.message);
+     else if(oldPaths.length){const {error:removeError}=await client.storage.from(BUCKET).remove(oldPaths);if(removeError)console.warn('Previous full-story file cleanup failed:',removeError.message);}
+    }
    }
    $('shortAudioFile').value='';$('fullAudioFile').value='';
-   $('shortAudioInfo').textContent='No new short recording selected. Existing recording will be kept.';
+   $('shortAudioInfo').textContent='You can select several short recordings at once. Existing recordings will be kept.';
    $('fullAudioInfo').textContent='No new full recording selected. Existing recording will be kept.';
    await loadPoints();await loadAssets();
    say(files.length?'Audio point and selected recordings saved together.':'Audio point saved. Existing recordings were kept.','ok');
@@ -295,8 +300,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   if(error)throw error;assets=data||[];renderAssets();
  }
  function renderAssets(){
-  const rows=list=>list.length?list.map(a=>'<div class="asset"><div><b>'+esc(a.language)+' · '+(a.audio_type==='short'?'Short automatic':'Full manual')+'</b><div class="hint">'+esc(a.storage_path.split('/').pop())+' · '+(a.duration_seconds?Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'duration unknown')+' · '+(a.enabled?'Published':'Not published')+'</div></div><div class="row"><button class="secondary" data-play="'+a.id+'">Play</button><button class="danger" data-remove="'+a.id+'">Delete</button></div></div>').join(''):'<div class="hint">No recordings of this type yet.</div>';
-  const shortAssets=assets.filter(a=>a.audio_type==='short'),fullAssets=assets.filter(a=>a.audio_type==='full');
+  const rows=list=>list.length?list.map((a,i)=>'<div class="asset"><div><b>'+esc(a.language)+' · '+(a.audio_type==='short'?'Automatic story '+(i+1):'Full manual story')+'</b><div class="hint">'+esc(a.storage_path.split('/').pop())+' · '+(a.duration_seconds?Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'duration unknown')+' · '+(a.enabled?'Published':'Not published')+'</div></div><div class="row"><button class="secondary" data-play="'+a.id+'">Play</button><button class="danger" data-remove="'+a.id+'">Delete</button></div></div>').join(''):'<div class="hint">No recordings of this type yet.</div>';
+  const shortAssets=assets.filter(a=>a.audio_type==='short').sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||''))),fullAssets=assets.filter(a=>a.audio_type==='full');
   $('assetsList').innerHTML='<h3>Saved recordings</h3><section>'+rows(shortAssets)+'</section><section style="margin-top:12px">'+rows(fullAssets)+'</section>';
   $('assetsList').querySelectorAll('[data-play]').forEach(b=>b.onclick=async()=>{const a=assets.find(x=>x.id===b.dataset.play);const {data,error}=await client.storage.from(BUCKET).createSignedUrl(a.storage_path,3600);if(error)throw error;let audio=$('audioPreview');if(!audio){audio=document.createElement('audio');audio.id='audioPreview';audio.controls=true;$('assetsList').appendChild(audio);}audio.src=data.signedUrl;await audio.play();});
   $('assetsList').querySelectorAll('[data-remove]').forEach(b=>b.onclick=async()=>{const a=assets.find(x=>x.id===b.dataset.remove);if(!confirm('Delete this audio file and its metadata?'))return;const {error:rm}=await client.storage.from(BUCKET).remove([a.storage_path]);if(rm)throw rm;const {error:del}=await client.from('audio_guide_content').delete().eq('id',a.id);if(del)throw del;await loadAssets();say('Audio file deleted.','ok');});
@@ -324,8 +329,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  $('newPointBtn').onclick=newPoint;$('refreshPointsBtn').onclick=()=>run(loadPoints);
  $('saveAllBtn').onclick=()=>run(saveAll);
  $('clearPointBtn').onclick=()=>clearForm();$('deletePointBtn').onclick=()=>run(deletePoint);
- const updateFileInfo=(inputId,infoId,label)=>{const f=$(inputId).files[0];$(infoId).textContent=f?'Selected: '+f.name+' ('+(f.size/1048576).toFixed(2)+' MiB).':label;};
- $('shortAudioFile').onchange=()=>updateFileInfo('shortAudioFile','shortAudioInfo','No new short recording selected. Existing recording will be kept.');
+ const updateFileInfo=(inputId,infoId,label)=>{const files=[...$(inputId).files];$(infoId).textContent=files.length?'Selected '+files.length+' file(s): '+files.map(f=>f.name+' ('+(f.size/1048576).toFixed(2)+' MiB)').join('; '):label;};
+ $('shortAudioFile').onchange=()=>updateFileInfo('shortAudioFile','shortAudioInfo','No new short recordings selected. Existing recordings will be kept.');
  $('fullAudioFile').onchange=()=>updateFileInfo('fullAudioFile','fullAudioInfo','No new full recording selected. Existing recording will be kept.');
  $('placeSelect').onchange=()=>{activePlace=null;selectedPoint=null;clearForm();if($('placeSelect').value)run(loadPlace);};
  init().catch(e=>say(e.message||'Could not initialize the page.','error'));
