@@ -5587,7 +5587,11 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         try {
             const urls = [...new Set(places.flatMap(p => (p.media || []).flatMap(m => {
                 if (!m || typeof m !== 'object' || String(m.type || '').startsWith('video/')) return [];
-                return [m.thumb, m.data].filter(u => typeof u === 'string' && /^https?:\/\//i.test(u));
+                // Resolve catalog paths such as data/photos/... against the site URL.
+                return [m.thumb, m.data]
+                    .filter(u => typeof u === 'string' && u.trim())
+                    .map(u => { try { return new URL(u, document.baseURI).href; } catch (e) { return ''; } })
+                    .filter(u => /^https?:\/\//i.test(u));
             })))];
             if (!urls.length || !('serviceWorker' in navigator)) return;
             const send = worker => { if (worker) worker.postMessage({ type: 'cache-images', urls }); };
