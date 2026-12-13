@@ -124,8 +124,20 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   const tiles=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors',crossOrigin:true});
   tiles.addTo(map);
   tiles.on('tileerror',()=>say('Map tiles could not be loaded. Check your internet connection or try again later.','error'));
-  map.whenReady(()=>setTimeout(()=>map.invalidateSize(),150));
+  map.whenReady(()=>refreshMapLayout());
+  // Keep Leaflet synchronized whenever the map panel changes size or the viewport changes.
+  if(window.ResizeObserver){
+   const mapResizeObserver=new ResizeObserver(()=>refreshMapLayout());
+   mapResizeObserver.observe($('map'));
+  }
+  window.addEventListener('resize',refreshMapLayout);
   map.on('click',e=>setCoords(e.latlng.lat,e.latlng.lng,true));
+ }
+ function refreshMapLayout(){
+  if(!map)return;
+  map.invalidateSize({pan:false});
+  requestAnimationFrame(()=>{if(map)map.invalidateSize({pan:false});});
+  setTimeout(()=>{if(map)map.invalidateSize({pan:false});},250);
  }
  function setCoords(lat,lng,pan=false){
   $('latitude').value=Number(lat).toFixed(7);$('longitude').value=Number(lng).toFixed(7);
@@ -199,10 +211,10 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   const p=points.find(x=>x.id===id);if(!p)return;
   selectedPoint=id;$('pointId').value=p.id;$('pointName').value=p.name;$('description').value=p.description||'';
   $('radius').value=p.trigger_radius_m;$('pointEnabled').checked=!!p.enabled;setCoords(p.latitude,p.longitude,true);
-  // Leaflet can calculate a zero/stale size when the admin layout changes after selecting a point.
-  // Re-measure the map both immediately and after the browser completes the layout repaint.
-  if(map){map.invalidateSize({pan:false});requestAnimationFrame(()=>map&&map.invalidateSize({pan:false}));setTimeout(()=>map&&map.invalidateSize({pan:false}),250);}
-  $('deletePointBtn').disabled=false;renderPoints();await loadAssets();
+  $('deletePointBtn').disabled=false;renderPoints();
+  await loadAssets();
+  // Audio assets can change the page layout after the Edit action; refresh the map only after that finishes.
+  refreshMapLayout();
  }
  async function savePoint(){
   if(!activePlace)throw Error('Select a parent place card.');
