@@ -50,27 +50,6 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('message', event => {
     const d = event.data || {}, port = event.ports && event.ports[0];
-    if (d.type === 'cache-images') {
-        const urls = [...new Set((Array.isArray(d.urls) ? d.urls : []).filter(u => {
-            try { const x = new URL(u); return (x.protocol === 'https:' || x.protocol === 'http:') && !/\\.(mp4|mov|webm)(?:$|\\?)/i.test(x.href); }
-            catch (e) { return false; }
-        }))].slice(0, TILE_LIMIT);
-        event.waitUntil((async () => {
-            const cache = await caches.open(TILE_CACHE);
-            // Keep the task gentle on mobile networks and continue independently of app rendering.
-            for (let i = 0; i < urls.length; i += 4) {
-                await Promise.all(urls.slice(i, i + 4).map(async url => {
-                    try {
-                        if (await cache.match(url)) return;
-                        const response = await fetch(url, { mode: 'no-cors', cache: 'no-store' });
-                        if (response && (response.ok || response.type === 'opaque')) await cache.put(url, response);
-                    } catch (e) { }
-                }));
-            }
-            await trim(TILE_CACHE, TILE_LIMIT);
-        })());
-        return;
-    }
     if (d.type === 'ping') { if (port) port.postMessage({ pong: true, version: 1 }); return; }
     if (d.type === 'refresh-app') {                         // «Update Software»: download the new index.html and keep it
         event.waitUntil((async () => {
