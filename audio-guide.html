@@ -199,6 +199,9 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   const p=points.find(x=>x.id===id);if(!p)return;
   selectedPoint=id;$('pointId').value=p.id;$('pointName').value=p.name;$('description').value=p.description||'';
   $('radius').value=p.trigger_radius_m;$('pointEnabled').checked=!!p.enabled;setCoords(p.latitude,p.longitude,true);
+  // Leaflet can calculate a zero/stale size when the admin layout changes after selecting a point.
+  // Re-measure the map both immediately and after the browser completes the layout repaint.
+  if(map){map.invalidateSize({pan:false});requestAnimationFrame(()=>map&&map.invalidateSize({pan:false}));setTimeout(()=>map&&map.invalidateSize({pan:false}),250);}
   $('deletePointBtn').disabled=false;renderPoints();await loadAssets();
  }
  async function savePoint(){
