@@ -44,22 +44,20 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   </div>
   <div class="row" style="margin-top:10px"><button id="saveSettingsBtn">Save audio guide settings</button><span class="hint">Publishing the parent place card makes enabled points available.</span></div>
  </div>
- <div class="grid">
-  <section class="panel">
-   <h2>2. Listening points</h2>
-   <div class="row"><button id="newPointBtn">＋ New audio point</button><button class="secondary" id="refreshPointsBtn">Refresh list</button></div>
-   <div id="pointsList" class="muted" style="margin-top:10px">Select a parent place card first.</div>
-  </section>
-  <section class="panel">
-   <h2>3. Point GPS location</h2>
-   <p class="hint">Click the map to set the coordinates. You can drag the marker. The map does not change the parent card coordinates.</p>
-   <div id="map"></div>
-   <div class="fieldgrid">
-    <div><label>Latitude</label><input id="latitude" type="number" step="any" placeholder="41.123456"></div>
-    <div><label>Longitude</label><input id="longitude" type="number" step="any" placeholder="19.123456"></div>
-   </div>
-  </section>
- </div>
+ <section class="panel">
+  <h2>2. Listening points</h2>
+  <div class="row"><button id="newPointBtn">＋ New audio point</button><button class="secondary" id="refreshPointsBtn">Refresh list</button></div>
+  <div id="pointsList" class="muted" style="margin-top:10px">Select a parent place card first.</div>
+ </section>
+ <section class="panel" id="gpsLocationPanel">
+  <h2>3. Point GPS location</h2>
+  <p class="hint">Click the map to set the coordinates. You can drag the marker. The map does not change the parent card coordinates.</p>
+  <div id="map"></div>
+  <div class="fieldgrid">
+   <div><label>Latitude</label><input id="latitude" type="number" step="any" placeholder="41.123456"></div>
+   <div><label>Longitude</label><input id="longitude" type="number" step="any" placeholder="19.123456"></div>
+  </div>
+ </section>
  <section class="panel">
   <h2>4. Audio point details</h2>
   <input type="hidden" id="pointId">
