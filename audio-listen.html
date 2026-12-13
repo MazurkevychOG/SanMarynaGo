@@ -61,7 +61,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  async function load(){
   if(!db)throw Error('Could not load the Supabase SDK.');
   const s=await db.from('audio_guide_place_settings').select('place_id').eq('enabled',true);if(offlineMode)return;if(s.error)throw s.error;
-  const ids=(s.data||[]).map(x=>String(x.place_id));if(!ids.length){say('No audio guides have been published yet.');$('place').innerHTML='';$('points').textContent='No published audio points.';return;}
+  const ids=(s.data||[]).map(x=>String(x.place_id));if(!ids.length){throw Error('No published audio guides were returned by the cloud.');}
   const [pr,cr,pl]=await Promise.all([
    db.from('sanmaryna_places').select('id,payload').in('id',ids),
    db.from('audio_guide_points').select('*').in('place_id',ids).eq('enabled',true).order('sort_order').order('created_at'),
@@ -71,7 +71,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   places=pr.data||[];points=cr.data||[];const pids=points.map(x=>x.id);assets=(pl.data||[]).filter(x=>pids.includes(x.point_id));
   const valid=places.filter(p=>points.some(x=>String(x.place_id)===String(p.id)&&assets.some(a=>a.point_id===x.id)));
   $('place').innerHTML=valid.map(p=>'<option value="'+esc(p.id)+'">'+esc(placeName(p))+'</option>').join('');
-  if(!valid.length){say('No audio recordings have been published yet.');$('points').textContent='No stories are available.';return;}
+  if(!valid.length){throw Error('The cloud returned no usable published audio recordings.');}
   render();attachOfflineBlobs().then(prepareAudioSources);say('Found '+points.filter(p=>assets.some(a=>a.point_id===p.id)).length+' published audio points.');
  }
  function currentPoints(){const id=$('place').value;return points.filter(p=>String(p.place_id)===id&&assets.some(a=>a.point_id===p.id));}
