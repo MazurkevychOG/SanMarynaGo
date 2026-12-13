@@ -203,7 +203,32 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  function returnToApp(){if(window.parent!==window){window.parent.postMessage({type:'sanmaryna-close-admin'},location.origin);return;}location.replace('./');}
  $('place').onchange=()=>{if(walking)stopWalk();walkQueue=[];queuedIds.clear();playedIds.clear();if(offlineMode)applyOfflinePackage();else{render();attachOfflineBlobs().then(prepareAudioSources);showOfflineInfo();}};$('language').onchange=()=>{if(walking)stopWalk();walkQueue=[];queuedIds.clear();playedIds.clear();if(offlineMode)applyOfflinePackage();else{render();attachOfflineBlobs();showOfflineInfo();}};$('back').onclick=returnToApp;$('downloadOffline').onclick=downloadOffline;
  try{initMap();}catch(mapError){console.warn('Audio guide map unavailable; continuing without map.',mapError);$('map').innerHTML='<div class="hint" style="padding:12px">Map is unavailable without a network connection. The saved audio points can still be used below.</div>';}
- load().then(showOfflineInfo).catch(async e=>{console.warn('Online audio guide unavailable; trying offline package.',e);try{await loadOfflinePackages();}catch(offlineError){console.error(offlineError);say('Online load failed and no usable offline package was found: '+offlineError.message,true);}});
+ async function startAudioGuide(){
+  const useOffline=async reason=>{
+   console.warn('Using saved audio package:',reason);
+   try{await loadOfflinePackages();}
+   catch(offlineError){
+    console.error(offlineError);
+    say('Could not load online audio or a saved offline package: '+offlineError.message,true);
+   }
+  };
+  // Prefer the saved package immediately when the browser reports offline.
+  if(navigator.onLine===false){await useOffline('Browser reports no connection.');return;}
+  let timer;
+  try{
+   // A mobile connection may be technically "online" but have no usable internet.
+   await Promise.race([
+    load(),
+    new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Audio guide online request timed out.')),5000);})
+   ]);
+   clearTimeout(timer);
+   await showOfflineInfo();
+  }catch(e){
+   clearTimeout(timer);
+   await useOffline(e);
+  }
+}
+startAudioGuide();
 })();
 </script>
 <script>
