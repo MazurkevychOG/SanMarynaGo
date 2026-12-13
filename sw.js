@@ -168,6 +168,12 @@ self.addEventListener('fetch', event => {
             event.respondWith(appShell(req));
             return;
         }
+        // Same-origin catalog photos (data/...) are also pre-cached in TILE_CACHE.
+        // Check that cache first so they remain visible without internet.
+        if (req.destination === 'image') {
+            event.respondWith(staleWhileRevalidate(req, TILE_CACHE, TILE_LIMIT));
+            return;
+        }
         event.respondWith(networkFirst(req));
         return;
     }
