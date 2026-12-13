@@ -80,7 +80,20 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   const targets=assets.filter(a=>a.language===$('language').value&&list.some(p=>p.id===a.point_id));
   await Promise.all(targets.map(async a=>{
    try{
-    if(a.offlineBlob){if(!a.playbackUrl)a.playbackUrl=window.URL.createObjectURL(a.offlineBlob);}
+    if(a.offlineBlob){
+     if(!a.playbackUrl){
+      if(window.URL&&typeof window.URL.createObjectURL==='function'){
+       a.playbackUrl=window.URL.createObjectURL(a.offlineBlob);
+      }else{
+       a.playbackUrl=await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(String(reader.result||''));
+        reader.onerror=()=>reject(reader.error||Error('Could not read offline audio file'));
+        reader.readAsDataURL(a.offlineBlob);
+       });
+      }
+     }
+    }
     else if(!a.playbackUrl){const {data,error}=await db.storage.from(BUCKET).createSignedUrl(a.storage_path,3600);if(error)throw error;a.playbackUrl=data.signedUrl;}
    }catch(e){console.warn('Audio source preparation failed:',a.id,e);}
   }));
