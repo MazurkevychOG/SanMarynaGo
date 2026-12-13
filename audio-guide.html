@@ -163,17 +163,6 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   else if(!selectedPoint){map.setView([41.1,20.1],8);clearForm(false);}
   await loadPoints();
  }
- async function saveSettings(){
-  // Resolve the currently selected parent card even if the user saves immediately after choosing it.
-  if(!activePlace){
-   const id=$('placeSelect').value;
-   activePlace=places.find(p=>String(p.id)===id)||null;
-  }
-  if(!activePlace)throw Error('Select a parent place card first.');
-  const accuracy=Number($('minAccuracy').value);if(!Number.isInteger(accuracy)||accuracy<5||accuracy>200)throw Error('GPS accuracy must be between 5 and 200 m.');
-  const {error}=await client.from('audio_guide_place_settings').upsert({place_id:String(activePlace.id),enabled:$('guideEnabled').checked,min_accuracy_m:accuracy,updated_at:new Date().toISOString()},{onConflict:'place_id'});
-  if(error)throw error;say('Audio guide settings saved.','ok');
- }
  async function loadPoints(){
   if(!activePlace)return;
   const {data,error}=await client.from('audio_guide_points').select('*').eq('place_id',String(activePlace.id)).order('sort_order').order('created_at');
@@ -185,7 +174,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   $('pointsList').querySelectorAll('[data-delete-point]').forEach(b=>b.onclick=()=>run(()=>deletePoint(b.dataset.deletePoint)));
  }
  function clearForm(clearMap=true){
-  selectedPoint=null;$('pointId').value='';$('pointName').value='';$('description').value='';$('radius').value=30;$('pointEnabled').checked=true;
+  selectedPoint=null;$('pointId').value='';$('pointName').value='';$('description').value='';$('radius').value=30;$('pointEnabled').checked=false;
   $('latitude').value='';$('longitude').value='';
   if(clearMap&&marker){map.removeLayer(marker);marker=null;}
   $('assetsList').textContent='Select a saved point to view its audio files.';
@@ -198,7 +187,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   const hasPickedCoords=lat!==''&&lng!==''&&Number.isFinite(Number(lat))&&Number.isFinite(Number(lng));
   const picked=hasPickedCoords?{lat:Number(lat),lng:Number(lng)}:null;
   clearForm(false);
-  $('pointEnabled').checked=false;
+  $('pointEnabled').checked=true;
   if(picked)setCoords(picked.lat,picked.lng,false);
   else {
    const c=coordsOf(activePlace);
@@ -291,38 +280,6 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   if(!format)throw Error('Unsupported file extension. Use MP3, M4A, MP4, AAC, OGG, OGA, OPUS, WebM, or WAV.');
   return format;
  }
- async function uploadAudio(){
-  const button=$('uploadAudioBtn');
-  if(button.disabled){say('An upload is already in progress. Please wait.');return;}
-  button.disabled=true;
-  try{
-  if(!activePlace)throw Error('Select a parent place card first.');
-  if(!selectedPoint)throw Error('Select a saved audio point from the list or save a new one first.');
-  const file=$('audioFile').files[0];if(!file)throw Error('Choose an audio file for the selected story type.');
-  say('Preparing file “'+file.name+'» ('+($('audioType').value==='short'?'short':'full')+' story)…');
-  if(file.size>52428800)throw Error('File exceeds the 50 MiB limit.');
-  const language=$('language').value.trim(),type=$('audioType').value;
-  if(!/^[a-z]{2,3}(-[A-Z]{2})?$/.test(language))throw Error('Language must use the format uk, en, or sq.');
-  const old=assets.find(a=>a.language===language&&a.audio_type===type);
-  // Use the filename extension: browsers may report empty or generic file.type values.
-  const format=audioFormat(file),ext=format.ext,mime=format.mime;
-  const path='audio-guide/'+activePlace.id+'/'+selectedPoint+'/'+language+'/'+type+'-'+Date.now()+'.'+ext;
-  say('Uploading file “'+file.name+'» to Supabase Storage…');
-  const {error:upErr}=await client.storage.from(BUCKET).upload(path,file,{contentType:mime,upsert:false,cacheControl:'3600'});
-  if(upErr)throw upErr;
-  say('File uploaded. Saving audio guide record…');
-  let duration=null;
-  try{duration=await new Promise(resolve=>{const a=document.createElement('audio');a.preload='metadata';a.onloadedmetadata=()=>{const d=Math.round(a.duration);URL.revokeObjectURL(a.src);resolve(Number.isFinite(d)&&d>0?d:null);};a.onerror=()=>resolve(null);a.src=URL.createObjectURL(file);});}catch(e){}
-  const row={point_id:selectedPoint,language,audio_type:type,storage_path:path,mime_type:mime,duration_seconds:duration,enabled:old?old.enabled:false,updated_at:new Date().toISOString()};
-  const {error:dbErr}=await client.from('audio_guide_content').upsert(row,{onConflict:'point_id,language,audio_type'});
-  if(dbErr){await client.storage.from(BUCKET).remove([path]);throw dbErr;}
-  if(old?.storage_path&&old.storage_path!==path){
-   const {error:rmErr}=await client.storage.from(BUCKET).remove([old.storage_path]);
-   if(rmErr)say('The new file was saved, but the old file could not be deleted. Check Storage: '+rmErr.message,'error');
-  }
-  $('audioFile').value='';$('audioFileInfo').textContent='No file selected.';await loadAssets();say('Audio file uploaded as '+(type==='short'?'short':'full')+' story. It has not been published yet.','ok');
-  } finally {button.disabled=false;}
- }
  async function loadAssets(){
   if(!selectedPoint){$('assetsList').textContent='Select a saved point.';return;}
   const {data,error}=await client.from('audio_guide_content').select('*').eq('point_id',selectedPoint).order('language').order('audio_type');
@@ -358,9 +315,9 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  $('newPointBtn').onclick=newPoint;$('refreshPointsBtn').onclick=()=>run(loadPoints);
  $('saveAllBtn').onclick=()=>run(saveAll);
  $('clearPointBtn').onclick=()=>clearForm();$('deletePointBtn').onclick=()=>run(deletePoint);
- const updateFileInfo=(id,label)=>{const f=$(id).files[0];$(id.replace('File','Info')).textContent=f?'Selected: '+f.name+' ('+(f.size/1048576).toFixed(2)+' MiB).':label;};
- $('shortAudioFile').onchange=()=>updateFileInfo('shortAudioFile','No new short recording selected. Existing recording will be kept.');
- $('fullAudioFile').onchange=()=>updateFileInfo('fullAudioFile','No new full recording selected. Existing recording will be kept.');
+ const updateFileInfo=(inputId,infoId,label)=>{const f=$(inputId).files[0];$(infoId).textContent=f?'Selected: '+f.name+' ('+(f.size/1048576).toFixed(2)+' MiB).':label;};
+ $('shortAudioFile').onchange=()=>updateFileInfo('shortAudioFile','shortAudioInfo','No new short recording selected. Existing recording will be kept.');
+ $('fullAudioFile').onchange=()=>updateFileInfo('fullAudioFile','fullAudioInfo','No new full recording selected. Existing recording will be kept.');
  $('placeSelect').onchange=()=>{activePlace=null;selectedPoint=null;clearForm();if($('placeSelect').value)run(loadPlace);};
  init().catch(e=>say(e.message||'Could not initialize the page.','error'));
 })();
