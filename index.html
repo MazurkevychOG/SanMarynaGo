@@ -2451,6 +2451,11 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             <a class="set-btn" id="audioGuideAdminBtn" href="audio-guide.html" hidden style="text-decoration:none">🎧 Audio Guide Management</a>
         </div>
         <div class="settings-section">
+            <h3>Offline photos</h3>
+            <button type="button" class="set-btn" id="downloadPhotosOfflineBtn" onclick="downloadPhotosForOffline()">⬇ Download all photos for offline</button>
+            <div id="downloadPhotosOfflineStatus" class="srm-meta" role="status" aria-live="polite">Save all card photos and thumbnails on this device before going offline.</div>
+        </div>
+        <div class="settings-section">
             <h3>Sound</h3>
             <label class="set-row"><span>Sounds</span><span class="switch"><input type="checkbox" id="soundOn"><i></i></span></label>
             <div class="set-row"><span>Volume</span><input type="range" id="soundVol" min="0" max="100" step="1" value="50"><output id="soundVolOut">50%</output></div>
@@ -5581,6 +5586,69 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     }
     function openSettings() { closeCtx(); document.body.classList.add('settings-open'); refreshSettingsCommit(); }
     function closeSettings() { document.body.classList.remove('settings-open'); }
+
+    // Explicitly save every remote card photo and thumbnail for offline use.
+    let _photoOfflineBusy = false;
+    async function downloadPhotosForOffline() {
+        if (_photoOfflineBusy) return;
+        const button = document.getElementById('downloadPhotosOfflineBtn');
+        const status = document.getElementById('downloadPhotosOfflineStatus');
+        const say = value => { if (status) status.textContent = value; };
+        if (!navigator.onLine || NET_WEAK) { say('Connect to the internet, then try again.'); return; }
+        if (!('caches' in window)) { say('This browser does not support offline photo storage.'); return; }
+        const urls = new Set();
+        for (const place of places) {
+            for (const media of (place.media || [])) {
+                if (!media || String(media.type || '').startsWith('video/')) continue;
+                for (const value of [media.data, media.thumb]) {
+                    if (typeof value !== 'string' || !(value.startsWith('https://') || value.startsWith('http://'))) continue;
+                    try { const u = new URL(value, location.href); u.hash = ''; urls.add(u.href); } catch (e) { }
+                }
+            }
+        }
+        if (!urls.size) { say('No remote photos found. Photos already stored on this device need no download.'); return; }
+        _photoOfflineBusy = true;
+        if (button) button.disabled = true;
+        let done = 0, saved = 0, already = 0, failed = 0, bytes = 0;
+        const list = [...urls];
+        say('Preparing ' + list.length + ' photo files…');
+        try {
+            const cache = await caches.open('smg-photos-v1');
+            const oldCache = await caches.open('smg-tiles-v2');
+            let next = 0;
+            const worker = async () => {
+                while (true) {
+                    const i = next++;
+                    if (i >= list.length) return;
+                    const url = list[i];
+                    try {
+                        const hit = await cache.match(url) || await oldCache.match(url);
+                        if (hit) already++;
+                        else {
+                            let response;
+                            try { response = await fetch(url, { method: 'GET', mode: 'cors', credentials: 'omit', cache: 'reload' }); }
+                            catch (corsError) { response = await fetch(url, { method: 'GET', mode: 'no-cors', credentials: 'omit', cache: 'reload' }); }
+                            if (!response || (!response.ok && response.type !== 'opaque')) throw new Error('HTTP ' + (response ? response.status : 'no response'));
+                            const size = Number(response.headers && response.headers.get('content-length')) || 0;
+                            await cache.put(url, response.clone());
+                            saved++; bytes += size;
+                        }
+                    } catch (e) { failed++; console.warn('Offline photo download failed:', url, e); }
+                    done++;
+                    if (done === list.length || done % 5 === 0) say('Downloading photos: ' + done + ' / ' + list.length + ' · saved ' + saved + ' · already on device ' + already + ' · failed ' + failed);
+                }
+            };
+            await Promise.all(Array.from({ length: Math.min(3, list.length) }, worker));
+            const mb = bytes ? ' · network size at least ' + (bytes / 1048576).toFixed(1) + ' MB' : '';
+            say('Finished: ' + saved + ' downloaded, ' + already + ' already saved, ' + failed + ' failed.' + mb + (failed ? ' Keep this page open and retry to fetch missing photos.' : ' Photos are ready for offline use.'));
+        } catch (e) {
+            console.error('Offline photo download error:', e);
+            say('Could not complete offline photo download: ' + (e && e.message ? e.message : e));
+        } finally {
+            _photoOfflineBusy = false;
+            if (button) button.disabled = false;
+        }
+    }
 
     // ===== Оновлення самого додатку з обходом кешу =====
     // Завантажуємо index.html з Cache-Control: no-store, порівнюємо відбиток із попереднім і, якщо файл змінився, перезавантажуємось
