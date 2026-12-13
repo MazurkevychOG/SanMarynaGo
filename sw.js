@@ -55,7 +55,7 @@ self.addEventListener('message', event => {
         const urls = [...new Set((Array.isArray(d.urls) ? d.urls : []).filter(u => {
             try {
                 const x = new URL(u);
-                return (x.protocol === 'https:' || x.protocol === 'http:') && !/\\.(mp4|mov|webm)(?:$|\\?)/i.test(x.href);
+                return (x.protocol === 'https:' || x.protocol === 'http:') && !/\.(mp4|mov|webm)(?:$|\?)/i.test(x.href);
             } catch (e) { return false; }
         }))].slice(0, TILE_LIMIT);
         event.waitUntil((async () => {
