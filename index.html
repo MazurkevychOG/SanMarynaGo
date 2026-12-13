@@ -1440,14 +1440,29 @@
                 min-width: 0;
                 text-align: left;
             }
-            /* Mobile: keep the status icon tight to the right edge of "SanMarynaGO". */
-            .mobile-header .app-status-ic {
-                align-self: flex-end;
-                margin: -5px 0 0 auto;
+            /* Mobile: keep Wi-Fi status on the same line as the user name. */
+            .mobile-header .app-urow {
+                display: flex;
+                align-items: center;
+                justify-content: flex-start;
+                width: 100%;
+                gap: 4px;
+                overflow: hidden;
+            }
+            .mobile-header .app-urow .app-user {
+                flex: 0 1 auto;
+                width: auto;
+                min-width: 0;
+                max-width: calc(100% - 26px);
+            }
+            .mobile-header .app-urow .app-status-ic {
+                align-self: center;
+                flex: 0 0 17px;
+                margin: 0;
                 width: 17px;
                 height: 17px;
             }
-            .mobile-header .app-status-ic svg {
+            .mobile-header .app-urow .app-status-ic svg {
                 width: 12px;
                 height: 12px;
             }
@@ -2541,7 +2556,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     <div class="sticky-top">
         <div class="mobile-header">
         <div class="mh-left"><button type="button" class="btn-profile" onclick="openProfile()" title="Profile" aria-label="Profile"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4.3" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7.2 8-7.2s8 2.8 8 7.2z" fill="currentColor"/></svg><svg class="online-ic" hidden viewBox="0 0 24 24" role="img" aria-label="Online"><title>Internet connection available</title><path d="M2 8.8a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16.2a5 5 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="19.6" r="1.6" fill="currentColor"/></svg><svg class="offline-ic" hidden viewBox="0 0 24 24" role="img" aria-label="Offline"><title>No internet — offline mode</title><path d="M2 8.8a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16.2a5 5 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="19.6" r="1.6" fill="currentColor"/><path d="M3.5 3.5l17 17" stroke="#e74c3c" stroke-width="2.6" stroke-linecap="round"/></svg></button>
-        <div class="app-brand"><span class="mobile-title"><span class="app-pin app-pin-t">📍 </span>SanMarynaGO</span><span class="app-urow"><span class="app-pin app-pin-u">📍</span><span class="app-user" hidden onclick="openProfile()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProfile()}"></span></span><span class="app-status-ic"><svg class="online-status" viewBox="0 0 24 24" aria-label="Online"><path d="M2 8.8a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16.2a5 5 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="19.6" r="1.6" fill="currentColor"/></svg><svg class="offline-status" hidden viewBox="0 0 24 24" aria-label="Offline"><path d="M2 8.8a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16.2a5 5 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="19.6" r="1.6" fill="currentColor"/><path d="M3.5 3.5l17 17" stroke="#e74c3c" stroke-width="2.6" stroke-linecap="round"/></svg></span></div></div>
+        <div class="app-brand"><span class="mobile-title"><span class="app-pin app-pin-t">📍 </span>SanMarynaGO</span><span class="app-urow"><span class="app-pin app-pin-u">📍</span><span class="app-user" hidden onclick="openProfile()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProfile()}"></span><span class="app-status-ic"><svg class="online-status" viewBox="0 0 24 24" aria-label="Online"><path d="M2 8.8a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16.2a5 5 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="19.6" r="1.6" fill="currentColor"/></svg><svg class="offline-status" hidden viewBox="0 0 24 24" aria-label="Offline"><path d="M2 8.8a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16.2a5 5 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="19.6" r="1.6" fill="currentColor"/><path d="M3.5 3.5l17 17" stroke="#e74c3c" stroke-width="2.6" stroke-linecap="round"/></svg></span></div></div>
         <div class="mobile-controls">
             <button type="button" class="spd-sq wait" id="speedoPill" onclick="openSpeedo()" title="Speedometer (GPS)" aria-label="Speedometer: speed unknown"><svg viewBox="0 0 48 48" width="32" height="32" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="22" fill="#fff"/><circle cx="24" cy="24" r="22" fill="none" stroke="#cbd5e0" stroke-width="1"/><path d="M13.75 34.25L10.85 37.15" stroke="#334155" stroke-width="2.2" stroke-linecap="round"/><path d="M8.74 28.09L6.03 28.81" stroke="#334155" stroke-width="1.5" stroke-linecap="round"/><path d="M8.74 19.91L6.03 19.19" stroke="#334155" stroke-width="1.5" stroke-linecap="round"/><path d="M13.75 13.75L10.85 10.85" stroke="#334155" stroke-width="2.2" stroke-linecap="round"/><path d="M19.91 8.74L19.19 6.03" stroke="#334155" stroke-width="1.5" stroke-linecap="round"/><path d="M28.09 8.74L28.81 6.03" stroke="#334155" stroke-width="1.5" stroke-linecap="round"/><path d="M34.25 13.75L37.15 10.85" stroke="#334155" stroke-width="2.2" stroke-linecap="round"/><path d="M39.26 19.91L41.97 19.19" stroke="#334155" stroke-width="1.5" stroke-linecap="round"/><path d="M39.26 28.09L41.97 28.81" stroke="#334155" stroke-width="1.5" stroke-linecap="round"/><path d="M34.25 34.25L37.15 37.15" stroke="#334155" stroke-width="2.2" stroke-linecap="round"/><g id="spdNeedle" style="transform-origin:24px 24px;transform:rotate(-135deg)"><path d="M24 24L24 9.4" stroke="#e74c3c" stroke-width="2.8" stroke-linecap="round"/></g><circle class="hub" cx="24" cy="24" r="7.2" stroke="#1b2430" stroke-width="1.6"/><circle cx="21.6" cy="21.6" r="2" fill="#fff" fill-opacity=".45"/></svg></button>
             <button class="btn-map-open sq-btn" onclick="openMobileMap()" data-tip="Map" aria-label="Map"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg></button>
