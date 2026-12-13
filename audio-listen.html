@@ -51,7 +51,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  const URL='https://krdvrbphkzbkrrahiknq.supabase.co',KEY='sb_publishable_rAEnvsjXJyUfHab4ynL3Wg_CquBYQVj',BUCKET='sanmaryna-audio';
  const db=window.supabase?.createClient(URL,KEY,{auth:{persistSession:false,autoRefreshToken:false}});
  const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- let places=[],points=[],assets=[],map,markers={},activePoint=null,watchId=null,walking=false,walkQueue=[],queuedIds=new Set(),playedIds=new Set(),queueBusy=false,offlinePackages=[],offlineMode=false;
+ let places=[],points=[],assets=[],map,markers={},activePoint=null,watchId=null,walking=false,walkQueue=[],queuedIds=new Set(),insidePointIds=new Set(),queueBusy=false,offlinePackages=[],offlineMode=false,lastGpsPosition=null,activeAutoAudioId=null;
  const OFFLINE_DB='sanmaryna-audio-offline-v1',OFFLINE_STORE='packages';
  function openOfflineDb(){return new Promise((resolve,reject)=>{const q=indexedDB.open(OFFLINE_DB,1);q.onupgradeneeded=()=>{if(!q.result.objectStoreNames.contains(OFFLINE_STORE))q.result.createObjectStore(OFFLINE_STORE,{keyPath:'key'});};q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error||Error('Could not open offline storage'));});}
  async function offlinePut(pkg){const d=await openOfflineDb();try{await new Promise((resolve,reject)=>{const t=d.transaction(OFFLINE_STORE,'readwrite');t.objectStore(OFFLINE_STORE).put(pkg);t.oncomplete=resolve;t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error||Error('Offline save aborted'));});}finally{d.close();}}
@@ -204,18 +204,24 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   const a=Math.sin(dLat/2)**2+Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(dLon/2)**2;
   return 2*R*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
  }
+ function playedStorageKey(pointId,language=$('language').value){return 'sanmaryna-audio-played-v1::'+String(pointId)+'::'+String(language);}
+ function wasAudioPlayed(pointId,audioId){
+  try{const ids=JSON.parse(localStorage.getItem(playedStorageKey(pointId))||'[]');return Array.isArray(ids)&&ids.map(String).includes(String(audioId));}catch(e){return false;}
+ }
+ function markAudioPlayed(pointId,audioId){
+  try{const key=playedStorageKey(pointId),ids=JSON.parse(localStorage.getItem(key)||'[]');const set=new Set(Array.isArray(ids)?ids.map(String):[]);set.add(String(audioId));localStorage.setItem(key,JSON.stringify([...set]));}catch(e){console.warn('Could not save listened-story progress:',e);}
+ }
  function enqueueNearby(lat,lon){
-  const list=currentPoints();
-  list.forEach(point=>{
-   const pid=String(point.id);
-   if(playedIds.has(pid)||queuedIds.has(pid))return;
-   const d=distanceMeters(lat,lon,Number(point.latitude),Number(point.longitude));
-   const radius=Math.max(10,Number(point.trigger_radius_m)||30);
-   if(d>radius)return;
-   const audio=assets.find(a=>a.point_id===point.id&&a.language===$('language').value&&a.audio_type==='short');
-   if(!audio)return;
-   walkQueue.push({pointId:pid,audioId:audio.id});queuedIds.add(pid);
-   updateGpsStatus('Reached: '+point.name+'. Added to audio queue ('+walkQueue.length+').');
+  currentPoints().forEach(point=>{
+   const pid=String(point.id),d=distanceMeters(lat,lon,Number(point.latitude),Number(point.longitude)),radius=Math.max(10,Number(point.trigger_radius_m)||30);
+   if(d>radius){insidePointIds.delete(pid);return;}
+   if(insidePointIds.has(pid))return;
+   insidePointIds.add(pid);
+   const candidates=assets.filter(a=>String(a.point_id)===pid&&a.language===$('language').value&&a.audio_type==='short').sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')));
+   const next=candidates.find(a=>!wasAudioPlayed(pid,a.id)&&!queuedIds.has(String(a.id)));
+   if(!next){updateGpsStatus('All automatic stories at '+point.name+' have been listened to.');return;}
+   walkQueue.push({pointId:pid,audioId:String(next.id)});queuedIds.add(String(next.id));
+   updateGpsStatus('Reached: '+point.name+'. Next unplayed story added to queue ('+walkQueue.length+').');
   });
   processWalkQueue();
  }
@@ -223,15 +229,16 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   const audio=$('player');
   if(queueBusy||!walking||!walkQueue.length||(!audio.paused&&!audio.ended))return;
   queueBusy=true;
-  const next=walkQueue.shift();queuedIds.delete(next.pointId);playedIds.add(next.pointId);
-  await playAsset(next.audioId,true);
+  const next=walkQueue.shift();queuedIds.delete(String(next.audioId));activeAutoAudioId=String(next.audioId);
+  const started=await playAsset(next.audioId,true);
   queueBusy=false;
-  if(audio.paused||audio.ended)processWalkQueue();
+  if(!started){activeAutoAudioId=null;updateGpsStatus('Could not start the next story. It has not been marked as listened to.');}
  }
  function stopWalk(){
-  walking=false;
+  walking=false;activeAutoAudioId=null;
   if(watchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(watchId);watchId=null;}
   $('startWalk').disabled=false;$('startWalk').classList.remove('gps-active');$('stopWalk').disabled=true;
+  walkQueue=[];queuedIds.clear();insidePointIds.clear();lastGpsPosition=null;
   updateGpsStatus('GPS walk is off.');
  }
  function startWalk(){
@@ -239,11 +246,12 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   if(!currentPoints().length){updateGpsStatus('There are no published audio points for this place.');return;}
   if(!assets.some(a=>a.language===$('language').value&&a.audio_type==='short'&&currentPoints().some(p=>p.id===a.point_id))){updateGpsStatus('No short stories are published in this language.');return;}
   if(walking)return;
-  walkQueue=[];queuedIds.clear();playedIds.clear();walking=true;
+  walkQueue=[];queuedIds.clear();insidePointIds.clear();lastGpsPosition=null;walking=true;
   $('startWalk').disabled=true;$('startWalk').classList.add('gps-active');$('stopWalk').disabled=false;
   updateGpsStatus('Requesting GPS permission…');
   watchId=navigator.geolocation.watchPosition(pos=>{
    const {latitude,longitude,accuracy}=pos.coords;
+   lastGpsPosition={latitude,longitude};
    updateGpsStatus('GPS active · accuracy ±'+Math.round(accuracy)+' m · waiting for nearby points.');
    enqueueNearby(latitude,longitude);
   },err=>{
@@ -251,12 +259,19 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    updateGpsStatus(messages[err.code]||'GPS error: '+err.message);stopWalk();
   },{enableHighAccuracy:true,maximumAge:3000,timeout:15000});
  }
- $('player').addEventListener('ended',()=>{if(walking)processWalkQueue();});
+ $('player').addEventListener('ended',()=>{
+  if(activeAutoAudioId){
+   const current=assets.find(a=>String(a.id)===activeAutoAudioId);
+   if(current)markAudioPlayed(current.point_id,current.id);
+   activeAutoAudioId=null;
+  }
+  if(walking&&lastGpsPosition)enqueueNearby(lastGpsPosition.latitude,lastGpsPosition.longitude);
+ });
  $('player').addEventListener('play',()=>{if(walking)updateGpsStatus('Audio is playing · next nearby stories will wait in the queue.');});
  $('startWalk').onclick=startWalk;$('stopWalk').onclick=stopWalk;
  window.addEventListener('pagehide',stopWalk);
  function returnToApp(){if(window.parent!==window){window.parent.postMessage({type:'sanmaryna-close-admin'},location.origin);return;}location.replace('./');}
- $('place').onchange=()=>{if(walking)stopWalk();walkQueue=[];queuedIds.clear();playedIds.clear();if(offlineMode)applyOfflinePackage();else{render();attachOfflineBlobs().then(prepareAudioSources);showOfflineInfo();}};$('language').onchange=()=>{if(walking)stopWalk();walkQueue=[];queuedIds.clear();playedIds.clear();if(offlineMode)applyOfflinePackage();else{render();attachOfflineBlobs();showOfflineInfo();}};$('back').onclick=returnToApp;$('downloadOffline').onclick=downloadOffline;
+ $('place').onchange=()=>{if(walking)stopWalk();walkQueue=[];queuedIds.clear();insidePointIds.clear();lastGpsPosition=null;if(offlineMode)applyOfflinePackage();else{render();attachOfflineBlobs().then(prepareAudioSources);showOfflineInfo();}};$('language').onchange=()=>{if(walking)stopWalk();walkQueue=[];queuedIds.clear();insidePointIds.clear();lastGpsPosition=null;if(offlineMode)applyOfflinePackage();else{render();attachOfflineBlobs();showOfflineInfo();}};$('back').onclick=returnToApp;$('downloadOffline').onclick=downloadOffline;
  try{initMap();}catch(mapError){console.warn('Audio guide map unavailable; continuing without map.',mapError);$('map').innerHTML='<div class="hint" style="padding:12px">Map is unavailable without a network connection. The saved audio points can still be used below.</div>';}
  async function startAudioGuide(){
   let hasLocalPackage=false;
