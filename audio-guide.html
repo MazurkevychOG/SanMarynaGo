@@ -77,7 +77,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    <div><label>Language (BCP-47)</label><input id="language" value="uk" placeholder="uk, en, sq"></div>
    <div><label>Audio type</label><select id="audioType"><option value="short">Short story — automatic</option><option value="full">Full story — manual</option></select></div>
   </div>
-  <label>Audio file</label><input id="audioFile" type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/webm,audio/wav,audio/x-wav,.mp3,.m4a,.aac,.ogg,.webm,.wav">
+  <label>Audio file</label><input id="audioFile" type="file" accept="audio/mpeg,audio/mp4,video/mp4,audio/aac,audio/ogg,audio/webm,audio/wav,audio/x-wav,.mp3,.m4a,.mp4,.aac,.ogg,.webm,.wav">
   <div id="audioFileInfo" class="hint" style="margin-top:6px">No file selected.</div>
   <div class="row" style="margin-top:10px"><button id="uploadAudioBtn">Upload / replace audio</button><button class="secondary" id="refreshAssetsBtn">Refresh audio list</button></div>
   <div id="assetsList" style="margin-top:12px" class="muted">Select a point to view its audio files.</div>
@@ -214,7 +214,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   const formats={
    mp3:{mime:'audio/mpeg',ext:'mp3'},
    m4a:{mime:'audio/mp4',ext:'m4a'},
-   mp4:{mime:'audio/mp4',ext:'mp4'},
+   mp4:{mime:'video/mp4',ext:'mp4'},
    aac:{mime:'audio/aac',ext:'aac'},
    ogg:{mime:'audio/ogg',ext:'ogg'},
    oga:{mime:'audio/ogg',ext:'oga'},
