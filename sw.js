@@ -10,6 +10,7 @@ const APP_CACHE = 'smg-app-v4';        // index.html (the program)
 const DATA_CACHE = 'smg-data-v2';      // data, photos, other files of the site
 const TILE_CACHE = 'smg-tiles-v2';     // map tiles (images of other sites)
 const CDN_CACHE = 'smg-cdn-v2';        // scripts / styles of other sites
+const AUDIO_SHELL_CACHE = 'smg-audio-shell-v1'; // offline audio-listening page
 const TILE_LIMIT = 3000;
 const INDEX_URL = new URL('index.html', self.registration.scope).href;
 
@@ -34,7 +35,7 @@ self.addEventListener('install', event => {
 
 self.addEventListener('activate', event => {
     event.waitUntil((async () => {
-        const keep = [APP_CACHE, DATA_CACHE, TILE_CACHE, CDN_CACHE];
+        const keep = [APP_CACHE, DATA_CACHE, TILE_CACHE, CDN_CACHE, AUDIO_SHELL_CACHE];
         for (const k of await caches.keys()) if (k.startsWith('smg-') && !keep.includes(k)) await caches.delete(k);
         await self.clients.claim();
     })());
@@ -58,6 +59,20 @@ self.addEventListener('message', event => {
 async function trim(cacheName, limit) {
     const c = await caches.open(cacheName), keys = await c.keys();
     for (let i = 0; i < keys.length - limit; i++) await c.delete(keys[i]);
+}
+
+async function audioListenShell(request) {
+    const cache = await caches.open(AUDIO_SHELL_CACHE);
+    const stableUrl = new URL('audio-listen.html', self.registration.scope).href;
+    try {
+        const response = await fetch(request, { cache: 'no-cache' });
+        if (response && response.ok) await cache.put(stableUrl, response.clone());
+        return response;
+    } catch (e) {
+        const saved = await cache.match(stableUrl);
+        if (saved) return saved;
+        return new Response('Audio guide page is not available offline yet. Open it once while online.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    }
 }
 
 async function appShell(request) {
@@ -108,8 +123,9 @@ self.addEventListener('fetch', event => {
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
     if (url.origin === self.location.origin) {
         if (url.pathname.endsWith('/sw.js')) return;
-        // Standalone admin pages must be loaded as their own documents, not replaced by index.html.
-        if (url.pathname.endsWith('/admin.html') || url.pathname.endsWith('/audio-guide.html') || url.pathname.endsWith('/audio-listen.html')) return;
+        // The listener page has its own offline shell; admin pages remain network-only.
+        if (url.pathname.endsWith('/audio-listen.html')) { event.respondWith(audioListenShell(req)); return; }
+        if (url.pathname.endsWith('/admin.html') || url.pathname.endsWith('/audio-guide.html')) return;
         const isIndex = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
         if (isIndex) {
             if (url.searchParams.has('_')) return;          // «is there a new version?» → straight to the network
