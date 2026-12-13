@@ -5121,8 +5121,9 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             clearTimeout(to);
         }
         if (weak !== NET_WEAK) { NET_WEAK = weak; applyNetState(); }
+        if (typeof updateOfflineIcon === 'function') updateOfflineIcon();
     }
-    addEventListener('online', checkNet); addEventListener('offline', () => { NET_WEAK = true; applyNetState(); });
+    addEventListener('online', checkNet); addEventListener('offline', () => { NET_WEAK = true; applyNetState(); if (typeof updateOfflineIcon === 'function') updateOfflineIcon(); });
     if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener('change', checkNet);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkNet(); });
     setTimeout(checkNet, 2500); setInterval(() => { if (document.visibilityState === 'visible') checkNet(); }, 20000);
@@ -7204,12 +7205,12 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     })();
     // ===== Офлайн-режим: значок біля назви, коли немає інтернету =====
     function updateOfflineIcon() {
-        const off = navigator.onLine === false;
+        const off = NET_WEAK || navigator.onLine === false;
         document.querySelectorAll('.offline-ic').forEach(e => { if (off) e.removeAttribute('hidden'); else e.setAttribute('hidden', ''); });   // SVG не має властивості hidden
         document.documentElement.classList.toggle('is-offline', off);
     }
-    window.addEventListener('offline', () => { updateOfflineIcon(); toast('No internet — offline mode'); });
-    window.addEventListener('online', () => { updateOfflineIcon(); toast('Back online'); });
+    window.addEventListener('offline', () => { NET_WEAK = true; updateOfflineIcon(); toast('No internet — offline mode'); });
+    window.addEventListener('online', () => { checkNet(); toast('Checking internet connection…'); });
     updateOfflineIcon();
 
     // ===== Спідометр (GPS) =====
@@ -9108,7 +9109,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     async function init() {
         document.getElementById('placesTable').innerHTML = '<div class="load-msg">Loading places…</div>';
         let cat = null, catErr = null, st = null, sl = null;
-        try { cat = await loadCatalog(); } catch (e) { catErr = e; console.error('Catalog:', e); }
+        // Read the local database first: cached cards must be available even if cloud requests stall.
         try {
             await idbOpen(); st = await idbGet('state'); sl = await idbGet('selection');
             if (st && Array.isArray(st.places)) for (const p of st.places) if (p && p.mediaKey) {          // фото, збережені окремо (запасний режим)
@@ -9118,6 +9119,16 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         }
         catch (err) { console.warn('IndexedDB unavailable, working without browser storage:', err); }
         const localList = st && Array.isArray(st.places) ? st.places : null;
+        // Verify real internet access (not just mobile signal / navigator.onLine) before loading remote catalogs.
+        try { await checkNet(); } catch (e) { NET_WEAK = true; }
+        if (!NET_WEAK) {
+            try { cat = await loadCatalog(); } catch (e) { catErr = e; console.error('Catalog:', e); }
+        } else if (localList) {
+            catErr = new Error('Internet unavailable; using locally saved cards.');
+        } else {
+            try { cat = await loadCatalog(); } catch (e) { catErr = e; console.error('Catalog:', e); }
+        }
+        updateOfflineIcon();
         deletedNames = st && Array.isArray(st.deletedNames) ? st.deletedNames : [];
         typeDefs = st && Array.isArray(st.types) ? st.types : [];
         typesDeleted = st && Array.isArray(st.typesDeleted) ? st.typesDeleted : [];
@@ -9184,19 +9195,29 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         pfFillForm();
         stateReady = true;
         if (_medNew) { try { persistPlaces(true); } catch (e) { } }
-        await refreshDrive();                                   // finish distance data before the single initial sort
+        // Render immediately from IndexedDB and cached road distances. Network routing must never block app startup.
         if (sortMode === 'group') {
             reorderAuto();
         } else if (!localStorage.getItem('mymaps_order_dirty')) {
             const refNow = sortRef();
             if (refNow) { _defaultPending = false; _defaultRef = refNow.slice(); orderByDistance(); }
         }
-        render();                                                // render cards only after their final initial order is ready
+        render();
         syncStickyOffset();
         initFieldClear();
         initMap();
         buildSplashCities();
         window.splashHide && window.splashHide();
+        // Refresh road distances in the background; update ordering only after fresh data arrives.
+        refreshDrive().then(() => {
+            if (!stateReady) return;
+            if (sortMode === 'group') reorderAuto();
+            else if (!localStorage.getItem('mymaps_order_dirty')) {
+                const refNow = sortRef();
+                if (refNow) { _defaultPending = false; _defaultRef = refNow.slice(); orderByDistance(); }
+            }
+            render();
+        }).catch(e => console.warn('Background road-distance refresh:', e));
     }
     // Resolve the cloud session before recording app_open; local app data remains untouched.
     const sbAuthReady = sbAuthInit();
