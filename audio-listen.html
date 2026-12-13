@@ -38,7 +38,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
 <body><main>
 <header><div><h1>🎧 SanMarynaGO Audio Guide</h1><div class="muted">Listen to stories about interesting places</div></div><button class="secondary back-home" id="back" type="button">← Back to home</button></header>
 <div id="status" role="status">Loading published audio guides…</div>
-<section class="panel"><div class="toolbar"><label for="place" style="font-weight:600">Place:</label><select id="place"><option value="">Loading…</option></select><label for="language" style="font-weight:600">Language:</label><select id="language"><option value="uk">Ukrainian</option></select></div><div style="margin-top:10px"><button id="downloadOffline" type="button">⬇ Download for offline</button><span id="offlineInfo" class="hint" style="margin-left:10px" role="status">Download this place and language before going offline.</span></div><p class="hint">Select a point on the map or in the list and play the short or full story. GPS is not required for preview listening.</p>
+<section class="panel"><div class="toolbar"><label for="place" style="font-weight:600">Place:</label><select id="place"><option value="">Loading…</option></select><label for="language" style="font-weight:600">Language:</label><select id="language"><option value="uk">Ukrainian</option></select></div><div id="offlineDownloadRow" style="margin-top:10px"><button id="downloadOffline" type="button">⬇ Download for offline</button><span id="offlineInfo" class="hint" style="margin-left:10px" role="status">Download this place and language before going offline.</span></div><p class="hint">Select a point on the map or in the list and play the short or full story. GPS is not required for preview listening.</p>
 <div class="gps-toolbar"><button id="startWalk" type="button">▶ Start audio walk</button><button id="stopWalk" class="secondary" type="button" disabled>■ Stop</button><span id="gpsStatus" class="hint" role="status">GPS walk is off.</span></div>
 <p class="hint">During an audio walk, short stories start automatically when you reach a published point. Full stories remain manual. If a story is playing, the next one waits in the queue.</p></section>
 <div class="layout"><section class="panel"><h2>Audio points map</h2><div id="map"></div></section><section class="panel"><h2>Published stories</h2><div id="points" class="muted">Loading…</div></section></div>
@@ -62,6 +62,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  function applyOfflinePackage(){const placeId=$('place').value;const matching=offlinePackages.filter(p=>String(p.placeId)===String(placeId));const languages=[...new Set(matching.map(p=>p.language))];const current=$('language').value;$('language').innerHTML=languages.map(l=>'<option value="'+esc(l)+'">'+esc(({uk:'Ukrainian',en:'English',sq:'Shqip'}[l]||l))+'</option>').join('');if(languages.includes(current))$('language').value=current;const pkg=matching.find(p=>p.language===$('language').value)||matching[0];points=pkg?(pkg.points||[]):[];assets=pkg?(pkg.assets||[]).map(a=>({...a,offlineBlob:a.blob,offlineOnly:true})):[];places=pkg?[{id:pkg.placeId,payload:{name:pkg.placeName}}]:[];render();prepareAudioSources();showOfflineInfo();}
  async function loadOfflinePackages(){offlineMode=true;offlinePackages=await offlineGetAll();if(!offlinePackages.length)throw Error('No offline audio packages are saved on this device. Connect to the internet and download a place first.');const unique=[...new Map(offlinePackages.map(p=>[String(p.placeId),p])).values()];$('place').innerHTML=unique.map(p=>'<option value="'+esc(p.placeId)+'">'+esc(p.placeName)+'</option>').join('');$('place').value=unique[0].placeId;applyOfflinePackage();say('Offline mode: using audio saved on this device.');}
 
+ function updateOfflineDownloadVisibility(){const row=$('offlineDownloadRow');if(row)row.style.display=(offlineMode||navigator.onLine===false)?'none':'';}
  const say=(s,bad=false)=>{$('status').textContent=s;$('status').style.background=bad?'#fcebea':'#eaf1f8';$('status').style.color=bad?'#8f2b25':'#24445f';};
  const placeName=p=>p?.payload?.name||p?.payload?.title||p?.id||'Untitled place';
  function initMap(){map=L.map('map').setView([41.1,20.1],8);L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'}).addTo(map);}
@@ -218,11 +219,13 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    await loadOfflinePackages();
    hasLocalPackage=true;
    offlineMode=false;
+   updateOfflineDownloadVisibility();
   }catch(offlineError){
    console.info('No usable saved audio package yet:',offlineError);
    offlineMode=false;
   }
   if(navigator.onLine===false){
+   offlineMode=true;updateOfflineDownloadVisibility();
    if(!hasLocalPackage)say('Offline audio is not saved on this device yet. Connect while online and use Download for offline.',true);
    return;
   }
@@ -233,6 +236,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Audio guide online request timed out.')),5000);})
    ]);
    clearTimeout(timer);
+   offlineMode=false;updateOfflineDownloadVisibility();
    await showOfflineInfo();
   }catch(e){
    clearTimeout(timer);
@@ -241,6 +245,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     try{await loadOfflinePackages();}
     catch(offlineError){say('Could not load online audio or a saved offline package: '+offlineError.message,true);}
    }else{
+    offlineMode=true;updateOfflineDownloadVisibility();
     say('Using audio saved on this device. Cloud connection is unavailable.');
    }
   }
