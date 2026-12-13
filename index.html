@@ -4253,7 +4253,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     // Retry locally saved user cards whenever the cloud session and internet are available.
     let _sbPendingCardSyncRunning = false;
     async function syncPendingCards() {
-        if (_sbPendingCardSyncRunning || !navigator.onLine || !_sbCardAccessUserId || !stateReady) return;
+        if (_sbPendingCardSyncRunning || NET_WEAK || navigator.onLine === false || !_sbCardAccessUserId || !stateReady) return;
         const userId = String(_sbCardAccessUserId);
         const pending = places.filter(p => p && p.dirty && (p.source || 'user') === 'user' &&
             String(p.ownerId || '') === userId);
@@ -4262,7 +4262,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         let saved = 0;
         try {
             for (const p of pending) {
-                if (!navigator.onLine || String(_sbCardAccessUserId || '') !== userId) break;
+                if (NET_WEAK || navigator.onLine === false || String(_sbCardAccessUserId || '') !== userId) break;
                 try {
                     await sbSaveCardToCloud({
                         ...p,
@@ -4736,7 +4736,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         try {
             // Offline permissions cannot be freshly verified against Supabase.
             // Fail closed: browsing remains available, but edit/delete controls stay hidden.
-            if (!p || navigator.onLine === false) return false;
+            if (!p || NET_WEAK || navigator.onLine === false) return false;
             if (_sbCardIsAdmin && _sbCardAccessUserId) return true;
             if (!_sbCardAccessUserId || !p.ownerId) return false;
             return String(p.ownerId) === String(_sbCardAccessUserId);
@@ -5145,7 +5145,11 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     let NET_WEAK = navigator.onLine === false;
     function isOfflineRoute() { return NET_WEAK; }
     function applyNetState() {
-        document.querySelectorAll('a[data-off]').forEach(a => { a.style.display = NET_WEAK ? '' : 'none'; });   // 📴 видно лише при слабкому інтернеті
+        document.querySelectorAll('a[data-off]').forEach(a => { a.style.display = NET_WEAK ? '' : 'none'; });   // visible when internet is weak or unavailable
+        // A mobile data signal without internet follows the same offline path as airplane mode.
+        if (NET_WEAK) {
+            document.querySelectorAll('.swipe-actions').forEach(el => { el.style.display = 'none'; el.setAttribute('aria-hidden', 'true'); });
+        } else if (stateReady) { render(); }
     }
     async function checkNet() {
         let weak = navigator.onLine === false;
@@ -5160,7 +5164,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         if (weak !== NET_WEAK) { NET_WEAK = weak; applyNetState(); }
         if (typeof updateOfflineIcon === 'function') updateOfflineIcon();
     }
-    addEventListener('online', checkNet); addEventListener('offline', () => { NET_WEAK = true; applyNetState(); if (typeof updateOfflineIcon === 'function') updateOfflineIcon(); });
+    addEventListener('online', async () => { await checkNet(); }); addEventListener('offline', () => { NET_WEAK = true; applyNetState(); if (typeof updateOfflineIcon === 'function') updateOfflineIcon(); });
     if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener('change', checkNet);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkNet(); });
     setTimeout(checkNet, 2500); setInterval(() => { if (document.visibilityState === 'visible') checkNet(); }, 20000);
@@ -5582,7 +5586,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     function markDataApplied() { try { localStorage.setItem('cat_applied_hash', computeCatHash()); localStorage.setItem('cat_applied_ids', JSON.stringify([...catalogIds])); } catch (e) { } setDataUpdate(false); }
     async function checkAppUpdate(manual) {
         if (APP_AUTO_UPDATE_DISABLED) return false;                 // вимкнено: ні перевірки версії, ні перезавантаження
-        if (!manual && navigator.onLine === false) return false;
+        if (!manual && (NET_WEAK || navigator.onLine === false)) return false;
         _lastAppCheck = Date.now();
         try {
             const base = location.href.split('#')[0].split('?')[0];
@@ -8789,7 +8793,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         const typesModal = document.getElementById('typesModal');
         if (typesModal && typesModal.classList.contains('open')) renderTypesModal();
         // Card permissions/session are now resolved; retry any offline-created cards.
-        if (stateReady && navigator.onLine) setTimeout(syncPendingCards, 300);
+        if (stateReady && !NET_WEAK && navigator.onLine) setTimeout(syncPendingCards, 300);
     }
     // ===== Supabase activity logging with an IndexedDB offline queue =====
     // • Events are queued only when a cloud account is signed in; the user_id is fixed at the moment of the event, so a guest's events are never
@@ -8928,7 +8932,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             if (length < 2) return;
             window._sbMapSearchTimer = setTimeout(() => sbActivityLog('search_used', { query_length: length, search_type: 'map' }), 1200);
         });
-        window.addEventListener('online', () => { sbLoadSdkLater(); sbFlushActivityQueue(); });
+        window.addEventListener('online', async () => { await checkNet(); if (!NET_WEAK) { sbLoadSdkLater(); sbFlushActivityQueue(); } });
         document.addEventListener('visibilitychange', () => { if (!document.hidden) sbFlushActivityQueue(); });
     }
     // The SDK did not load (the first visit without internet): load it once the network is back, create the client ONCE and start the auth.
@@ -8945,7 +8949,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         return false;
     }
     function sbLoadSdkLater() {
-        if (window.SANMARYNA_SUPABASE || window.supabase || _sbSdkLoading || !navigator.onLine) return;
+        if (window.SANMARYNA_SUPABASE || window.supabase || _sbSdkLoading || NET_WEAK || !navigator.onLine) return;
         _sbSdkLoading = true;
         const s = document.createElement('script');
         s.src = SB_SDK_URL;
