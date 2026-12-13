@@ -2,13 +2,20 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('theme')==='dark'?'dark':'light';}catch(e){document.documentElement.dataset.theme='light';}</script>
 <title>SanMarynaGO — Audio Guide</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
-:root{color-scheme:light;--bg:#f3f5f7;--panel:#fff;--ink:#17212b;--muted:#687583;--line:#dfe5eb;--blue:#2878c7}
+:root{color-scheme:light;--bg:#f8f9fa;--panel:#fff;--ink:#17212b;--muted:#687583;--line:#dfe5eb;--blue:#2878c7}
+html[data-theme="dark"]{color-scheme:dark;--bg:#252d3a;--panel:#1e2530;--ink:#e2e8f0;--muted:#aeb9ca;--line:#465068;--blue:#4285f4}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+html[data-theme="dark"] button,html[data-theme="dark"] select{background:#29333d;color:#e2e8f0;border-color:#465068}
+html[data-theme="dark"] button{background:var(--blue);border-color:var(--blue);color:#fff}
+html[data-theme="dark"] button.secondary{background:#29333d;color:#e2e8f0}
+html[data-theme="dark"] .point{background:#232b38;border-color:#465068}
+html[data-theme="dark"] #status{background:#293746;color:#c5d9ef}
 main{max-width:1100px;margin:auto;padding:18px 12px 44px}h1{font-size:24px;margin:0}h2{font-size:18px;margin:0 0 10px}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
@@ -204,19 +211,23 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  $('place').onchange=()=>{if(walking)stopWalk();walkQueue=[];queuedIds.clear();playedIds.clear();if(offlineMode)applyOfflinePackage();else{render();attachOfflineBlobs().then(prepareAudioSources);showOfflineInfo();}};$('language').onchange=()=>{if(walking)stopWalk();walkQueue=[];queuedIds.clear();playedIds.clear();if(offlineMode)applyOfflinePackage();else{render();attachOfflineBlobs();showOfflineInfo();}};$('back').onclick=returnToApp;$('downloadOffline').onclick=downloadOffline;
  try{initMap();}catch(mapError){console.warn('Audio guide map unavailable; continuing without map.',mapError);$('map').innerHTML='<div class="hint" style="padding:12px">Map is unavailable without a network connection. The saved audio points can still be used below.</div>';}
  async function startAudioGuide(){
-  const useOffline=async reason=>{
-   console.warn('Using saved audio package:',reason);
-   try{await loadOfflinePackages();}
-   catch(offlineError){
-    console.error(offlineError);
-    say('Could not load online audio or a saved offline package: '+offlineError.message,true);
-   }
-  };
-  // Prefer the saved package immediately when the browser reports offline.
-  if(navigator.onLine===false){await useOffline('Browser reports no connection.');return;}
+  let hasLocalPackage=false;
+  // Always open saved audio first. A mobile connection can report "online" even
+  // when there is no working internet; do not make the listener wait for Supabase.
+  try{
+   await loadOfflinePackages();
+   hasLocalPackage=true;
+   offlineMode=false;
+  }catch(offlineError){
+   console.info('No usable saved audio package yet:',offlineError);
+   offlineMode=false;
+  }
+  if(navigator.onLine===false){
+   if(!hasLocalPackage)say('Offline audio is not saved on this device yet. Connect while online and use Download for offline.',true);
+   return;
+  }
   let timer;
   try{
-   // A mobile connection may be technically "online" but have no usable internet.
    await Promise.race([
     load(),
     new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Audio guide online request timed out.')),5000);})
@@ -225,7 +236,13 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    await showOfflineInfo();
   }catch(e){
    clearTimeout(timer);
-   await useOffline(e);
+   console.warn('Cloud audio unavailable; keeping any saved offline package.',e);
+   if(!hasLocalPackage){
+    try{await loadOfflinePackages();}
+    catch(offlineError){say('Could not load online audio or a saved offline package: '+offlineError.message,true);}
+   }else{
+    say('Using audio saved on this device. Cloud connection is unavailable.');
+   }
   }
 }
 startAudioGuide();
