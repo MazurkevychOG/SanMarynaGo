@@ -10,7 +10,7 @@ const APP_CACHE = 'smg-app-v4';        // index.html (the program)
 const DATA_CACHE = 'smg-data-v2';      // data, photos, other files of the site
 const TILE_CACHE = 'smg-tiles-v2';     // map tiles (images of other sites)
 const CDN_CACHE = 'smg-cdn-v2';        // scripts / styles of other sites
-const AUDIO_SHELL_CACHE = 'smg-audio-shell-v1'; // offline audio-listening page
+const AUDIO_SHELL_CACHE = 'smg-audio-shell-v2'; // offline audio-listening page; refreshed shell
 const TILE_LIMIT = 3000;
 const INDEX_URL = new URL('index.html', self.registration.scope).href;
 
@@ -65,7 +65,8 @@ async function audioListenShell(request) {
     const cache = await caches.open(AUDIO_SHELL_CACHE);
     const stableUrl = new URL('audio-listen.html', self.registration.scope).href;
     try {
-        const response = await fetch(request, { cache: 'no-cache' });
+        const freshUrl = stableUrl + '?_smg_audio=' + Date.now();
+        const response = await fetch(new Request(freshUrl, { cache: 'no-store' }));
         if (response && response.ok) await cache.put(stableUrl, response.clone());
         return response;
     } catch (e) {
