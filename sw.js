@@ -14,18 +14,25 @@ const AUDIO_SHELL_CACHE = 'smg-audio-shell-v2'; // offline audio-listening page;
 const TILE_LIMIT = 3000;
 const INDEX_URL = new URL('index.html', self.registration.scope).href;
 
+async function fetchWithTimeout(request, ms = 2500) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ms);
+    try { return await fetch(request, { signal: controller.signal }); }
+    finally { clearTimeout(timer); }
+}
+
 self.addEventListener('install', event => {
     event.waitUntil((async () => {
         const c = await caches.open(APP_CACHE);
         // Always seed a new app cache from a uniquely versioned network request.
         // This prevents an older cached index.html from surviving a code update.
         try {
-            const fresh = await fetch(new Request(INDEX_URL + '?sw_install=' + Date.now(), { cache: 'no-store' }));
+            const fresh = await fetchWithTimeout(new Request(INDEX_URL + '?sw_install=' + Date.now(), { cache: 'no-store' }));
             if (fresh && fresh.ok) await c.put(INDEX_URL, fresh);
         } catch (e) { }
         if (!(await c.match(INDEX_URL))) {
             try {
-                const fallback = await fetch(new Request(INDEX_URL, { cache: 'reload' }));
+                const fallback = await fetchWithTimeout(new Request(INDEX_URL, { cache: 'reload' }));
                 if (fallback && fallback.ok) await c.put(INDEX_URL, fallback);
             } catch (e) { }
         }
@@ -82,7 +89,7 @@ async function appShell(request) {
     // Save the fresh response under the stable URL so it is available offline.
     try {
         const freshUrl = INDEX_URL + '?_=' + Date.now();
-        const r = await fetch(new Request(freshUrl, { cache: 'no-store' }));
+        const r = await fetchWithTimeout(new Request(freshUrl, { cache: 'no-store' }));
         if (r && r.ok) {
             await c.put(INDEX_URL, r.clone());
             return r;
