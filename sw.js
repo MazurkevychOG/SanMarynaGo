@@ -140,8 +140,13 @@ async function staleWhileRevalidate(request, cacheName, limit) {
     const c = await caches.open(cacheName);
     const hit = await c.match(request);
     const net = fetchWithTimeout(request, 5000).then(r => {
-        if (r && (r.ok || r.type === 'opaque')) { c.put(request, r.clone()); if (limit) trim(cacheName, limit); }
-        return r;
+        // Never replace a usable cached image with an HTTP error page from a weak/unstable connection.
+        if (r && (r.ok || r.type === 'opaque')) {
+            c.put(request, r.clone());
+            if (limit) trim(cacheName, limit);
+            return r;
+        }
+        return null;
     }).catch(() => null);
     return hit || (await net) || new Response('', { status: 504 });
 }
