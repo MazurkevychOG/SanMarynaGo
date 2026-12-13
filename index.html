@@ -5587,6 +5587,20 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     function openSettings() { closeCtx(); document.body.classList.add('settings-open'); refreshSettingsCommit(); }
     function closeSettings() { document.body.classList.remove('settings-open'); }
 
+    // Automatically pre-cache every catalog photo and thumbnail for airplane-mode use.
+    function precachePlaceImages() {
+        try {
+            const urls = [...new Set(places.flatMap(p => (p.media || []).flatMap(m => {
+                if (!m || typeof m !== 'object' || String(m.type || '').startsWith('video/')) return [];
+                return [m.thumb, m.data].filter(u => typeof u === 'string' && /^https?:\\/\\//i.test(u));
+            })))];
+            if (!urls.length || !('serviceWorker' in navigator)) return;
+            const send = worker => { if (worker) worker.postMessage({ type: 'cache-images', urls }); };
+            if (navigator.serviceWorker.controller) send(navigator.serviceWorker.controller);
+            else navigator.serviceWorker.ready.then(reg => send(reg.active)).catch(() => {});
+        } catch (e) { console.warn('Image precache skipped:', e); }
+    }
+
     // Explicitly save every remote card photo and thumbnail for offline use.
     let _photoOfflineBusy = false;
     async function downloadPhotosForOffline() {
@@ -9334,6 +9348,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             if (refNow) { _defaultPending = false; _defaultRef = refNow.slice(); orderByDistance(); }
         }
         render();
+        // Start photo caching after the first render; it must not delay app startup.
+        setTimeout(precachePlaceImages, 1500);
         syncStickyOffset();
         initFieldClear();
         initMap();
