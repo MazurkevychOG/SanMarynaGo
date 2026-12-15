@@ -54,6 +54,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   <h3>Listening points</h3>
   <div class="row"><button class="secondary" id="newPointBtn" type="button">＋ New audio point</button><button class="secondary" id="refreshPointsBtn" type="button">Refresh list</button></div>
   <div id="pointsList" class="muted" style="margin-top:10px">Select a parent place card first.</div>
+  <div id="pointEditor" class="hidden">
+  <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="secondary" id="closeEditorBtn" type="button">Close point editor</button></div>
   <div class="divider" style="height:1px;background:var(--line);margin:16px 0"></div>
   <h3>GPS location</h3>
   <p class="hint">Click the map to set the coordinates. You can drag the marker. The parent card coordinates will not change.</p>
@@ -88,6 +90,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    <button id="saveAllBtn" type="button" disabled>Save audio point and recordings</button>
    <button class="secondary" id="clearPointBtn" type="button">Clear form</button>
    <button class="danger" id="deletePointBtn" type="button" disabled>Delete point and audio</button>
+  </div>
   </div>
  </section>
 </section>
@@ -145,7 +148,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   const {data:role,error:re}=await adminCheck();
   if(re||!role){say('Access denied: administrator role could not be confirmed.','error');return;}
   $('workspace').classList.remove('hidden');say('Administrator access confirmed.','ok');
-  await loadPlaces(); initMap();
+  await loadPlaces();
  }
  async function loadPlaces(){
   const {data,error}=await client.from('sanmaryna_places').select('id,payload').order('id');
@@ -188,6 +191,14 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)throw Error('Set valid GPS coordinates on the map.');
   return {latitude:lat,longitude:lng};
  }
+ function showPointEditor(){
+  $('pointEditor').classList.remove('hidden');
+  if(!map)initMap();
+  requestAnimationFrame(()=>{refreshMapLayout();});
+ }
+ function hidePointEditor(){
+  $('pointEditor').classList.add('hidden');
+ }
  async function loadPlace(){
   const id=$('placeSelect').value;if(!id)throw Error('Select a parent place card first.');
   activePlace=places.find(p=>String(p.id)===id);if(!activePlace)throw Error('Place card not found.');
@@ -195,8 +206,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   if(error)throw error;
   $('guideEnabled').checked=data?!!data.enabled:true;$('minAccuracy').value=data?.min_accuracy_m??30;
   const parentCoords=coordsOf(activePlace);
-  if(parentCoords){map.setView(parentCoords,15);if(!selectedPoint)setCoords(parentCoords[0],parentCoords[1],false);}
-  else if(!selectedPoint){map.setView([41.1,20.1],8);clearForm(false);}
+  if(parentCoords){if(map)map.setView(parentCoords,15);if(!selectedPoint){$('latitude').value=String(parentCoords[0]);$('longitude').value=String(parentCoords[1]);}}
+  else if(!selectedPoint){if(map)map.setView([41.1,20.1],8);clearForm(false);}
   await loadPoints();setFormBaseline();
  }
  async function loadPoints(){
@@ -214,10 +225,11 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   $('latitude').value='';$('longitude').value='';
   if(clearMap&&marker){map.removeLayer(marker);marker=null;}
   $('assetsList').textContent='Select a saved point to view its audio files.';
-  $('deletePointBtn').disabled=true;renderPoints();setFormBaseline();
+  $('deletePointBtn').disabled=true;renderPoints();hidePointEditor();setFormBaseline();
  }
  function newPoint(){
   if(!activePlace){say('Select a parent place card first.','error');return;}
+  showPointEditor();
   // Preserve the position explicitly selected on the map before opening a new point form.
   const lat=$('latitude').value, lng=$('longitude').value;
   const hasPickedCoords=lat!==''&&lng!==''&&Number.isFinite(Number(lat))&&Number.isFinite(Number(lng));
@@ -235,6 +247,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   say(picked?'The selected map coordinates have been saved. Enter a name for the new audio point.':'Enter a name and coordinates for the new audio point.');
  }
  async function selectPoint(id){
+  showPointEditor();
   const p=points.find(x=>String(x.id)===String(id));if(!p)return;
   selectedPoint=p.id;$('pointId').value=p.id;$('pointName').value=p.name;$('description').value=p.description||'';
   $('radius').value=p.trigger_radius_m;$('pointEnabled').checked=!!p.enabled;
@@ -377,7 +390,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  $('backBtn').onclick=returnToApp;$('loadPlaceBtn').onclick=()=>run(loadPlace);
  $('newPointBtn').onclick=newPoint;$('refreshPointsBtn').onclick=()=>run(loadPoints);
  $('saveAllBtn').onclick=()=>run(saveAll);
- $('clearPointBtn').onclick=()=>clearForm();$('deletePointBtn').onclick=()=>run(deletePoint);
+ $('clearPointBtn').onclick=()=>{clearForm();hidePointEditor();};$('closeEditorBtn').onclick=hidePointEditor;$('deletePointBtn').onclick=()=>run(deletePoint);
  const updateFileInfo=(inputId,infoId,label)=>{const files=[...$(inputId).files];$(infoId).textContent=files.length?'Selected '+files.length+' file(s): '+files.map(f=>f.name+' ('+(f.size/1048576).toFixed(2)+' MiB)').join('; '):label;};
  $('shortAudioFile').onchange=()=>updateFileInfo('shortAudioFile','shortAudioInfo','No new short recordings selected. Existing recordings will be kept.');
  $('fullAudioFile').onchange=()=>updateFileInfo('fullAudioFile','fullAudioInfo','No new full recording selected. Existing recording will be kept.');
