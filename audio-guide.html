@@ -252,18 +252,22 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   try{
    if(!activePlace){const id=$('placeSelect').value;activePlace=places.find(p=>String(p.id)===id)||null;}
    if(!activePlace)throw Error('Select a parent place card first.');
-   const name=$('pointName').value.trim();if(!name)throw Error('Enter an audio point name.');
-   const c=currentCoords(),radius=Number($('radius').value);
-   if(!Number.isInteger(radius)||radius<10||radius>500)throw Error('Radius must be between 10 and 500 m.');
    const accuracy=Number($('minAccuracy').value);
    if(!Number.isInteger(accuracy)||accuracy<5||accuracy>200)throw Error('GPS accuracy must be between 5 and 200 m.');
    const language=$('language').value.trim();
-   if(!/^[a-z]{2,3}(-[A-Z]{2})?$/.test(language))throw Error('Language must use the format uk, en, or sq.');
    const files=[...Array.from($('shortAudioFile').files||[]).map(file=>({type:'short',file})),...Array.from($('fullAudioFile').files||[]).map(file=>({type:'full',file}))];
    for(const x of files){if(x.file.size>52428800)throw Error('File '+x.file.name+' exceeds the 50 MiB limit.');audioFormat(x.file);}
    say('Saving audio guide settings…');
    const {error:settingsError}=await client.from('audio_guide_place_settings').upsert({place_id:String(activePlace.id),enabled:$('guideEnabled').checked,min_accuracy_m:accuracy,updated_at:new Date().toISOString()},{onConflict:'place_id'});
    if(settingsError)throw settingsError;
+   if(!pointDetailsChanged()&&!files.length){
+    setFormBaseline();
+    say('Saved successfully. Audio guide publication settings have been saved.','ok');
+    return;
+   }
+   const name=$('pointName').value.trim();if(!name)throw Error('Enter an audio point name.');
+   const c=currentCoords(),radius=Number($('radius').value);
+   if(!Number.isInteger(radius)||radius<10||radius>500)throw Error('Radius must be between 10 and 500 m.');
    const payload={place_id:String(activePlace.id),name,description:$('description').value.trim()||null,...c,trigger_radius_m:radius,enabled:$('pointEnabled').checked,updated_at:new Date().toISOString()};
    let q;
    if(selectedPoint)q=await client.from('audio_guide_points').update(payload).eq('id',selectedPoint).select('id').single();
