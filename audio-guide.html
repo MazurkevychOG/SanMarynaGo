@@ -45,14 +45,14 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  <section class="panel">
   <h2>Audio point — one form</h2>
   <label>Parent place card</label>
-  <div class="row"><div style="flex:1;min-width:240px"><select id="placeSelect"><option value="">Loading place cards…</option></select></div><button class="secondary" id="loadPlaceBtn" type="button">Load points</button></div>
+  <div class="row"><div style="flex:1;min-width:240px"><select id="placeSelect"><option value="">Loading place cards…</option></select></div></div>
   <div class="fieldgrid">
    <div><label class="inline"><input type="checkbox" id="guideEnabled"> Publish audio guide for this place</label></div>
    <div><label>Minimum GPS accuracy, m</label><input id="minAccuracy" type="number" min="5" max="200" value="30"></div>
   </div>
   <div class="divider" style="height:1px;background:var(--line);margin:16px 0"></div>
   <h3>Listening points</h3>
-  <div class="row"><button class="secondary" id="newPointBtn" type="button">＋ New audio point</button><button class="secondary" id="refreshPointsBtn" type="button">Refresh list</button></div>
+  <div class="row"><button class="secondary" id="newPointBtn" type="button" disabled>＋ Create point</button><button class="secondary" id="refreshPointsBtn" type="button">Refresh list</button></div>
   <div id="pointsList" class="muted" style="margin-top:10px">Select a parent place card first.</div>
   <div id="pointEditor" class="hidden">
   <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="secondary" id="closeEditorBtn" type="button">Close point editor</button></div>
@@ -155,6 +155,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   if(error)throw error;
   places=data||[];
   $('placeSelect').innerHTML='<option value="">Select a parent place card…</option>'+places.map(p=>'<option value="'+esc(p.id)+'">'+esc(placeName(p))+' — '+esc(p.id)+'</option>').join('');
+  $('newPointBtn').disabled=!$('placeSelect').value;
  }
  function initMap(){
   if(map||!window.L)return;
@@ -387,14 +388,14 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   }
   updateActionState();
  });
- $('backBtn').onclick=returnToApp;$('loadPlaceBtn').onclick=()=>run(loadPlace);
+ $('backBtn').onclick=returnToApp;
  $('newPointBtn').onclick=newPoint;$('refreshPointsBtn').onclick=()=>run(loadPoints);
  $('saveAllBtn').onclick=()=>run(saveAll);
  $('clearPointBtn').onclick=()=>{clearForm();hidePointEditor();};$('closeEditorBtn').onclick=hidePointEditor;$('deletePointBtn').onclick=()=>run(deletePoint);
  const updateFileInfo=(inputId,infoId,label)=>{const files=[...$(inputId).files];$(infoId).textContent=files.length?'Selected '+files.length+' file(s): '+files.map(f=>f.name+' ('+(f.size/1048576).toFixed(2)+' MiB)').join('; '):label;};
  $('shortAudioFile').onchange=()=>updateFileInfo('shortAudioFile','shortAudioInfo','No new short recordings selected. Existing recordings will be kept.');
  $('fullAudioFile').onchange=()=>updateFileInfo('fullAudioFile','fullAudioInfo','No new full recording selected. Existing recording will be kept.');
- $('placeSelect').onchange=()=>{activePlace=null;selectedPoint=null;clearForm();if($('placeSelect').value)run(async()=>{await loadPlace();setFormBaseline();});else setFormBaseline();};
+ $('placeSelect').onchange=()=>{activePlace=null;selectedPoint=null;$('newPointBtn').disabled=!$('placeSelect').value;clearForm();if($('placeSelect').value)run(async()=>{await loadPlace();setFormBaseline();});else setFormBaseline();};
  init().catch(e=>say(e.message||'Could not initialize the page.','error'));
 })();
 </script>
