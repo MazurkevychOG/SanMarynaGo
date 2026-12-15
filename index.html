@@ -527,12 +527,35 @@
         .stamp-wrap img { display: block; width: min(100%, 220px); height: auto; pointer-events: none; -webkit-touch-callout: none; transition: transform .16s ease-out, filter .16s ease-out; }
         .stamp-wrap .stamp-hit { position: absolute; left: 50%; top: calc(50% + 2px); width: min(100%, 220px); height: auto; transform: translate(-50%, -50%) scale(1.2); transform-origin: center center; pointer-events: none; z-index: 1; }
         @media (min-width: 701px) {
-    .input-grid { grid-template-columns: 1fr 1fr; grid-template-areas: "name desc" "coords heart" "country heart" "url heart" "types heart" "files heart" "media media"; align-items: start; }
-        .input-grid > :nth-child(1) { grid-area: name; } .input-grid > :nth-child(2) { grid-area: coords; }
-        .input-grid > :nth-child(3) { grid-area: desc; } .input-grid > :nth-child(4) { grid-area: url; }
-        .input-grid > :nth-child(5) { grid-area: country; } .input-grid > :nth-child(6) { grid-area: types; }
-        .input-grid > :nth-child(7) { grid-area: files; } .input-grid > :nth-child(8) { grid-area: media; } .input-grid > :nth-child(9) { grid-area: heart; align-self: center; }
-        .stamp-wrap img { width: min(100%, 240px); }
+            body.form-open .form-container {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) 240px;
+                align-content: start;
+                align-items: start;
+                column-gap: 18px;
+            }
+            body.form-open .input-grid {
+                grid-column: 1 / -1;
+                grid-template-columns: minmax(0, 1fr) 240px;
+                grid-template-areas: "name heart" "coords heart" "url heart" "country heart" "types heart" "files heart" "desc heart" "media media";
+                align-items: start;
+            }
+            .input-grid > :nth-child(1) { grid-area: name; }
+            .input-grid > :nth-child(2) { grid-area: coords; }
+            .input-grid > :nth-child(3) { grid-area: desc; }
+            .input-grid > :nth-child(4) { grid-area: url; }
+            .input-grid > :nth-child(5) { grid-area: country; }
+            .input-grid > :nth-child(6) { grid-area: types; }
+            .input-grid > :nth-child(7) { grid-area: files; }
+            .input-grid > :nth-child(8) { grid-area: media; }
+            .input-grid > :nth-child(9) { grid-area: heart; align-self: start; }
+            body.form-open #editFormActions {
+                grid-column: 2;
+                justify-content: flex-end !important;
+                align-self: start;
+                margin: 0 0 12px !important;
+            }
+            .stamp-wrap img { width: min(100%, 240px); }
         }
         .c-drag .num { font-weight: 700; font-size: 17px; color: #a0aec0; padding: 8px 0; line-height: 1.1; }
         @media (max-width: 700px) { .c-drag .num { font-size: 15px; } }
