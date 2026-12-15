@@ -529,14 +529,14 @@
         @media (min-width: 701px) {
             body.form-open .form-container {
                 display: grid;
-                grid-template-columns: minmax(0, 1fr) 240px;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
                 align-content: start;
                 align-items: start;
                 column-gap: 18px;
             }
             body.form-open .input-grid {
                 grid-column: 1 / -1;
-                grid-template-columns: minmax(0, 1fr) 240px;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
                 grid-template-areas: "name heart" "coords heart" "url heart" "country heart" "types heart" "files heart" "desc heart" "media heart";
                 align-items: start;
             }
@@ -555,7 +555,7 @@
                 align-self: start;
                 margin: 0 0 12px !important;
             }
-            .stamp-wrap img { width: min(100%, 240px); }
+            .stamp-wrap img { width: min(100%, 100%); }
         }
         .c-drag .num { font-weight: 700; font-size: 17px; color: #a0aec0; padding: 8px 0; line-height: 1.1; }
         @media (max-width: 700px) { .c-drag .num { font-size: 15px; } }
