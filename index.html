@@ -2872,7 +2872,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
                 if (!_warned) {
                     _warned = true;
                     const hint = await storageHint();
-                    alert('Could not save changes in this browser (' + ((err && err.name) || 'error') + (err && err.message ? ': ' + err.message : '') + ').' + hint + ' Please check available browser storage.');
+                    toast('Could not save changes in this browser (' + ((err && err.name) || 'error') + (err && err.message ? ': ' + err.message : '') + ').' + hint + ' Please check available browser storage.');
                 }
             }
         };
@@ -3811,18 +3811,18 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
                     currentEditMedia.push({ type, data, ...(await thumbExtra(type, data)) });
                 } else if (f.type.startsWith('video/')) {
                     if (f.size > MAX_BYTES) {
-                        alert('Video "' + f.name + '" over 5 MB — cannot compress in browser, skipped.');
+                        toast('Video "' + f.name + '" over 5 MB — cannot compress in browser, skipped.');
                         continue;
                     }
                     currentEditMedia.push({ type: f.type, data: await readFileAsDataURL(f) });
                 } else {
-                    alert('File "' + f.name + '" has unsupported type.');
+                    toast('File "' + f.name + '" has unsupported type.');
                     continue;
                 }
                 renderMediaEdit();
             } catch (err) {
                 console.error('File add error:', err);
-                alert('Could not add file: ' + (f.name || '') + ' (' + err.message + '). If HEIC is unreadable, export the photo as JPEG.');
+                toast('Could not add file: ' + (f.name || '') + ' (' + err.message + '). If HEIC is unreadable, export the photo as JPEG.');
             }
         }
     }
@@ -4048,8 +4048,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     function validateForm() {
         const name = document.getElementById('placeName').value.trim();
         const coords = document.getElementById('placeCoords').value.trim();
-        if (!name || !coords) { alert('Enter name and coordinates'); return false; }
-        if (!parseCoords(coords)) { alert('Coordinates: 41.047, 19.496 — or Plus Code (e.g. 8FGXPFC9+GX or PFC9+GX9, Fier)'); return false; }
+        if (!name || !coords) { toast('Enter name and coordinates'); return false; }
+        if (!parseCoords(coords)) { toast('Coordinates: 41.047, 19.496 — or Plus Code (e.g. 8FGXPFC9+GX or PFC9+GX9, Fier)'); return false; }
         return true;
     }
     // Нове місце ставимо поряд зі схожим за територією: спершу те саме місто/район (за назвою найближчого
@@ -4972,11 +4972,11 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
                     if (decodedBytes(data) > MAX_BYTES || !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(type)) { data = await shrinkImage(data, MAX_BYTES); type = 'image/jpeg'; }
                     cvMediaEdit.push({ type, data, ...(await thumbExtra(type, data)) });
                 } else if (f.type.startsWith('video/')) {
-                    if (f.size > MAX_BYTES) { alert('Video "' + f.name + '" over 5 MB — cannot compress in browser, skipped.'); continue; }
+                    if (f.size > MAX_BYTES) { toast('Video "' + f.name + '" over 5 MB — cannot compress in browser, skipped.'); continue; }
                     cvMediaEdit.push({ type: f.type, data: await readFileAsDataURL(f) });
-                } else { alert('File "' + f.name + '" has unsupported type.'); continue; }
+                } else { toast('File "' + f.name + '" has unsupported type.'); continue; }
                 cvMedia = cvMediaEdit.length - 1; renderCardView();
-            } catch (err) { console.error('File add error:', err); alert('Could not add file: ' + (f.name || '') + ' (' + err.message + ').'); }
+            } catch (err) { console.error('File add error:', err); toast('Could not add file: ' + (f.name || '') + ' (' + err.message + ').'); }
         }
     }
     function cvStep(d) { const p = places.find(x => x.id === cvId); if (!p || !p.media || p.media.length < 2) return; cvMedia = (cvMedia + d + p.media.length) % p.media.length; renderCardView(); }
@@ -5432,7 +5432,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             el.dataset.tip = links.length > 1 ? 'Route too long for one link — opens part 1' : 'Route';
             el.onclick = (e) => {
                 e.preventDefault();
-                if (href === '#') { alert('Tick places for the route first'); return; }
+                if (href === '#') { toast('Tick places for the route first'); return; }
                 routeButtonAction();                 // одразу Google Maps (вікно вибору збережено — див. ROUTE_CHOOSER_ENABLED)
             };
         });
@@ -5526,7 +5526,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         try {
             let cat;
             try { cat = await loadCatalog(); }
-            catch (err) { console.error('Update:', err); alert('Could not load catalog from GitHub: ' + err.message); return; }
+            catch (err) { console.error('Update:', err); toast('Could not load catalog from GitHub: ' + err.message); return; }
             recomputeDeleted();                                   // що ви видалили локально — рахуємо за СТАРИМ каталогом
             const key = n => String(n || '').trim().toLowerCase();
             let added = 0, enriched = 0, merged = 0, released = 0;
