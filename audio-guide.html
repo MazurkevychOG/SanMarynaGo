@@ -21,7 +21,7 @@ html[data-theme="dark"] #status{background:#263247;color:#d7e5f8}html[data-theme
 main{max-width:1180px;margin:auto;padding:22px 14px 50px}h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:0 0 12px}h3{font-size:16px;margin:0 0 8px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}.muted{color:var(--muted)}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
 input,select,textarea,button{font:inherit;border:1px solid var(--line);border-radius:9px;padding:10px 11px;background:#fff;color:#17212b;max-width:100%}
-input,select,textarea{width:100%}button{background:var(--blue);color:#fff;border-color:var(--blue);cursor:pointer;width:auto}button.secondary{background:#fff;color:var(--ink);border-color:var(--line)}button.danger{background:var(--red);border-color:var(--red)}button:disabled{opacity:.55;cursor:wait}
+input,select,textarea{width:100%}button{background:var(--blue);color:#fff;border-color:var(--blue);cursor:pointer;width:auto}button.secondary{background:#fff;color:var(--ink);border-color:var(--line)}button.danger{background:var(--red);border-color:var(--red)}button:disabled{opacity:.45;cursor:not-allowed;filter:saturate(.55)}
 label{display:block;font-weight:600;font-size:13px;margin:9px 0 5px}.grid{display:grid;grid-template-columns: minmax(250px, .8fr) minmax(0,1.4fr);gap:14px}.fieldgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.hidden{display:none!important}
 #map{height:390px;border:1px solid var(--line);border-radius:12px;z-index:1}.point{border:1px solid var(--line);border-radius:10px;padding:11px;margin:8px 0}.point.active{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}.point strong{display:block}.point small{color:var(--muted)}
 .asset{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;border-top:1px solid var(--line);padding:10px 0}.asset:first-child{border-top:0}
@@ -83,8 +83,9 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   <div class="audio-upload-row"><label for="fullAudioFile">Full story — manual</label><input id="fullAudioFile" type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/webm,audio/wav,audio/x-wav,.mp3,.m4a,.mp4,.aac,.ogg,.webm,.wav"></div>
   <div id="fullAudioInfo" class="hint">No new full recording selected. Existing recording will be kept.</div>
   <div id="assetsList" style="margin-top:12px" class="muted">Select a point to view its saved recordings.</div>
-  <div class="row" style="margin-top:18px">
-   <button id="saveAllBtn" type="button">Save audio point and recordings</button>
+  <div id="actionHint" class="hint" style="margin-top:14px">Select a point or make a change to enable the available actions.</div>
+  <div class="row" style="margin-top:8px">
+   <button id="saveAllBtn" type="button" disabled>Save audio point and recordings</button>
    <button class="secondary" id="clearPointBtn" type="button">Clear form</button>
    <button class="danger" id="deletePointBtn" type="button" disabled>Delete point and audio</button>
   </div>
@@ -97,8 +98,28 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  const KEY='sb_publishable_rAEnvsjXJyUfHab4ynL3Wg_CquBYQVj';
  const BUCKET='sanmaryna-audio', $=id=>document.getElementById(id);
  const client=window.supabase?.createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
- let user=null, places=[], points=[], assets=[], selectedPoint=null, map=null, marker=null, activePlace=null;
+ let user=null, places=[], points=[], assets=[], selectedPoint=null, map=null, marker=null, activePlace=null, formBaseline=null;
  const say=(m,type='')=>{$('status').textContent=m;$('status').className=type;};
+ function formState(){
+  return JSON.stringify({
+   place:$('placeSelect').value,guide:$('guideEnabled').checked,accuracy:$('minAccuracy').value,
+   lat:$('latitude').value,lng:$('longitude').value,name:$('pointName').value,
+   description:$('description').value,radius:$('radius').value,enabled:$('pointEnabled').checked,
+   language:$('language').value,
+   short:[...($('shortAudioFile').files||[])].map(f=>[f.name,f.size,f.lastModified]),
+   full:[...($('fullAudioFile').files||[])].map(f=>[f.name,f.size,f.lastModified])
+  });
+ }
+ function updateActionState(){
+  const changed=formBaseline!==null&&formState()!==formBaseline;
+  $('saveAllBtn').disabled=!changed;
+  $('deletePointBtn').disabled=!selectedPoint;
+  const hint=$('actionHint');
+  if(hint)hint.textContent=selectedPoint
+   ?(changed?'Changes detected. Saving is available.':'No changes made. Edit any field to enable saving.')
+   :(changed?'Changes detected. Saving is available.':'No changes made. Select a point to enable deletion, or edit a field to enable saving.');
+ }
+ function setFormBaseline(){formBaseline=formState();updateActionState();}
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const placeName=p=>p?.payload?.name||p?.payload?.title||p?.id||'Untitled place';
  const coordsOf=p=>{
@@ -153,6 +174,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    marker.off('dragend').on('dragend',e=>{const p=e.target.getLatLng();setCoords(p.lat,p.lng,false);});
    if(pan)map.setView(ll,Math.max(map.getZoom(),16));
   }
+  updateActionState();
  }
  function currentCoords(){
   const lat=Number($('latitude').value),lng=Number($('longitude').value);
@@ -176,16 +198,16 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   if(error)throw error;points=data||[];renderPoints();
  }
  function renderPoints(){
-  $('pointsList').innerHTML=points.length?points.map(p=>'<div class="point'+(String(p.id)===String(selectedPoint)?' active':'')+'"><div class="row" style="justify-content:space-between"><strong>'+esc(p.name)+'</strong><span class="hint">'+(p.enabled?'Enabled':'Disabled')+'</span></div><small>'+Number(p.latitude).toFixed(5)+', '+Number(p.longitude).toFixed(5)+' · radius '+p.trigger_radius_m+' m</small><div class="row" style="margin-top:7px"><button class="secondary" data-edit="'+esc(p.id)+'">Edit</button><button class="danger" data-delete-point="'+esc(p.id)+'">Delete point + audio</button></div></div>').join(''):'No audio points yet. Click “New audio point” to add one.';
+  $('pointsList').innerHTML=points.length?points.map(p=>'<div class="point'+(String(p.id)===String(selectedPoint)?' active':'')+'"><div class="row" style="justify-content:space-between"><strong>'+esc(p.name)+'</strong><span class="hint">'+(p.enabled?'Enabled':'Disabled')+'</span></div><small>'+Number(p.latitude).toFixed(5)+', '+Number(p.longitude).toFixed(5)+' · radius '+p.trigger_radius_m+' m</small><div class="row" style="margin-top:7px"><button class="secondary" data-edit="'+esc(p.id)+'">Edit</button><button class="danger" data-edit="'+esc(p.id)+'">Select point</button></div></div>').join(''):'No audio points yet. Click “New audio point” to add one.';
   $('pointsList').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>selectPoint(b.dataset.edit));
-  $('pointsList').querySelectorAll('[data-delete-point]').forEach(b=>b.onclick=()=>run(()=>deletePoint(b.dataset.deletePoint)));
+ 
  }
  function clearForm(clearMap=true){
   selectedPoint=null;$('pointId').value='';$('pointName').value='';$('description').value='';$('radius').value=30;$('pointEnabled').checked=false;
   $('latitude').value='';$('longitude').value='';
   if(clearMap&&marker){map.removeLayer(marker);marker=null;}
   $('assetsList').textContent='Select a saved point to view its audio files.';
-  $('deletePointBtn').disabled=true;renderPoints();
+  $('deletePointBtn').disabled=true;renderPoints();setFormBaseline();
  }
  function newPoint(){
   if(!activePlace){say('Select a parent place card first.','error');return;}
@@ -201,6 +223,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    if(c)setCoords(c[0],c[1],false);
   }
   $('deletePointBtn').disabled=true;
+  setFormBaseline();
   $('pointName').focus();
   say(picked?'The selected map coordinates have been saved. Enter a name for the new audio point.':'Enter a name and coordinates for the new audio point.');
  }
@@ -208,7 +231,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   const p=points.find(x=>String(x.id)===String(id));if(!p)return;
   selectedPoint=p.id;$('pointId').value=p.id;$('pointName').value=p.name;$('description').value=p.description||'';
   $('radius').value=p.trigger_radius_m;$('pointEnabled').checked=!!p.enabled;
-  $('deletePointBtn').disabled=false;renderPoints();
+  $('deletePointBtn').disabled=false;renderPoints();setFormBaseline();
   // Update GPS immediately. Audio metadata loading must never block map rendering.
   $('latitude').value=String(p.latitude);$('longitude').value=String(p.longitude);
   $('map').scrollIntoView({behavior:'smooth',block:'start'});
@@ -269,13 +292,13 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    $('shortAudioFile').value='';$('fullAudioFile').value='';
    $('shortAudioInfo').textContent='You can select several short recordings at once. Existing recordings will be kept.';
    $('fullAudioInfo').textContent='No new full recording selected. Existing recording will be kept.';
-   await loadPoints();await loadAssets();
+   await loadPoints();await loadAssets();setFormBaseline();
    say(files.length?'Audio point and selected recordings saved together.':'Audio point saved. Existing recordings were kept.','ok');
   }catch(e){
    console.error(e);
    say((pointWasSaved?'Point/settings were saved, but a later step failed: ':'')+(e?.message||'Could not save audio point.'),'error');
    throw e;
-  }finally{button.disabled=false;}
+  }finally{updateActionState();}
  }
  function audioFormat(file){
   const ext=String(file.name.split('.').pop()||'').toLowerCase();
@@ -325,6 +348,10 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  }
  async function run(fn){try{await fn();}catch(e){console.error(e);say(e?.message||'An error occurred.','error');}}
  function returnToApp(){if(window.parent!==window){window.parent.postMessage({type:'sanmaryna-close-admin'},location.origin);return;}location.replace('./');}
+ ['placeSelect','guideEnabled','minAccuracy','latitude','longitude','pointName','description','radius','pointEnabled','language','shortAudioFile','fullAudioFile'].forEach(id=>{
+  const el=$(id);if(!el)return;
+  el.addEventListener('input',updateActionState);el.addEventListener('change',updateActionState);
+ });
  $('backBtn').onclick=returnToApp;$('loadPlaceBtn').onclick=()=>run(loadPlace);
  $('newPointBtn').onclick=newPoint;$('refreshPointsBtn').onclick=()=>run(loadPoints);
  $('saveAllBtn').onclick=()=>run(saveAll);
@@ -332,7 +359,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  const updateFileInfo=(inputId,infoId,label)=>{const files=[...$(inputId).files];$(infoId).textContent=files.length?'Selected '+files.length+' file(s): '+files.map(f=>f.name+' ('+(f.size/1048576).toFixed(2)+' MiB)').join('; '):label;};
  $('shortAudioFile').onchange=()=>updateFileInfo('shortAudioFile','shortAudioInfo','No new short recordings selected. Existing recordings will be kept.');
  $('fullAudioFile').onchange=()=>updateFileInfo('fullAudioFile','fullAudioInfo','No new full recording selected. Existing recording will be kept.');
- $('placeSelect').onchange=()=>{activePlace=null;selectedPoint=null;clearForm();if($('placeSelect').value)run(loadPlace);};
+ $('placeSelect').onchange=()=>{activePlace=null;selectedPoint=null;clearForm();if($('placeSelect').value)run(async()=>{await loadPlace();setFormBaseline();});else setFormBaseline();};
  init().catch(e=>say(e.message||'Could not initialize the page.','error'));
 })();
 </script>
