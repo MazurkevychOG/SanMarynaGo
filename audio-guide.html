@@ -120,6 +120,13 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    :(changed?'Changes detected. Saving is available.':'No changes made. Select a point to enable deletion, or edit a field to enable saving.');
  }
  function setFormBaseline(){formBaseline=formState();updateActionState();}
+ function pointDetailsChanged(){
+  if(formBaseline===null)return true;
+  let before;
+  try{before=JSON.parse(formBaseline);}catch(e){return true;}
+  const now=JSON.parse(formState());
+  return ['lat','lng','name','description','radius','enabled','language'].some(key=>before[key]!==now[key]);
+ }
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const placeName=p=>p?.payload?.name||p?.payload?.title||p?.id||'Untitled place';
  const coordsOf=p=>{
@@ -356,6 +363,16 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  ['placeSelect','guideEnabled','minAccuracy','latitude','longitude','pointName','description','radius','pointEnabled','language','shortAudioFile','fullAudioFile'].forEach(id=>{
   const el=$(id);if(!el)return;
   el.addEventListener('input',updateActionState);el.addEventListener('change',updateActionState);
+ });
+ // Place-level publication cannot be changed until a parent card is selected.
+ $('guideEnabled').addEventListener('change',()=>{
+  if(!$('placeSelect').value||!activePlace){
+   $('guideEnabled').checked=false;
+   updateActionState();
+   say('Please select a card first.','error');
+   return;
+  }
+  updateActionState();
  });
  $('backBtn').onclick=returnToApp;$('loadPlaceBtn').onclick=()=>run(loadPlace);
  $('newPointBtn').onclick=newPoint;$('refreshPointsBtn').onclick=()=>run(loadPoints);
