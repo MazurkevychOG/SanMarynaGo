@@ -525,7 +525,8 @@
         /* ===== Серце-штамп (як було), номер без крапок, утримання для перетягування ===== */
         .stamp-wrap { grid-column: 1 / -1; position: relative; display: flex; justify-content: center; padding: 6px 0 2px; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
         .stamp-wrap img { display: block; width: min(50%, 110px); height: auto; pointer-events: none; -webkit-touch-callout: none; transform-origin: center center; }
-        .stamp-wrap img.stamp-press { animation: stampPressPop 480ms ease-out both; }
+        .stamp-wrap img.stamp-press, .stamp-wrap canvas.stamp-press { animation: stampPressPop 480ms ease-out both; }
+        .stamp-wrap .stamp-layer { position: absolute; pointer-events: none; object-fit: fill; transform-origin: center center; }
         @keyframes stampPressPop { 0%, 100% { transform: scale(1); } 35% { transform: scale(1.1); } }
         
         @media (min-width: 701px) {
@@ -4666,16 +4667,55 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         }
         pressBusy = true;
         const sourceImg = document.getElementById('stampImg');
-        sourceImg.classList.remove('stamp-press');
-        void sourceImg.offsetWidth;
-        sourceImg.classList.add('stamp-press');
+        // Розділяємо зображення на два шари: неактивний відбиток залишається нерухомим,
+        // анімується лише кольорова частина, на яку натиснули.
+        let baseLayer = null, activeLayer = null;
+        loadStampData();
+        if (stampData && sourceImg && sourceImg.naturalWidth) {
+            const { w, h, d } = stampData;
+            const baseCanvas = document.createElement('canvas');
+            const activeCanvas = document.createElement('canvas');
+            baseCanvas.width = activeCanvas.width = w;
+            baseCanvas.height = activeCanvas.height = h;
+            const baseCtx = baseCanvas.getContext('2d');
+            const activeCtx = activeCanvas.getContext('2d');
+            const basePixels = new ImageData(new Uint8ClampedArray(d), w, h);
+            const activePixels = new ImageData(new Uint8ClampedArray(d), w, h);
+            for (let i = 0; i < d.length; i += 4) {
+                const isGreen = d[i + 3] >= 60 && d[i + 1] > d[i] + 12;
+                const isRed = d[i + 3] >= 60 && d[i] > d[i + 1] + 12;
+                const selected = zone === 'green' ? isGreen : isRed;
+                if (selected) { basePixels.data[i + 3] = 0; }
+                else { activePixels.data[i + 3] = 0; }
+            }
+            baseCtx.putImageData(basePixels, 0, 0);
+            activeCtx.putImageData(activePixels, 0, 0);
+            const wrapRect = wrap.getBoundingClientRect();
+            const imgRect = sourceImg.getBoundingClientRect();
+            [baseCanvas, activeCanvas].forEach(canvas => {
+                canvas.className = 'stamp-layer';
+                canvas.style.left = (imgRect.left - wrapRect.left) + 'px';
+                canvas.style.top = (imgRect.top - wrapRect.top) + 'px';
+                canvas.style.width = imgRect.width + 'px';
+                canvas.style.height = imgRect.height + 'px';
+                wrap.appendChild(canvas);
+            });
+            baseLayer = baseCanvas;
+            activeLayer = activeCanvas;
+            sourceImg.style.visibility = 'hidden';
+            void activeLayer.offsetWidth;
+            activeLayer.classList.add('stamp-press');
+        }
         setTimeout(async () => {
             let near, country;
             if (nearP) {
                 const g = await Promise.race([nearP, new Promise(r => setTimeout(() => r(null), 700))]);
                 if (g) { near = g.near; country = g.country || undefined; }
             }
-            pressBusy = false; sourceImg.classList.remove('stamp-press');
+            pressBusy = false;
+            if (baseLayer) baseLayer.remove();
+            if (activeLayer) activeLayer.remove();
+            sourceImg.style.visibility = '';
             if (zone === 'green') handleSave({ silent: true, near, country }); else cancelEdit();
         }, PRESS_HOLD);
     }
