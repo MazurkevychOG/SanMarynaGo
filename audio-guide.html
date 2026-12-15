@@ -233,7 +233,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   $('radius').value=p.trigger_radius_m;$('pointEnabled').checked=!!p.enabled;
   $('deletePointBtn').disabled=false;renderPoints();
   // Update GPS immediately. Audio metadata loading must never block map rendering.
-  $('latitude').value=String(p.latitude);$('longitude').value=String(p.longitude);
+  $('latitude').value=String(p.latitude);$('longitude').value=String(p.longitude);setFormBaseline();
   $('map').scrollIntoView({behavior:'smooth',block:'start'});
   const showMap=()=>{
    if(!map){initMap();}
