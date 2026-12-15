@@ -293,7 +293,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    $('shortAudioInfo').textContent='You can select several short recordings at once. Existing recordings will be kept.';
    $('fullAudioInfo').textContent='No new full recording selected. Existing recording will be kept.';
    await loadPoints();await loadAssets();setFormBaseline();
-   say(files.length?'Audio point and selected recordings saved together.':'Audio point saved. Existing recordings were kept.','ok');
+   button.disabled=true;
+   say(files.length?'Saved successfully. Audio point and recordings have been saved.':'Saved successfully. Audio point has been saved. Existing recordings were kept.','ok');
   }catch(e){
    console.error(e);
    say((pointWasSaved?'Point/settings were saved, but a later step failed: ':'')+(e?.message||'Could not save audio point.'),'error');
