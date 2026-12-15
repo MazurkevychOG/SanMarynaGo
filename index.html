@@ -9565,6 +9565,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   function closeAdminOverlay(){
     overlay.style.display='none';overlay.setAttribute('aria-hidden','true');
     frame.src='about:blank';
+    // Refresh published audio-guide state after returning from management.
+    // This updates both the place cards and existing map markers without reloading the app.
+    if(typeof loadAudioGuideMarkerIds==='function'){
+      Promise.resolve().then(()=>loadAudioGuideMarkerIds()).catch(err=>console.warn('Audio guide marker refresh failed:',err));
+    }
   }
   function openAdminOverlay(url,label){
     try{if(typeof closeSettings==='function')closeSettings();}catch(e){}
