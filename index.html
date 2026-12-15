@@ -9287,7 +9287,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         }
         render();
         // Start photo caching after the first render; it must not delay app startup.
-        setTimeout(precachePlaceImages, 1500);
+        setTimeout(precachePlaceImages, 10000);
         syncStickyOffset();
         initFieldClear();
         initMap();
