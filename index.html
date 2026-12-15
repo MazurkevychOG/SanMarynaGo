@@ -6170,7 +6170,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     const normText = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     function searchQuery() { const i = document.getElementById('searchInput'); return i ? i.value : ''; }
     function matchIdx() {                                    // індекси видимих карток: пошук (від 3 символів) і/або фільтр; null — обмежень немає
-        const q = normText(searchQuery()).trim(), hasQ = q.length >= 2, hasF = filterActive() || selectedOnlyFilter;
+        const q = normText(searchQuery()).trim(), hasQ = q.length >= 2, hasF = filterActive() || selectedOnlyFilter || audioGuideOnlyFilter;
         if (!hasQ && !hasF) return null;
         const ref = filterActive() ? filterRef() : null, out = [];
         const numQ = (q.match(/^#?0*(\d+)$/) || [])[1];      // «12», «012» або «#12» — номер картки
@@ -6178,6 +6178,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             if (hasQ && numQ !== undefined) { if (!(Number(numQ) === i + 1 || normText(p.name).includes(q))) return; }
             else if (hasQ && !normText(p.name + ' ' + (p.near || '') + ' ' + (p.desc || '') + ' ' + (p.types || []).map(id => (typeById(id) || {}).name || '').join(' ') + ' ' + (p.country || '')).includes(q)) return;
             if (selectedOnlyFilter && !p.selected) return;
+            if (audioGuideOnlyFilter && !p.hasAudioGuide) return;
             if (filterActive() && !passFilter(p, ref)) return;
             out.push(i);
         });
@@ -6188,6 +6189,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         // Clear every filter automatically so the full card list becomes visible again.
         if (flt.types.includes('__none__') && !places.some(p => !(p.types || []).length)) {
             selectedOnlyFilter = false;
+            audioGuideOnlyFilter = false;
             flt = { countries: [], types: [], tMin: '', tMax: '', dMin: '', dMax: '' };
             saveFilter();
             const modal = document.getElementById('filterModal');
@@ -7884,6 +7886,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             const c = parseCoords(p.coords);
             if (!c) return;
             if (selectedOnlyFilter && !p.selected) return;                         // selected-route-only view
+            if (audioGuideOnlyFilter && !p.hasAudioGuide) return;
+            if (audioGuideOnlyFilter && !p.hasAudioGuide) return;
             if (hasF && !p.selected && !passFilter(p, fRef)) return;                  // filtered out (the card numbers stay the same)
             const icon = markerIcon(p, i, sz);
             const mk = L.marker(c, { icon, keyboard: false, zIndexOffset: p.selected ? 500 : 0 });
@@ -8205,6 +8209,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     // ===== Фільтр: країна, час у дорозі, відстань, тип місця =====
     const FLT_KEY = 'mymaps_filter';
     let selectedOnlyFilter = false;                  // temporary view: show only places selected for the route
+    let audioGuideOnlyFilter = false;                 // temporary view: show only places with audio guide points
     let flt = { countries: [], types: [], tMin: '', tMax: '', dMin: '', dMax: '' };
     try { const o = JSON.parse(localStorage.getItem(FLT_KEY) || '{}'); if (o && typeof o === 'object') flt = { ...flt, ...o, countries: Array.isArray(o.countries) ? o.countries : [], types: Array.isArray(o.types) ? o.types : [] }; } catch (e) { }
     function saveFilter() { try { localStorage.setItem(FLT_KEY, JSON.stringify(flt)); } catch (e) { } try { updateMapMarkers(); } catch (e) { } }
@@ -8622,13 +8627,22 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     function renderSortChips() {
         const box = document.getElementById('fltSort');
         if (!box) return;
-        box.innerHTML = [['group', WHEEL_SVG + ' By group & distance'], ['manual', '📏 Distance']].map(([v, l]) => `<button type="button" class="tchip${sortMode === v ? ' on' : ''}" data-sort="${v}">${l}</button>`).join('') +
-            `<button type="button" class="tchip selected-only-chip${selectedOnlyFilter ? ' on' : ''}" id="selectedOnlyChip" title="Show only places selected for the route" aria-label="Show only places selected for the route"><span class="c-chk sort-footprint"><input type="checkbox" checked disabled tabindex="-1" aria-hidden="true"></span></button>`;
+        box.innerHTML = [['group', WHEEL_SVG + ' By group'], ['manual', '📏 Distance']].map(([v, l]) => `<button type="button" class="tchip${sortMode === v ? ' on' : ''}" data-sort="${v}">${l}</button>`).join('') +
+            `<button type="button" class="tchip selected-only-chip${selectedOnlyFilter ? ' on' : ''}" id="selectedOnlyChip" title="Show only places selected for the route" aria-label="Show only places selected for the route"><span class="c-chk sort-footprint"><input type="checkbox" checked disabled tabindex="-1" aria-hidden="true"></span></button>` +
+            `<button type="button" class="tchip audio-guide-filter-chip${audioGuideOnlyFilter ? ' on' : ''}" id="audioGuideOnlyChip" title="Show only places with audio guide points" aria-label="Show only places with audio guide points">𝄞</button>`;
         box.querySelectorAll('button[data-sort]').forEach(b => { b.onclick = () => setSortMode(b.dataset.sort); });
         const selectedChip = document.getElementById('selectedOnlyChip');
         if (selectedChip) selectedChip.onclick = () => {
             selectedOnlyFilter = !selectedOnlyFilter;
             selectedChip.classList.toggle('on', selectedOnlyFilter);
+            applySearch();
+            updateFilterInfo();
+            try { updateMapMarkers(); } catch (e) { }
+        };
+        const audioChip = document.getElementById('audioGuideOnlyChip');
+        if (audioChip) audioChip.onclick = () => {
+            audioGuideOnlyFilter = !audioGuideOnlyFilter;
+            audioChip.classList.toggle('on', audioGuideOnlyFilter);
             applySearch();
             updateFilterInfo();
             try { updateMapMarkers(); } catch (e) { }
