@@ -524,8 +524,10 @@
 
         /* ===== Серце-штамп (як було), номер без крапок, утримання для перетягування ===== */
         .stamp-wrap { grid-column: 1 / -1; position: relative; display: flex; justify-content: center; padding: 6px 0 2px; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
-        .stamp-wrap img { display: block; width: min(100%, 220px); height: auto; pointer-events: none; -webkit-touch-callout: none; transition: transform .16s ease-out, filter .16s ease-out; }
-        .stamp-wrap .stamp-hit { position: absolute; left: 50%; top: calc(50% + 2px); width: min(100%, 220px); height: auto; transform: translate(-50%, -50%) scale(1.2); transform-origin: center center; pointer-events: none; z-index: 1; }
+        .stamp-wrap img { display: block; width: min(50%, 110px); height: auto; pointer-events: none; -webkit-touch-callout: none; transform-origin: center center; }
+        .stamp-wrap img.stamp-press { animation: stampPressPop 480ms ease-out both; }
+        @keyframes stampPressPop { 0%, 100% { transform: scale(1); } 35% { transform: scale(1.1); } }
+        
         @media (min-width: 701px) {
             body.form-open .form-container {
                 display: grid;
@@ -555,7 +557,7 @@
                 align-self: start;
                 margin: 0 0 12px !important;
             }
-            .stamp-wrap img { width: min(100%, 100%); }
+            .stamp-wrap img { width: min(50%, 220px); }
         }
         .c-drag .num { font-weight: 700; font-size: 17px; color: #a0aec0; padding: 8px 0; line-height: 1.1; }
         @media (max-width: 700px) { .c-drag .num { font-size: 15px; } }
@@ -817,7 +819,7 @@
             .app-brand-desk, .header-top { display: none; }                 /* у формі картки на телефоні заголовки не потрібні — місце для сердець */
             .sidebar { max-height: 93dvh; }                                  /* панель форми майже на весь екран */
             .stamp-wrap { padding: 2px 0 0; }
-            .stamp-wrap img { width: min(100%, 220px, 27dvh); }              /* серця зменшуються на низьких екранах, щоб поміститись */
+            .stamp-wrap img { width: min(50%, 110px, 27dvh); }
             .sidebar-inner { gap: 6px; padding-bottom: 12px; }
             .tchip { padding: 5px 10px; font-size: 13px; }
             .form-container { gap: 6px; }
@@ -4664,37 +4666,16 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         }
         pressBusy = true;
         const sourceImg = document.getElementById('stampImg');
-        loadStampData();
-        const hitCanvas = document.createElement('canvas');
-        hitCanvas.width = stampData ? stampData.w : sourceImg.naturalWidth;
-        hitCanvas.height = stampData ? stampData.h : sourceImg.naturalHeight;
-        const hitCtx = hitCanvas.getContext('2d');
-        if (stampData) {
-            const pixels = new Uint8ClampedArray(stampData.d.length);
-            for (let p = 0; p < stampData.d.length; p += 4) {
-                const isGreen = stampData.d[p + 1] > stampData.d[p] + 12;
-                const isRed = stampData.d[p] > stampData.d[p + 1] + 12;
-                if ((zone === 'green' && isGreen) || (zone === 'red' && isRed)) {
-                    pixels[p] = stampData.d[p]; pixels[p + 1] = stampData.d[p + 1];
-                    pixels[p + 2] = stampData.d[p + 2]; pixels[p + 3] = stampData.d[p + 3];
-                }
-            }
-            hitCtx.putImageData(new ImageData(pixels, hitCanvas.width, hitCanvas.height), 0, 0);
-        } else {
-            hitCtx.drawImage(sourceImg, 0, 0, hitCanvas.width, hitCanvas.height);
-        }
-        const hitImg = document.createElement('img');
-        hitImg.className = 'stamp-hit';
-        hitImg.alt = '';
-        hitImg.src = hitCanvas.toDataURL('image/png');
-        wrap.appendChild(hitImg);
+        sourceImg.classList.remove('stamp-press');
+        void sourceImg.offsetWidth;
+        sourceImg.classList.add('stamp-press');
         setTimeout(async () => {
             let near, country;
             if (nearP) {
                 const g = await Promise.race([nearP, new Promise(r => setTimeout(() => r(null), 700))]);
                 if (g) { near = g.near; country = g.country || undefined; }
             }
-            pressBusy = false; hitImg.remove();
+            pressBusy = false; sourceImg.classList.remove('stamp-press');
             if (zone === 'green') handleSave({ silent: true, near, country }); else cancelEdit();
         }, PRESS_HOLD);
     }
