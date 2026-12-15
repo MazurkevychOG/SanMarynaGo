@@ -9527,27 +9527,65 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
  const setButton=(on,disabled=false)=>buttons().forEach(b=>{b.setAttribute('aria-pressed',String(on));b.title=on?'Stop automatic audio guide':'Start automatic audio guide';b.setAttribute('aria-label',b.title);b.disabled=disabled;});
  const notify=msg=>{if(typeof window.toast==='function')window.toast(msg);else console.info('[Audio guide]',msg);};
  const dist=(a,b,c,d)=>{const r=x=>x*Math.PI/180,R=6371000,dl=r(c-a),dn=r(d-b),q=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2;return 2*R*Math.atan2(Math.sqrt(q),Math.sqrt(1-q));};
- async function loadData(){
-  if(!db)throw Error('Cloud database is not connected.');
-  const s=await db.from('audio_guide_place_settings').select('place_id').eq('enabled',true);if(s.error)throw s.error;
-  const ids=[...new Set((s.data||[]).map(x=>String(x.place_id)))];if(!ids.length)throw Error('No published audio guides.');
-  const p=await db.from('audio_guide_points').select('id,place_id,name,latitude,longitude,trigger_radius_m,enabled').in('place_id',ids).eq('enabled',true);
-  if(p.error)throw p.error;
-  const valid=(p.data||[]).filter(x=>Number.isFinite(Number(x.latitude))&&Number.isFinite(Number(x.longitude)));
-  if(!valid.length)throw Error('No published GPS audio points with coordinates.');
-  const ids2=valid.map(x=>x.id);
-  const a=await db.from('audio_guide_content').select('id,point_id,language,audio_type,storage_path,duration_seconds').in('point_id',ids2).eq('enabled',true).eq('audio_type','short');
-  if(a.error)throw a.error;
-  points=valid;assets=a.data||[];
-  if(!assets.length)throw Error('No published short audio stories.');
- }
- function processQueue(){
+ async function loadOfflineData(){
+   const packages=await new Promise((resolve,reject)=>{
+    const request=indexedDB.open('sanmaryna-audio-offline-v1',1);
+    request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('packages'))request.result.createObjectStore('packages',{keyPath:'key'});};
+    request.onsuccess=()=>{const d=request.result;try{const q=d.transaction('packages','readonly').objectStore('packages').getAll();q.onsuccess=()=>{d.close();resolve(q.result||[]);};q.onerror=()=>{d.close();reject(q.error||Error('Could not read offline audio'));};}catch(e){d.close();reject(e);}};
+    request.onerror=()=>reject(request.error||Error('Could not open offline audio storage'));
+   });
+   const pointMap=new Map(),localAssets=[];
+   packages.forEach(pkg=>{
+    (pkg.points||[]).forEach(p=>{if(Number.isFinite(Number(p.latitude))&&Number.isFinite(Number(p.longitude)))pointMap.set(String(p.id),p);});
+    (pkg.assets||[]).forEach(a=>{if(a.audio_type==='short'&&a.blob)localAssets.push({...a,offlineBlob:a.blob,offlineOnly:true});});
+   });
+   points=[...pointMap.values()];assets=localAssets;
+   if(!points.length||!assets.length)throw Error('No offline GPS audio points and short stories are saved on this device.');
+   console.info('[Audio guide] Using locally saved offline audio:',points.length,'points,',assets.length,'stories.');
+  }
+  async function loadData(){
+   let timer;
+   try{
+    if(!db)throw Error('Cloud database is not connected.');
+    const cloudLoad=(async()=>{
+     const s=await db.from('audio_guide_place_settings').select('place_id').eq('enabled',true);if(s.error)throw s.error;
+     const ids=[...new Set((s.data||[]).map(x=>String(x.place_id)))];if(!ids.length)throw Error('No published audio guides.');
+     const p=await db.from('audio_guide_points').select('id,place_id,name,latitude,longitude,trigger_radius_m,enabled').in('place_id',ids).eq('enabled',true);
+     if(p.error)throw p.error;
+     const valid=(p.data||[]).filter(x=>Number.isFinite(Number(x.latitude))&&Number.isFinite(Number(x.longitude)));
+     if(!valid.length)throw Error('No published GPS audio points with coordinates.');
+     const ids2=valid.map(x=>x.id);
+     const a=await db.from('audio_guide_content').select('id,point_id,language,audio_type,storage_path,duration_seconds').in('point_id',ids2).eq('enabled',true).eq('audio_type','short');
+     if(a.error)throw a.error;
+     if(!(a.data||[]).length)throw Error('No published short audio stories.');
+     points=valid;assets=a.data;
+    })();
+    await Promise.race([cloudLoad,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Cloud audio request timed out.')),5000);})]);
+    clearTimeout(timer);
+   }catch(cloudError){
+    clearTimeout(timer);
+    console.warn('[Audio guide] Cloud unavailable; trying offline audio:',cloudError);
+    await loadOfflineData();
+   }
+  }
+  async function offlineAudioUrl(asset){
+   if(asset.playbackUrl)return asset.playbackUrl;
+   const blob=asset.offlineBlob||asset.blob;
+   if(!blob)throw Error('No saved offline audio file is available.');
+   if(window.URL&&typeof window.URL.createObjectURL==='function')asset.playbackUrl=window.URL.createObjectURL(blob);
+   else asset.playbackUrl=await new Promise((resolve,reject)=>{
+    const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(reader.error||Error('Could not read offline audio file'));reader.readAsDataURL(blob);
+   });
+   return asset.playbackUrl;
+  }
+function processQueue(){
   if(!active||busy||!queue.length||!audio||(!audio.paused&&!audio.ended))return;
   const item=queue.shift();queued.delete(String(item.point.id));played.add(String(item.point.id));busy=true;
   (async()=>{
    try{
-    const {data,error}=await db.storage.from('sanmaryna-audio').createSignedUrl(item.asset.storage_path,3600);if(error)throw error;
-    audio.src=data.signedUrl;await audio.play();
+    if(item.asset.offlineBlob||item.asset.blob){audio.src=await offlineAudioUrl(item.asset);}
+    else{const {data,error}=await db.storage.from('sanmaryna-audio').createSignedUrl(item.asset.storage_path,3600);if(error)throw error;audio.src=data.signedUrl;}
+    await audio.play();
     notify('Audio guide: '+item.point.name);
    }catch(e){console.error(e);notify('Could not play audio: '+(e.message||e));}
    finally{busy=false;if(audio.paused||audio.ended)processQueue();}
@@ -9581,7 +9619,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    if(!audio){audio=document.createElement('audio');audio.id='homeAudioGuidePlayer';audio.preload='none';audio.playsInline=true;audio.setAttribute('playsinline','');audio.style.display='none';document.body.appendChild(audio);audio.addEventListener('ended',processQueue);}
    // Prime Safari's media playback permission directly inside the user's tap.
    const silent=new Uint8Array(844);const view=new DataView(silent.buffer);const put=(o,s)=>{for(let i=0;i<s.length;i++)silent[o+i]=s.charCodeAt(i);};put(0,'RIFF');view.setUint32(4,836,true);put(8,'WAVE');put(12,'fmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,8000,true);view.setUint32(28,8000,true);view.setUint16(32,1,true);view.setUint16(34,8,true);put(36,'data');view.setUint32(40,800,true);silent.fill(128,44);
-   audio.src=URL.createObjectURL(new Blob([silent],{type:'audio/wav'}));const unlock=audio.play();if(unlock&&unlock.then)unlock.then(()=>{audio.pause();audio.currentTime=0;}).catch(()=>{});
+   audio.src='data:audio/wav;base64,'+btoa(String.fromCharCode(...silent));const unlock=audio.play();if(unlock&&unlock.then)unlock.then(()=>{audio.pause();audio.currentTime=0;}).catch(()=>{});
    await loadData();
    queue=[];queued.clear();played.clear();active=true;keepScreenAwake();
    watch=navigator.geolocation.watchPosition(onPosition,err=>{notify(err.code===1?'Location permission denied. Allow GPS access.':'GPS error: '+err.message);stop();},{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
