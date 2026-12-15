@@ -8217,6 +8217,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         let n = 0;
         if (flt.countries.length) n++;
         if (selectedOnlyFilter) n++;
+        if (audioGuideOnlyFilter) n++;
         if (flt.types.length) n++;
         if (isFinite(fnum(flt.tMin)) || isFinite(fnum(flt.tMax))) n++;
         if (isFinite(fnum(flt.dMin)) || isFinite(fnum(flt.dMax))) n++;
