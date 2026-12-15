@@ -42,7 +42,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
 <div id="status" role="status">Loading published audio guides…</div>
 <section class="panel"><div class="toolbar"><label for="place" style="font-weight:600">Place:</label><select id="place"><option value="">Loading…</option></select><label for="language" style="font-weight:600">Language:</label><select id="language"><option value="uk">Ukrainian</option></select></div><div id="offlineDownloadRow" style="margin-top:10px"><button id="downloadOffline" type="button">⬇ Download all for offline</button><span id="offlineInfo" class="hint" style="margin-left:10px" role="status">Download all published places, audio points and available languages for offline use.</span></div><p class="hint">Select a point on the map or in the list and play the short or full story. GPS is not required for preview listening.</p>
 <div class="gps-toolbar"><button id="startWalk" type="button">▶ Start audio walk</button><button id="stopWalk" class="secondary" type="button" disabled>■ Stop</button><span id="gpsStatus" class="hint" role="status">GPS walk is off.</span></div>
-<p class="hint">During an audio walk, short stories start automatically when you reach a published point. Full stories remain manual. If a story is playing, the next one waits in the queue.</p></section>
+<p class="hint">During an audio walk, short stories start automatically when you reach a published point. Full stories remain manual. A newly reached point immediately interrupts the current automatic story and starts its own story. Stories are never queued.</p></section>
 <div class="layout"><section class="panel"><h2>Audio points map</h2><div id="map"></div></section><section class="panel"><h2>Published stories</h2><div id="points" class="muted">Loading…</div></section></div>
 <section class="panel"><h2 id="nowTitle">Audio player</h2><div id="nowInfo" class="muted">Select a story from the list.</div><audio id="player" controls preload="auto" playsinline webkit-playsinline></audio></section>
 </main>
@@ -51,7 +51,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  const URL='https://krdvrbphkzbkrrahiknq.supabase.co',KEY='sb_publishable_rAEnvsjXJyUfHab4ynL3Wg_CquBYQVj',BUCKET='sanmaryna-audio';
  const db=window.supabase?.createClient(URL,KEY,{auth:{persistSession:false,autoRefreshToken:false}});
  const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- let places=[],points=[],assets=[],map,markers={},activePoint=null,watchId=null,walking=false,walkQueue=[],queuedIds=new Set(),insidePointIds=new Set(),queueBusy=false,offlinePackages=[],offlineMode=false,lastGpsPosition=null,activeAutoAudioId=null;
+ let places=[],points=[],assets=[],map,markers={},activePoint=null,watchId=null,walking=false,walkQueue=[],queuedIds=new Set(),insidePointIds=new Set(),queueBusy=false,offlinePackages=[],offlineMode=false,lastGpsPosition=null,activeAutoAudioId=null,playbackRequestId=0;
  const OFFLINE_DB='sanmaryna-audio-offline-v1',OFFLINE_STORE='packages';
  function openOfflineDb(){return new Promise((resolve,reject)=>{const q=indexedDB.open(OFFLINE_DB,1);q.onupgradeneeded=()=>{if(!q.result.objectStoreNames.contains(OFFLINE_STORE))q.result.createObjectStore(OFFLINE_STORE,{keyPath:'key'});};q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error||Error('Could not open offline storage'));});}
  async function offlinePut(pkg){const d=await openOfflineDb();try{await new Promise((resolve,reject)=>{const t=d.transaction(OFFLINE_STORE,'readwrite');t.objectStore(OFFLINE_STORE).put(pkg);t.oncomplete=resolve;t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error||Error('Offline save aborted'));});}finally{d.close();}}
@@ -188,6 +188,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  }
  async function playAsset(id,fromQueue=false){
   const a=assets.find(x=>x.id===id);if(!a)return false;
+  const requestId=++playbackRequestId;
   if(!fromQueue)activeAutoAudioId=null;
   try{
    if(!a.playbackUrl){say('Preparing audio for mobile playback… Please tap the play button again in a moment.');prepareAudioSources();return false;}
@@ -195,8 +196,12 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    $('nowTitle').textContent=(p?.name||'Audio story')+' — '+(a.audio_type==='short'?'short story':'full story');
    $('nowInfo').textContent='Language: '+a.language+' · '+(a.duration_seconds?Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'duration unknown');
    const playRequest=audio.play();if(playRequest&&typeof playRequest.then==='function')await playRequest;
+   if(requestId!==playbackRequestId)return false;
    say('Now playing: '+(p?.name||'Audio story'));return true;
-  }catch(e){console.error(e);say('Could not play audio: '+(e.name||'Error')+' — '+(e.message||e),true);return false;}
+  }catch(e){
+   if(requestId!==playbackRequestId)return false;
+   console.error(e);say('Could not play audio: '+(e.name||'Error')+' — '+(e.message||e),true);return false;
+  }
  }
  async function play(id){await playAsset(id,false);}
  function updateGpsStatus(message){$('gpsStatus').textContent=message;}
@@ -230,6 +235,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   const next=candidates.find(a=>!wasAudioPlayed(pid,a.id));
   if(!next){updateGpsStatus('All automatic stories at '+point.name+' have been listened to.');return;}
   const audio=$('player');
+  // Invalidate any pending play() request and stop the previous story immediately.
+  playbackRequestId++;
   audio.pause();
   activeAutoAudioId=String(next.id);
   updateGpsStatus('Reached: '+point.name+'. Previous story interrupted; starting this point.');
