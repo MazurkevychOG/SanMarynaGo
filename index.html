@@ -7833,17 +7833,31 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     const audioGuidePlaceIds = new Set();
     let audioGuideMarkersRequested = false;
     async function loadAudioGuideMarkerIds() {
+        // Clear any stale published state first: the treble-clef is shown only
+        // when the place-level "Publish audio guide for this place" setting is enabled.
+        audioGuidePlaceIds.clear();
+        places.forEach(p => { p.hasAudioGuide = false; });
+        render();
+        updateMapMarkers();
         const db = window.SANMARYNA_SUPABASE;
         if (!db) return;
         try {
             const settings = await db.from('audio_guide_place_settings').select('place_id').eq('enabled', true);
             if (settings.error) throw settings.error;
             const placeIds = [...new Set((settings.data || []).map(x => String(x.place_id)))];
-            if (!placeIds.length) return;
+            if (!placeIds.length) {
+                render();
+                updateMapMarkers();
+                return;
+            }
             const pointsResult = await db.from('audio_guide_points').select('id,place_id').in('place_id', placeIds).eq('enabled', true);
             if (pointsResult.error) throw pointsResult.error;
             const pointIds = (pointsResult.data || []).map(x => x.id);
-            if (!pointIds.length) return;
+            if (!pointIds.length) {
+                render();
+                updateMapMarkers();
+                return;
+            }
             const assetsResult = await db.from('audio_guide_content').select('point_id').in('point_id', pointIds).eq('enabled', true);
             if (assetsResult.error) throw assetsResult.error;
             const playablePointIds = new Set((assetsResult.data || []).map(x => String(x.point_id)));
