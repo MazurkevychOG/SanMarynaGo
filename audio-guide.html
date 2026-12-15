@@ -190,7 +190,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   const parentCoords=coordsOf(activePlace);
   if(parentCoords){map.setView(parentCoords,15);if(!selectedPoint)setCoords(parentCoords[0],parentCoords[1],false);}
   else if(!selectedPoint){map.setView([41.1,20.1],8);clearForm(false);}
-  await loadPoints();
+  await loadPoints();setFormBaseline();
  }
  async function loadPoints(){
   if(!activePlace)return;
@@ -231,7 +231,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   const p=points.find(x=>String(x.id)===String(id));if(!p)return;
   selectedPoint=p.id;$('pointId').value=p.id;$('pointName').value=p.name;$('description').value=p.description||'';
   $('radius').value=p.trigger_radius_m;$('pointEnabled').checked=!!p.enabled;
-  $('deletePointBtn').disabled=false;renderPoints();setFormBaseline();
+  $('deletePointBtn').disabled=false;renderPoints();
   // Update GPS immediately. Audio metadata loading must never block map rendering.
   $('latitude').value=String(p.latitude);$('longitude').value=String(p.longitude);
   $('map').scrollIntoView({behavior:'smooth',block:'start'});
@@ -239,7 +239,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    if(!map){initMap();}
    if(!map)return;
    refreshMapLayout();
-   setCoords(p.latitude,p.longitude,true);
+   setCoords(p.latitude,p.longitude,true);setFormBaseline();
    [150,450,900].forEach(ms=>setTimeout(()=>{if(map){refreshMapLayout();if(marker)marker.setLatLng([Number(p.latitude),Number(p.longitude)]);}},ms));
   };
   requestAnimationFrame(showMap);
