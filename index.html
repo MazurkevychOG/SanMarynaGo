@@ -6202,7 +6202,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         document.body.classList.toggle('filtering', !!set);
         const raw = searchQuery().trim();
         const info = document.getElementById('searchInfo');
-        if (info) info.textContent = set ? (((filterActive() || selectedOnlyFilter) ? 'Shown: ' : 'Found: ') + m.length + ' of ' + places.length) : (raw ? 'Type at least 2 characters' : '');
+        if (info) info.textContent = set ? (((filterActive() || selectedOnlyFilter || audioGuideOnlyFilter) ? 'Shown: ' : 'Found: ') + m.length + ' of ' + places.length) : (raw ? 'Type at least 2 characters' : '');
         updateFilterBadge();
         syncMainToggle();
         const clr = document.getElementById('searchClear');
@@ -7887,7 +7887,6 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             if (!c) return;
             if (selectedOnlyFilter && !p.selected) return;                         // selected-route-only view
             if (audioGuideOnlyFilter && !p.hasAudioGuide) return;
-            if (audioGuideOnlyFilter && !p.hasAudioGuide) return;
             if (hasF && !p.selected && !passFilter(p, fRef)) return;                  // filtered out (the card numbers stay the same)
             const icon = markerIcon(p, i, sz);
             const mk = L.marker(c, { icon, keyboard: false, zIndexOffset: p.selected ? 500 : 0 });
@@ -8309,9 +8308,9 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     function onFilterChange() { saveFilter(); if (hasMetricFilter()) { try { startGps(); } catch (e) { } } applySearch(); updateFilterInfo(); }   // час/відстань рахуються від мене — потрібен GPS
     function updateFilterInfo() {
         const m = matchIdx();
-        document.getElementById('fltInfo').textContent = filterActive() ? 'Shown ' + (m ? m.length : places.length) + ' of ' + places.length : 'Filter off — showing all places (' + places.length + ')';
+        document.getElementById('fltInfo').textContent = (filterActive() || selectedOnlyFilter || audioGuideOnlyFilter) ? 'Shown ' + (m ? m.length : places.length) + ' of ' + places.length : 'Filter off — showing all places (' + places.length + ')';
     }
-    function resetFilter() { selectedOnlyFilter = false; flt = { countries: [], types: [], tMin: '', tMax: '', dMin: '', dMax: '' }; saveFilter(); renderFilter(); applySearch(); }
+    function resetFilter() { selectedOnlyFilter = false; audioGuideOnlyFilter = false; flt = { countries: [], types: [], tMin: '', tMax: '', dMin: '', dMax: '' }; saveFilter(); renderFilter(); renderSortChips(); applySearch(); }
     (function initFilter() {
         ['t', 'd'].forEach(k => {
             const a = document.getElementById('flt_' + k + 'Min'), b = document.getElementById('flt_' + k + 'Max'); if (!a || !b) return;
