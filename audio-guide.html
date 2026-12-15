@@ -198,7 +198,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   if(error)throw error;points=data||[];renderPoints();
  }
  function renderPoints(){
-  $('pointsList').innerHTML=points.length?points.map(p=>'<div class="point'+(String(p.id)===String(selectedPoint)?' active':'')+'"><div class="row" style="justify-content:space-between"><strong>'+esc(p.name)+'</strong><span class="hint">'+(p.enabled?'Enabled':'Disabled')+'</span></div><small>'+Number(p.latitude).toFixed(5)+', '+Number(p.longitude).toFixed(5)+' · radius '+p.trigger_radius_m+' m</small><div class="row" style="margin-top:7px"><button class="secondary" data-edit="'+esc(p.id)+'">Edit</button><button class="danger" data-edit="'+esc(p.id)+'">Select point</button></div></div>').join(''):'No audio points yet. Click “New audio point” to add one.';
+  $('pointsList').innerHTML=points.length?points.map(p=>'<div class="point'+(String(p.id)===String(selectedPoint)?' active':'')+'"><div class="row" style="justify-content:space-between"><strong>'+esc(p.name)+'</strong><span class="hint">'+(p.enabled?'Enabled':'Disabled')+'</span></div><small>'+Number(p.latitude).toFixed(5)+', '+Number(p.longitude).toFixed(5)+' · radius '+p.trigger_radius_m+' m</small><div class="row" style="margin-top:7px"><button class="secondary" data-edit="'+esc(p.id)+'">Select point</button></div></div>').join(''):'No audio points yet. Click “New audio point” to add one.';
   $('pointsList').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>selectPoint(b.dataset.edit));
  
  }
