@@ -210,6 +210,16 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   const a=Math.sin(dLat/2)**2+Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(dLon/2)**2;
   return 2*R*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
  }
+ function distanceToGpsSegmentMeters(point,from,to){
+  if(!from||!to)return distanceMeters(point.latitude,point.longitude,to.latitude,to.longitude);
+  const rad=v=>v*Math.PI/180,lat0=rad((from.latitude+to.latitude+point.latitude)/3);
+  const scaleX=6371000*Math.cos(lat0),scaleY=6371000;
+  const ax=(from.longitude-point.longitude)*rad(1)*scaleX, ay=(from.latitude-point.latitude)*rad(1)*scaleY;
+  const bx=(to.longitude-point.longitude)*rad(1)*scaleX, by=(to.latitude-point.latitude)*rad(1)*scaleY;
+  const dx=bx-ax,dy=by-ay,len2=dx*dx+dy*dy;
+  const t=len2?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/len2)):0;
+  return Math.hypot(ax+t*dx,ay+t*dy);
+ }
  function playedStorageKey(pointId,language=$('language').value){return 'sanmaryna-audio-played-v1::'+String(pointId)+'::'+String(language);}
  function wasAudioPlayed(pointId,audioId){
   try{const ids=JSON.parse(localStorage.getItem(playedStorageKey(pointId))||'[]');return Array.isArray(ids)&&ids.map(String).includes(String(audioId));}catch(e){return false;}
@@ -217,14 +227,15 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  function markAudioPlayed(pointId,audioId){
   try{const key=playedStorageKey(pointId),ids=JSON.parse(localStorage.getItem(key)||'[]');const set=new Set(Array.isArray(ids)?ids.map(String):[]);set.add(String(audioId));localStorage.setItem(key,JSON.stringify([...set]));}catch(e){console.warn('Could not save listened-story progress:',e);}
  }
- function enqueueNearby(lat,lon){
+ function enqueueNearby(lat,lon,previousPosition=null){
   const entered=[];
   currentPoints().forEach(point=>{
    const pid=String(point.id),d=distanceMeters(lat,lon,Number(point.latitude),Number(point.longitude)),radius=Math.max(10,Number(point.trigger_radius_m)||30);
-   if(d>radius){insidePointIds.delete(pid);return;}
+   const crossed=previousPosition&&distanceToGpsSegmentMeters(point,previousPosition,{latitude:lat,longitude:lon})<=radius;
+   if(d>radius&&!crossed){insidePointIds.delete(pid);return;}
    if(insidePointIds.has(pid))return;
    insidePointIds.add(pid);
-   entered.push({point,distance:d});
+   entered.push({point,distance:Math.min(d,crossed?distanceToGpsSegmentMeters(point,previousPosition,{latitude:lat,longitude:lon}):d)});
   });
   if(!entered.length)return;
   // No queue: the closest newly entered point immediately takes over playback.
@@ -264,13 +275,14 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   updateGpsStatus('Requesting GPS permission…');
   watchId=navigator.geolocation.watchPosition(pos=>{
    const {latitude,longitude,accuracy}=pos.coords;
+   const previousPosition=lastGpsPosition;
    lastGpsPosition={latitude,longitude};
    updateGpsStatus('GPS active · accuracy ±'+Math.round(accuracy)+' m · waiting for nearby points.');
-   enqueueNearby(latitude,longitude);
+   enqueueNearby(latitude,longitude,previousPosition);
   },err=>{
    const messages={1:'Location permission denied. Allow location access in browser settings.',2:'Current location is unavailable.',3:'GPS request timed out.'};
    updateGpsStatus(messages[err.code]||'GPS error: '+err.message);stopWalk();
-  },{enableHighAccuracy:true,maximumAge:3000,timeout:15000});
+  },{enableHighAccuracy:true,maximumAge:0,timeout:15000});
  }
  $('player').addEventListener('ended',()=>{
   if(activeAutoAudioId){
