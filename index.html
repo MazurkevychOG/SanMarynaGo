@@ -495,8 +495,9 @@
         .c-chk { position: relative; }
         .sort-footprint { display: inline-flex; width: 25px; height: 25px; align-items: center; justify-content: center; pointer-events: none; }
         .sort-footprint input { width: 25px !important; height: 25px !important; margin: 0 !important; pointer-events: none; }
-        .selected-only-chip { padding: 5px 8px !important; min-width: 38px; }
-        .selected-only-chip.on { border-color: var(--accent, #2f80ed) !important; background: rgba(47,128,237,.14) !important; }
+        .selected-only-chip, .audio-guide-filter-chip, .my-cards-filter-chip { width: 38px !important; height: 38px !important; min-width: 38px !important; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center; }
+        .selected-only-chip.on, .audio-guide-filter-chip.on, .my-cards-filter-chip.on { border-color: var(--accent, #2f80ed) !important; background: rgba(47,128,237,.14) !important; }
+        .audio-guide-filter-chip svg, .my-cards-filter-chip svg { width: 25px; height: 25px; display: block; }
         .c-chk input:checked.just-checked { animation: footReveal 1.5s ease both; }
         @keyframes footReveal { 0%, 68% { background-size: 0%; } 86% { background-size: 114%; } 100% { background-size: 108%; } }          /* the footprint appears after the flag (1 s) */
         .flag-pop { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 27px; line-height: 1; pointer-events: none; animation: flagPop 1.1s ease forwards; }
@@ -6177,7 +6178,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     const normText = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     function searchQuery() { const i = document.getElementById('searchInput'); return i ? i.value : ''; }
     function matchIdx() {                                    // індекси видимих карток: пошук (від 3 символів) і/або фільтр; null — обмежень немає
-        const q = normText(searchQuery()).trim(), hasQ = q.length >= 2, hasF = filterActive() || selectedOnlyFilter || audioGuideOnlyFilter;
+        const q = normText(searchQuery()).trim(), hasQ = q.length >= 2, hasF = filterActive() || selectedOnlyFilter || audioGuideOnlyFilter || myCardsOnlyFilter;
         if (!hasQ && !hasF) return null;
         const ref = filterActive() ? filterRef() : null, out = [];
         const numQ = (q.match(/^#?0*(\d+)$/) || [])[1];      // «12», «012» або «#12» — номер картки
@@ -6186,6 +6187,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             else if (hasQ && !normText(p.name + ' ' + (p.near || '') + ' ' + (p.desc || '') + ' ' + (p.types || []).map(id => (typeById(id) || {}).name || '').join(' ') + ' ' + (p.country || '')).includes(q)) return;
             if (selectedOnlyFilter && !p.selected) return;
             if (audioGuideOnlyFilter && !p.hasAudioGuide) return;
+            if (myCardsOnlyFilter && (!myCardsFilterUserId || String(p.ownerId || '') !== String(myCardsFilterUserId))) return;
             if (filterActive() && !passFilter(p, ref)) return;
             out.push(i);
         });
@@ -6209,7 +6211,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         document.body.classList.toggle('filtering', !!set);
         const raw = searchQuery().trim();
         const info = document.getElementById('searchInfo');
-        if (info) info.textContent = set ? (((filterActive() || selectedOnlyFilter || audioGuideOnlyFilter) ? 'Shown: ' : 'Found: ') + m.length + ' of ' + places.length) : (raw ? 'Type at least 2 characters' : '');
+        if (info) info.textContent = set ? (((filterActive() || selectedOnlyFilter || audioGuideOnlyFilter || myCardsOnlyFilter) ? 'Shown: ' : 'Found: ') + m.length + ' of ' + places.length) : (raw ? 'Type at least 2 characters' : '');
         updateFilterBadge();
         syncMainToggle();
         const clr = document.getElementById('searchClear');
@@ -7165,11 +7167,12 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     }
     function resetBrowseState(resetTracks) {
         const had = places.some(p => p.selected);
-        const hadFilter = !!(selectedOnlyFilter || flt.countries.length || flt.types.length ||
+        const hadFilter = !!(selectedOnlyFilter || audioGuideOnlyFilter || myCardsOnlyFilter || flt.countries.length || flt.types.length ||
             flt.tMin !== '' || flt.tMax !== '' || flt.dMin !== '' || flt.dMax !== '');
         const previousSortMode = sortMode;
         places.forEach(p => { p.selected = false; });
         selectedOnlyFilter = false;
+        audioGuideOnlyFilter = false; myCardsOnlyFilter = false; myCardsFilterUserId = null;
         flt = { countries: [], types: [], tMin: '', tMax: '', dMin: '', dMax: '' };
         try { localStorage.removeItem('mymaps_filter'); } catch (e) { }
         try { localStorage.setItem(SORT_KEY, 'manual'); } catch (e) { }
@@ -7914,6 +7917,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             if (!c) return;
             if (selectedOnlyFilter && !p.selected) return;                         // selected-route-only view
             if (audioGuideOnlyFilter && !p.hasAudioGuide) return;
+            if (myCardsOnlyFilter && (!myCardsFilterUserId || String(p.ownerId || '') !== String(myCardsFilterUserId))) return;
             if (hasF && !p.selected && !passFilter(p, fRef)) return;                  // filtered out (the card numbers stay the same)
             const icon = markerIcon(p, i, sz);
             const mk = L.marker(c, { icon, keyboard: false, zIndexOffset: p.selected ? 500 : 0 });
@@ -8236,6 +8240,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     const FLT_KEY = 'mymaps_filter';
     let selectedOnlyFilter = false;                  // temporary view: show only places selected for the route
     let audioGuideOnlyFilter = false;                 // temporary view: show only places with audio guide points
+    let myCardsOnlyFilter = false;
+    let myCardsFilterUserId = null;
     let flt = { countries: [], types: [], tMin: '', tMax: '', dMin: '', dMax: '' };
     try { const o = JSON.parse(localStorage.getItem(FLT_KEY) || '{}'); if (o && typeof o === 'object') flt = { ...flt, ...o, countries: Array.isArray(o.countries) ? o.countries : [], types: Array.isArray(o.types) ? o.types : [] }; } catch (e) { }
     function saveFilter() { try { localStorage.setItem(FLT_KEY, JSON.stringify(flt)); } catch (e) { } try { updateMapMarkers(); } catch (e) { } }
@@ -8245,6 +8251,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         if (flt.countries.length) n++;
         if (selectedOnlyFilter) n++;
         if (audioGuideOnlyFilter) n++;
+        if (myCardsOnlyFilter) n++;
         if (flt.types.length) n++;
         if (isFinite(fnum(flt.tMin)) || isFinite(fnum(flt.tMax))) n++;
         if (isFinite(fnum(flt.dMin)) || isFinite(fnum(flt.dMax))) n++;
@@ -8336,9 +8343,9 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     function onFilterChange() { saveFilter(); if (hasMetricFilter()) { try { startGps(); } catch (e) { } } applySearch(); updateFilterInfo(); }   // час/відстань рахуються від мене — потрібен GPS
     function updateFilterInfo() {
         const m = matchIdx();
-        document.getElementById('fltInfo').textContent = (filterActive() || selectedOnlyFilter || audioGuideOnlyFilter) ? 'Shown ' + (m ? m.length : places.length) + ' of ' + places.length : 'Filter off — showing all places (' + places.length + ')';
+        document.getElementById('fltInfo').textContent = (filterActive() || selectedOnlyFilter || audioGuideOnlyFilter || myCardsOnlyFilter) ? 'Shown ' + (m ? m.length : places.length) + ' of ' + places.length : 'Filter off — showing all places (' + places.length + ')';
     }
-    function resetFilter() { selectedOnlyFilter = false; audioGuideOnlyFilter = false; flt = { countries: [], types: [], tMin: '', tMax: '', dMin: '', dMax: '' }; saveFilter(); renderFilter(); renderSortChips(); applySearch(); }
+    function resetFilter() { selectedOnlyFilter = false; audioGuideOnlyFilter = false; myCardsOnlyFilter = false; myCardsFilterUserId = null; flt = { countries: [], types: [], tMin: '', tMax: '', dMin: '', dMax: '' }; saveFilter(); renderFilter(); renderSortChips(); applySearch(); }
     (function initFilter() {
         ['t', 'd'].forEach(k => {
             const a = document.getElementById('flt_' + k + 'Min'), b = document.getElementById('flt_' + k + 'Max'); if (!a || !b) return;
@@ -8656,7 +8663,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         if (!box) return;
         box.innerHTML = [['group', WHEEL_SVG + ' By group'], ['manual', '📏 Distance']].map(([v, l]) => `<button type="button" class="tchip${sortMode === v ? ' on' : ''}" data-sort="${v}">${l}</button>`).join('') +
             `<button type="button" class="tchip selected-only-chip${selectedOnlyFilter ? ' on' : ''}" id="selectedOnlyChip" title="Show only places selected for the route" aria-label="Show only places selected for the route"><span class="c-chk sort-footprint"><input type="checkbox" checked disabled tabindex="-1" aria-hidden="true"></span></button>` +
-            `<button type="button" class="tchip audio-guide-filter-chip${audioGuideOnlyFilter ? ' on' : ''}" id="audioGuideOnlyChip" title="Show only places with audio guide points" aria-label="Show only places with audio guide points">𝄞</button>`;
+            `<button type="button" class="tchip audio-guide-filter-chip${audioGuideOnlyFilter ? ' on' : ''}" id="audioGuideOnlyChip" title="Show only places with audio guide points" aria-label="Show only places with audio guide points"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>` +
+            `<button type="button" class="tchip my-cards-filter-chip${myCardsOnlyFilter ? ' on' : ''}" id="myCardsOnlyChip" title="Show only my cards" aria-label="Show only my cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="2.5"/><path d="M5.5 17c.7-2 2-3 3.5-3s2.8 1 3.5 3M15 9h3M15 13h3"/></svg></button>`;
         box.querySelectorAll('button[data-sort]').forEach(b => { b.onclick = () => setSortMode(b.dataset.sort); });
         const selectedChip = document.getElementById('selectedOnlyChip');
         if (selectedChip) selectedChip.onclick = () => {
@@ -8672,6 +8680,17 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             audioChip.classList.toggle('on', audioGuideOnlyFilter);
             applySearch();
             updateFilterInfo();
+            try { updateMapMarkers(); } catch (e) { }
+        };
+        const myCardsChip = document.getElementById('myCardsOnlyChip');
+        if (myCardsChip) myCardsChip.onclick = async () => {
+            if (!myCardsOnlyFilter) {
+                myCardsFilterUserId = await sbCurrentUserId();
+                if (!myCardsFilterUserId) { toast('Sign in to see your cards.'); return; }
+                myCardsOnlyFilter = true;
+            } else myCardsOnlyFilter = false;
+            myCardsChip.classList.toggle('on', myCardsOnlyFilter);
+            applySearch(); updateFilterInfo();
             try { updateMapMarkers(); } catch (e) { }
         };
         const hint = document.getElementById('fltSortHint');
