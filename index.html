@@ -6817,9 +6817,9 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         items.push(
             { label: '📋 Copy coordinates', action: () => copyText(cs) },
             { label: '🗺 Open in Google Maps', action: () => isOfflineRoute() ? openApp(gmapsAppPoint([ll.lat, ll.lng])) : openUrl('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(cs)) },
-            { label: '🧭 Route here (Google Maps)', action: () => isOfflineRoute() ? openApp(gmapsAppLeg(null, [ll.lat, ll.lng])) : openUrl('https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(cs) + '&travelmode=driving') },
-            { label: '📍 Open in Maps.me', action: () => openMapsme(mapsmePointUrl(ll.lat, ll.lng, '')) }
+            { label: '🧭 Route here (Google Maps)', action: () => isOfflineRoute() ? openApp(gmapsAppLeg(null, [ll.lat, ll.lng])) : openUrl('https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(cs) + '&travelmode=driving') }
         );
+        // Maps.me remains available in touch menus, but is omitted from desktop right-click menus.
         openCtx(x, y, cs, items);
     }
     function openMarkerMenu(i, x, y) {
@@ -6827,8 +6827,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         const items = [{ label: p.selected ? '☐ Deselect' : '☑ Add to route', action: () => togglePlace(i) }];
         if (canEditCard(p)) items.push({ label: '✎ Edit', action: () => handleEdit(i) });
         items.push(
-            { label: '🗺 Open in Google Maps', action: () => { const c = parseCoords(p.coords); if (isOfflineRoute() && c) openApp(gmapsAppPoint(c)); else openUrl(gUrl(p)); } },
-            { label: '📍 Open in Maps.me', action: () => { const c = parseCoords(p.coords); if (c) openMapsme(mapsmePointUrl(c[0], c[1], p.name)); } }
+            { label: '🗺 Open in Google Maps', action: () => { const c = parseCoords(p.coords); if (isOfflineRoute() && c) openApp(gmapsAppPoint(c)); else openUrl(gUrl(p)); } }
         );
         if (canEditCard(p)) items.push({ label: '✕ Delete', danger: true, action: () => handleDelete(i) });
         openCtx(x, y, (i + 1) + '. ' + p.name, items);
