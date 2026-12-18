@@ -282,6 +282,7 @@
         .sticky-top { position: sticky; top: 0; z-index: 30; background: #fff; }
         .sticky-top .mobile-header { position: static; }
         .list-head { display: flex; align-items: center; gap: 10px; padding: 0 12px; height: 56px; background: #f1f3f5; border-bottom: 1px solid #e2e8f0; color: #4a5568; font-weight: 700; font-size: 20px; }
+        @media (min-width: 701px) { .list-head:not(.has-selected-cards) { display: none !important; } }
         .list-head #mainToggle { width: 28px; height: 28px; flex: none; margin: 0; }
         .lh-count { flex: none; font-size: 16px; color: #2c7a4b; background: #e6f7ee; border-radius: 12px; padding: 3px 10px; display: none; font-variant-numeric: tabular-nums; }
         .lh-title { flex: none; text-transform: uppercase; letter-spacing: .5px; }
@@ -5092,6 +5093,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         if (!b) return;
         const any = places.some(p => p.selected);
         b.disabled = !any; b.classList.toggle('has-sel', any);
+        const head = document.getElementById('listHead'); if (head) head.classList.toggle('has-selected-cards', any);
     }
     // Вибір/зняття картки НЕ перемальовує список: міняється лише стан чекбоксів, лічильник, маршрут (у фоні) і маркери на карті,
     // тому фото в картках не зникають і не завантажуються заново.
