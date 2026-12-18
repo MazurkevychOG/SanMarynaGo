@@ -2565,7 +2565,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         <div class="settings-section" id="accountNameProfile" hidden>
             <h3>Site display name</h3>
             <label class="pf-field"><span>Name shown under SanMarynaGO (up to 10 characters)</span><input class="pf-input" id="sbSettingsDisplayName" type="text" maxlength="10" autocomplete="nickname" placeholder="Your name"></label>
-            <button type="button" class="pf-btn blue" id="sbSaveDisplayNameBtn" onclick="sbSaveDisplayName()">💾 Save name</button>
+            <button type="button" class="pf-btn blue" id="sbSaveDisplayNameBtn" onclick="sbSaveDisplayName()" disabled>💾 Save name</button>
             <div class="set-note" id="sbDisplayNameStatus" style="margin:8px 0 0">This name is saved to your cloud account and synchronized across devices.</div>
         </div>
         <div class="settings-section">
@@ -2575,7 +2575,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
                 <label class="pf-field"><span>Fuel price per L</span><input class="pf-input" id="pfPrice" type="text" inputmode="decimal" placeholder="1,85"></label>
                 <label class="pf-field"><span>Currency</span><input class="pf-input" id="pfCur" type="text" maxlength="6" placeholder="€"></label>
             </div>
-            <button type="button" class="pf-btn" onclick="pfSaveProfile()">💾 Save</button>
+            <button type="button" class="pf-btn" id="pfSaveProfileBtn" onclick="pfSaveProfile()" disabled>💾 Save</button>
             <div class="set-note" style="margin:10px 0 0">Screen settings (theme, position of «＋») are saved for your user automatically.</div>
         </div>
         <div class="settings-section">
@@ -5847,6 +5847,10 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         document.querySelectorAll('.btn-profile').forEach(b => { b.title = siteName ? 'Profile — ' + siteName : 'Profile'; });
         document.querySelectorAll('.app-user').forEach(el => { el.textContent = siteName; el.hidden = !siteName; });   // cloud account name under app title
     }
+    function pfProfileHasChanges() {
+        const p = pfFormValues(), u = curRec();
+        return ['cons', 'price', 'cur'].some(k => String(u[k] ?? (k === 'cur' ? '€' : '')) !== String(p[k] ?? ''));
+    }
     function pfSaveProfile() {
         const p = pfFormValues(), u = curRec();
         const changedFields = ['cons', 'price', 'cur'].filter(k => String(u[k] ?? '') !== String(p[k] ?? ''));
@@ -5865,6 +5869,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     }
     function pfRender() {
         const p = pfFormValues();
+        const saveBtn = pf$('pfSaveProfileBtn'); if (saveBtn) saveBtn.disabled = !pfProfileHasChanges();
         const cons = pfNum(p.cons), price = pfNum(p.price);
         // каталог
         const list = pfRoutesLoad();
@@ -6021,6 +6026,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     function closeProfile() { document.body.classList.remove('profile-open'); }
     (function initProfile() {
         ['pfCons', 'pfPrice', 'pfCur'].forEach(id => pf$(id).addEventListener('input', pfRender));   // розрахунок палива оновлюється під час набору
+        const displayNameInput = document.getElementById('sbSettingsDisplayName');
+        if (displayNameInput) displayNameInput.addEventListener('input', sbRefreshDisplayNameSaveState);
         const loginName = pf$('pfLoginName');
         if (loginName) loginName.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pfLogin(); } });
     })();
@@ -8842,6 +8849,14 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         el.style.color = isError ? '#c0392b' : '';
     }
     let _sbCardAccessUserId = null, _sbCardIsAdmin = false, _sbCardAccessRequest = 0;
+    function sbRefreshDisplayNameSaveState() {
+        const input = document.getElementById('sbSettingsDisplayName');
+        const btn = document.getElementById('sbSaveDisplayNameBtn');
+        const user = window.__SANMARYNA_AUTH_USER;
+        const saved = String((user && user.user_metadata || {}).display_name || '').trim().replace(/\s+/g, ' ');
+        const current = String(input && input.value || '').trim().replace(/\s+/g, ' ');
+        if (btn) btn.disabled = !user || !current || current.length > 10 || current === saved;
+    }
     function sbAuthSetSession(session) {
         const loggedIn = !!(session && session.user);
         const out = document.getElementById('sbAuthLoggedOut');
@@ -8852,6 +8867,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         if (email) email.textContent = loggedIn ? (session.user.email || 'Anonymous account') : '';
         const nameInput = document.getElementById('sbSettingsDisplayName');
         if (nameInput) nameInput.value = loggedIn ? String((session.user.user_metadata || {}).display_name || '') : '';
+        sbRefreshDisplayNameSaveState();
         const nameStatus = document.getElementById('sbDisplayNameStatus');
         if (nameStatus) nameStatus.textContent = 'This name is saved to your cloud account.';
         if (loggedIn) sbAuthSetStatus('Cloud account connected');
@@ -9257,7 +9273,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             toast('Account name updated');
         } catch (e) {
             if (status) status.textContent = 'Could not save name: ' + (e.message || 'unknown error');
-        } finally { if (btn) btn.disabled = false; }
+        } finally { sbRefreshDisplayNameSaveState(); }
     }
 
     async function sbSignOut() {
