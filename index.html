@@ -9343,6 +9343,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         const client = window.SANMARYNA_SUPABASE;
         if (!client) return false;
         _catalogRefreshBusy = true;
+        _catalogLastRefresh = Date.now(); // throttle failed attempts too: retry no more than once per five minutes
         try {
             const oldPlaces = places.slice();
             const oldSignature = catalogViewSignature(oldPlaces);
@@ -9382,10 +9383,11 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             catalogIds = new Set(fresh.filter(p => p.source !== 'user').map(p => String(p.id)));
             places = next;
             places.forEach(normalize);
+            recomputeDeleted();
             if (catalogTypesLoaded) mergeTypes(catalogTypes);
             const changed = oldSignature !== catalogViewSignature(places);
-            _catalogLastRefresh = Date.now();
             if (changed) {
+                try { persistPlaces(true); } catch (e) { console.warn('[SanMarynaGO] Could not persist refreshed card registry:', e); }
                 const table = document.getElementById('placesTable');
                 const scrollTop = table ? table.scrollTop : 0;
                 render(); // reapplies the active filters to the refreshed registry
