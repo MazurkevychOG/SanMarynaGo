@@ -7036,6 +7036,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             if (lc) { try { new MutationObserver(adjust).observe(lc, { attributes: true, attributeFilter: ['class'] }); } catch (e) { } window.addEventListener('resize', adjust); }
         }
         markersLayer = L.layerGroup().addTo(map);
+        _mapMarkersSignature = ''; // a newly created map needs a fresh marker layer
 
         setupWheelAndGestures(el);
         addLocateControl();
@@ -7948,12 +7949,26 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             mk.setIcon(markerIcon(p, i, sz)); mk.setZIndexOffset(p.selected ? 500 : 0);
         });
     }
+    let _mapMarkersSignature = '';
     function updateMapMarkers() {
         if (!map || !markersLayer) return;
-        markersLayer.clearLayers();
-        markerByIdx = [];
         const sz = isCoarse() ? 34 : 26;
         const hasF = filterActive(), fRef = hasF ? filterRef() : null;
+        const visibleSignature = JSON.stringify([
+            sz, selectedOnlyFilter, audioGuideOnlyFilter, myCardsOnlyFilter, myCardsFilterUserId,
+            places.map((p, i) => {
+                const c = parseCoords(p.coords);
+                const visible = !!c && (!selectedOnlyFilter || p.selected) &&
+                    (!audioGuideOnlyFilter || p.hasAudioGuide) &&
+                    (!myCardsOnlyFilter || (myCardsFilterUserId && String(p.ownerId || '') === String(myCardsFilterUserId))) &&
+                    (!hasF || p.selected || passFilter(p, fRef));
+                return visible ? [String(p.id), i, c, !!p.selected, !!p.hasAudioGuide, p.name] : null;
+            })
+        ]);
+        if (_mapMarkersSignature === visibleSignature) return;
+        _mapMarkersSignature = visibleSignature;
+        markersLayer.clearLayers();
+        markerByIdx = [];
         places.forEach((p, i) => {
             const c = parseCoords(p.coords);
             if (!c) return;
