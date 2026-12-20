@@ -2913,8 +2913,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     function thumbHtml(p, photoIndex = 0, prioritize = false) {
         if (!p.media || !p.media.length) return '';
         const m = p.media[photoIndex] || p.media[0];
-        const eagerFirstFour = window.innerWidth <= 700 && prioritize && photoIndex === 0;
-        const imageLoading = window.innerWidth <= 700 ? (eagerFirstFour ? 'loading="eager" fetchpriority="high" ' : 'loading="lazy" ') : ((!m.thumb && String(m.data).startsWith('data:')) ? 'loading="lazy" ' : '');
+        const eagerFirstFour = prioritize && photoIndex === 0;
+        const imageLoading = eagerFirstFour ? 'loading="eager" fetchpriority="high" ' : (window.innerWidth <= 700 ? 'loading="lazy" ' : ((!m.thumb && String(m.data).startsWith('data:')) ? 'loading="lazy" ' : ''));
         const inner = (m.type || '').startsWith('video/')
             ? '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:28px;">🎞</div>'
             : `<img src="${esc(m.thumb || m.data)}" ${imageLoading}decoding="async" style="width:100%;height:100%;object-fit:cover;border-radius:6px;">`;
@@ -6198,6 +6198,28 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         });
         return out;
     }
+    // Always promote the first four currently visible card photos to eager/high priority.
+    // Called after every list/filter render and when the app returns to the foreground.
+    function prioritizeFirstVisibleCardPhotos() {
+        const table = document.getElementById('placesTable');
+        if (!table) return;
+        let count = 0;
+        for (const row of table.children) {
+            if (row.classList.contains('hidden-by-search')) continue;
+            const img = row.querySelector('.cell-photo-img img');
+            if (!img) continue;
+            img.loading = 'eager';
+            img.setAttribute('fetchpriority', 'high');
+            count++;
+            if (count >= 4) break;
+        }
+    }
+    window.addEventListener('pageshow', () => setTimeout(prioritizeFirstVisibleCardPhotos, 0));
+    window.addEventListener('focus', () => setTimeout(prioritizeFirstVisibleCardPhotos, 0));
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) setTimeout(prioritizeFirstVisibleCardPhotos, 0);
+    });
+
     function applySearch() {
         // If the last untyped card receives a type, the "no type" filter has no matches anymore.
         // Clear every filter automatically so the full card list becomes visible again.
@@ -6213,6 +6235,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         const set = m ? new Set(m) : null;
         const rows = document.getElementById('placesTable').children;
         for (let i = 0; i < rows.length; i++) rows[i].classList.toggle('hidden-by-search', !!set && !set.has(i));
+        prioritizeFirstVisibleCardPhotos();
         document.body.classList.toggle('filtering', !!set);
         const raw = searchQuery().trim();
         const info = document.getElementById('searchInfo');
