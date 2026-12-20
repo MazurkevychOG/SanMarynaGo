@@ -9323,6 +9323,99 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     }
 
 
+    // Refresh the card registry in the background without reloading the page.
+    // Local unsaved edits, selected cards, cached media and the user's current order are preserved.
+    const CATALOG_REFRESH_MS = 5 * 60 * 1000;
+    let _catalogRefreshTimer = 0, _catalogRefreshBusy = false, _catalogLastRefresh = 0;
+    function catalogViewSignature(list) {
+        return JSON.stringify((list || []).map(p => [
+            String(p.id), p.name, p.coords, p.desc, p.gmapsUrl, p.near, p.country,
+            (p.types || []).slice().sort(), (p.aliases || []).slice().sort(),
+            p.ownerId || '', p.owner || '', p.source || '',
+            (p.media || []).map(m => [m.type || '', m.data || '', m.thumb || ''])
+        ]));
+    }
+    async function refreshCatalogRegistry(reason = 'timer') {
+        if (_catalogRefreshBusy || !stateReady || document.hidden || NET_WEAK || navigator.onLine === false) return false;
+        // Never replace a form while a card is being created or edited.
+        const edit = document.getElementById('editIndex');
+        if ((edit && edit.value !== '') || document.body.classList.contains('form-open')) return false;
+        const client = window.SANMARYNA_SUPABASE;
+        if (!client) return false;
+        _catalogRefreshBusy = true;
+        try {
+            const oldPlaces = places.slice();
+            const oldSignature = catalogViewSignature(oldPlaces);
+            const oldById = new Map(oldPlaces.map(p => [String(p.id), p]));
+            const fresh = await loadCatalogFromSupabase(); // no GitHub fallback here: never replace fresh cloud data with an older backup
+            const freshIds = new Set(fresh.map(p => String(p.id)));
+            const next = fresh.map(cp => {
+                const lp = oldById.get(String(cp.id));
+                if (!lp) return cp;
+                // A cloud-owned personal card supersedes an obsolete local catalog copy with the same ID.
+                if (lp.source === 'catalog' && cp.source === 'user') return { ...cp, selected: !!lp.selected };
+                if (lp.dirty) return lp;
+                // Keep local cached photo blobs when their remote media URLs have not changed.
+                let media = cp.media;
+                if (Array.isArray(lp.media) && Array.isArray(cp.media) && lp.media.length === cp.media.length) {
+                    media = cp.media.map((cm, i) => {
+                        const lm = lp.media[i];
+                        if (!lm || !cm) return cm;
+                        const localCloudData = lm._cloudData || lm.data;
+                        const localCloudThumb = lm._cloudThumb || lm.thumb;
+                        return localCloudData === cm.data && (localCloudThumb || '') === (cm.thumb || '') ? lm : cm;
+                    });
+                }
+                return { ...cp, media, selected: !!lp.selected, hasAudioGuide: !!lp.hasAudioGuide };
+            });
+            // Keep locally-created/edited cards that have not reached the cloud yet.
+            for (const lp of oldPlaces) {
+                if (lp && lp.dirty && !freshIds.has(String(lp.id)) && !isDeletedCard(lp)) next.push(lp);
+            }
+            // Preserve the user's current card order; new cards are appended until the next normal sort.
+            const oldOrder = new Map(oldPlaces.map((p, i) => [String(p.id), i]));
+            next.sort((a, b) => {
+                const ai = oldOrder.has(String(a.id)) ? oldOrder.get(String(a.id)) : Number.MAX_SAFE_INTEGER;
+                const bi = oldOrder.has(String(b.id)) ? oldOrder.get(String(b.id)) : Number.MAX_SAFE_INTEGER;
+                return ai - bi;
+            });
+            catalogIds = new Set(fresh.filter(p => p.source !== 'user').map(p => String(p.id)));
+            places = next;
+            places.forEach(normalize);
+            if (catalogTypesLoaded) mergeTypes(catalogTypes);
+            const changed = oldSignature !== catalogViewSignature(places);
+            _catalogLastRefresh = Date.now();
+            if (changed) {
+                const table = document.getElementById('placesTable');
+                const scrollTop = table ? table.scrollTop : 0;
+                render(); // reapplies the active filters to the refreshed registry
+                if (table) table.scrollTop = scrollTop;
+                const modal = document.getElementById('filterModal');
+                if (modal && modal.classList.contains('open')) renderFilter();
+                console.info('[SanMarynaGO] Card registry refreshed:', { reason, cards: places.length });
+            } else {
+                // Refresh ownership metadata and filter counts even if visible card content did not change.
+                applySearch();
+            }
+            return changed;
+        } catch (e) {
+            console.warn('[SanMarynaGO] Card registry refresh failed; keeping current cards:', e);
+            return false;
+        } finally {
+            _catalogRefreshBusy = false;
+        }
+    }
+    function startCatalogAutoRefresh() {
+        if (_catalogRefreshTimer) clearInterval(_catalogRefreshTimer);
+        _catalogLastRefresh = Date.now();
+        _catalogRefreshTimer = setInterval(() => {
+            if (Date.now() - _catalogLastRefresh >= CATALOG_REFRESH_MS) refreshCatalogRegistry('5-minute interval');
+        }, 30000);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && Date.now() - _catalogLastRefresh >= CATALOG_REFRESH_MS) refreshCatalogRegistry('tab became visible');
+        });
+    }
+
     async function init() {
         document.getElementById('placesTable').innerHTML = '<div class="load-msg">Loading places…</div>';
         let cat = null, catErr = null, st = null, sl = null;
@@ -9412,6 +9505,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         applyUserSettings();
         pfFillForm();
         stateReady = true;
+        startCatalogAutoRefresh();
         if (_medNew) { try { persistPlaces(true); } catch (e) { } }
         // Render immediately from IndexedDB and cached road distances. Network routing must never block app startup.
         if (sortMode === 'group') {
