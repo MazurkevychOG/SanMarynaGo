@@ -2940,6 +2940,16 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     function render() {
         closeOpenRow(true);
         const tbody = document.getElementById('placesTable');
+        // Keep existing image DOM nodes across a card-list rebuild. This prevents
+        // already loaded/in-flight photos from disappearing and flashing again.
+        const preservedPhotoImages = new Map();
+        for (const oldRow of tbody.children) {
+            const oldImg = oldRow.querySelector('.cell-photo-img img');
+            if (oldImg) preservedPhotoImages.set(String(oldRow.dataset.id || ''), {
+                src: oldImg.getAttribute('src') || '',
+                node: oldImg
+            });
+        }
         tbody.innerHTML = '';
         places.forEach((p, i) => {
             const row = document.createElement('div');
@@ -2968,6 +2978,11 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
                     </div>
 
                 </div>`;
+            const newImg = row.querySelector('.cell-photo-img img');
+            const previousPhoto = preservedPhotoImages.get(String(p.id));
+            if (newImg && previousPhoto && previousPhoto.src === (newImg.getAttribute('src') || '')) {
+                newImg.replaceWith(previousPhoto.node);
+            }
             tbody.appendChild(row);
 
             const editAction = row.querySelector('[data-a="edit"]');
