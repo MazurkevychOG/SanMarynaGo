@@ -9791,7 +9791,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 (()=>{
  const buttons=()=>Array.from(document.querySelectorAll('.audio-walk-toggle'));
  const db=window.SANMARYNA_SUPABASE;
- let watch=null,active=false,loading=false,queue=[],queued=new Set(),played=new Set(),busy=false,points=[],assets=[],audio=null,wakeLock=null;
+ let watch=null,active=false,loading=false,queue=[],queued=new Set(),played=new Set(),busy=false,playbackToken=0,points=[],assets=[],audio=null,wakeLock=null;
  async function keepScreenAwake(){
   if(!active||!('wakeLock' in navigator)||document.visibilityState!=='visible')return;
   try{if(wakeLock&&wakeLock.released===false)return;wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>{wakeLock=null;});}
@@ -9854,20 +9854,27 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   }
 function processQueue(){
   if(!active||busy||!queue.length||!audio||(!audio.paused&&!audio.ended))return;
-  const item=queue.shift();queued.delete(String(item.point.id));played.add(String(item.point.id));busy=true;
+  const item=queue.shift();queued.delete(String(item.point.id));busy=true;
+  const token=++playbackToken;
   (async()=>{
    try{
-    if(item.asset.offlineBlob||item.asset.blob){audio.src=await offlineAudioUrl(item.asset);}
-    else{const {data,error}=await db.storage.from('sanmaryna-audio').createSignedUrl(item.asset.storage_path,3600);if(error)throw error;audio.src=data.signedUrl;}
+    let url='';
+    if(item.asset.offlineBlob||item.asset.blob){url=await offlineAudioUrl(item.asset);}
+    else{const {data,error}=await db.storage.from('sanmaryna-audio').createSignedUrl(item.asset.storage_path,3600);if(error)throw error;url=data.signedUrl;}
+    if(token!==playbackToken||!active)return;
+    audio.src=url;audio.load();
     await audio.play();
+    if(token!==playbackToken)return;
+    played.add(String(item.point.id));
     notify('Audio guide: '+item.point.name);
-   }catch(e){console.error(e);notify('Could not play audio: '+(e.message||e));}
-   finally{busy=false;if(audio.paused||audio.ended)processQueue();}
+   }catch(e){if(token===playbackToken){console.error(e);notify('Could not play audio: '+(e.message||e));}}
+   finally{if(token===playbackToken){busy=false;if(audio.paused||audio.ended)processQueue();}}
   })();
  }
  function onPosition(pos){
   if(!active)return;
   const {latitude,longitude}=pos.coords;
+  let reachedNewPoint=false;
   for(const p of points){
    const id=String(p.id);if(played.has(id)||queued.has(id))continue;
    const radius=Math.max(10,Number(p.trigger_radius_m)||30);
@@ -9875,7 +9882,15 @@ function processQueue(){
    const candidates=assets.filter(a=>String(a.point_id)===id);
    const asset=candidates.find(a=>a.language==='uk')||candidates.find(a=>a.language==='en')||candidates[0];
    if(!asset)continue;
-   queue.push({point:p,asset});queued.add(id);notify('Reached audio point: '+p.name);
+   queue.push({point:p,asset});queued.add(id);reachedNewPoint=true;notify('Reached audio point: '+p.name);
+  }
+  if(reachedNewPoint){
+   // A newly reached point takes priority over any story currently loading or playing.
+   playbackToken++;
+   queue=queue.slice(-1);
+   queued=new Set(queue.map(item=>String(item.point.id)));
+   if(audio&&!audio.paused)audio.pause();
+   busy=false;
   }
   processQueue();
  }
