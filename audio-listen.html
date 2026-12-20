@@ -42,7 +42,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
 <div id="status" role="status">Loading published audio guides…</div>
 <section class="panel"><div class="toolbar"><label for="place" style="font-weight:600">Place:</label><select id="place"><option value="">Loading…</option></select><label for="language" style="font-weight:600">Language:</label><select id="language"><option value="uk">Ukrainian</option></select></div><div id="offlineDownloadRow" style="margin-top:10px"><button id="downloadOffline" type="button">⬇ Download all for offline</button><span id="offlineInfo" class="hint" style="margin-left:10px" role="status">Download all published places, audio points and available languages for offline use.</span></div><p class="hint">Select a point on the map or in the list and play the short or full story. GPS is not required for preview listening.</p>
 <div class="gps-toolbar"><button id="startWalk" type="button">▶ Start audio walk</button><button id="stopWalk" class="secondary" type="button" disabled>■ Stop</button><span id="gpsStatus" class="hint" role="status">GPS walk is off.</span></div>
-<p class="hint">During an audio walk, short stories start automatically when you reach a published point. Full stories remain manual. A newly reached point immediately interrupts the current automatic story and starts its own story. Stories are never queued.</p></section>
+<p class="hint">During an audio walk, short stories start automatically when you reach a published point. Full stories remain manual. A newly reached point immediately interrupts the current automatic story and starts its own story. Stories are never queued.</p><details class="panel" id="diagnostics" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">GPS and audio diagnostics</summary><div class="toolbar" style="margin:10px 0"><button type="button" id="copyDiagnostics">Copy log</button><button type="button" class="secondary" id="clearDiagnostics">Clear log</button><span class="hint">The last 250 events are saved on this device.</span></div><textarea id="diagnosticLog" readonly rows="10" style="width:100%;resize:vertical;font:12px/1.4 ui-monospace,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px"></textarea></details></section>
 <div class="layout"><section class="panel"><h2>Audio points map</h2><div id="map"></div></section><section class="panel"><h2>Published stories</h2><div id="points" class="muted">Loading…</div></section></div>
 <section class="panel"><h2 id="nowTitle">Audio player</h2><div id="nowInfo" class="muted">Select a story from the list.</div><audio id="player" controls preload="auto" playsinline webkit-playsinline></audio></section>
 </main>
@@ -52,6 +52,16 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  const db=window.supabase?.createClient(URL,KEY,{auth:{persistSession:false,autoRefreshToken:false}});
  const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  let places=[],points=[],assets=[],map,markers={},activePoint=null,watchId=null,walking=false,walkQueue=[],queuedIds=new Set(),insidePointIds=new Set(),queueBusy=false,offlinePackages=[],offlineMode=false,lastGpsPosition=null,activeAutoAudioId=null,playbackRequestId=0;
+ const DIAG_KEY='sanmaryna-audio-diagnostics-v1';
+ let diagnosticEntries=[];
+ function diagnostic(event,details={}){
+  const line=new Date().toISOString()+' | '+event+(Object.keys(details).length?' | '+JSON.stringify(details):'');
+  diagnosticEntries.push(line);if(diagnosticEntries.length>250)diagnosticEntries=diagnosticEntries.slice(-250);
+  try{localStorage.setItem(DIAG_KEY,JSON.stringify(diagnosticEntries));}catch(e){}
+  const field=$('diagnosticLog');if(field){field.value=diagnosticEntries.join('\\n');field.scrollTop=field.scrollHeight;}
+  console.log('[AudioGuide]',line);
+ }
+ try{const saved=JSON.parse(localStorage.getItem(DIAG_KEY)||'[]');if(Array.isArray(saved))diagnosticEntries=saved.slice(-250);}catch(e){}
  const OFFLINE_DB='sanmaryna-audio-offline-v1',OFFLINE_STORE='packages';
  function openOfflineDb(){return new Promise((resolve,reject)=>{const q=indexedDB.open(OFFLINE_DB,1);q.onupgradeneeded=()=>{if(!q.result.objectStoreNames.contains(OFFLINE_STORE))q.result.createObjectStore(OFFLINE_STORE,{keyPath:'key'});};q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error||Error('Could not open offline storage'));});}
  async function offlinePut(pkg){const d=await openOfflineDb();try{await new Promise((resolve,reject)=>{const t=d.transaction(OFFLINE_STORE,'readwrite');t.objectStore(OFFLINE_STORE).put(pkg);t.oncomplete=resolve;t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error||Error('Offline save aborted'));});}finally{d.close();}}
@@ -187,24 +197,30 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   };
  }
  async function playAsset(id,fromQueue=false){
-  const a=assets.find(x=>x.id===id);if(!a)return false;
+  const a=assets.find(x=>String(x.id)===String(id));if(!a){diagnostic('PLAY_ABORT',{reason:'audio asset not found',audioId:id});return false;}
   const requestId=++playbackRequestId;
+  const pointForLog=points.find(x=>String(x.id)===String(a.point_id));
+  diagnostic('PLAY_REQUEST',{audioId:String(id),pointId:String(a.point_id),pointName:pointForLog?.name||null,type:a.audio_type,language:a.language,fromGps:fromQueue,hasUrl:!!a.playbackUrl,requestId});
   if(!fromQueue)activeAutoAudioId=null;
   try{
-   if(!a.playbackUrl){say('Preparing audio for mobile playback… Please tap the play button again in a moment.');prepareAudioSources();return false;}
-   const p=points.find(x=>x.id===a.point_id);const audio=$('player');audio.pause();audio.src=a.playbackUrl;audio.load();
+   if(!a.playbackUrl){diagnostic('PLAY_NO_URL',{audioId:String(id),pointId:String(a.point_id)});say('Preparing audio for mobile playback… Please tap the play button again in a moment.');prepareAudioSources();return false;}
+   const p=points.find(x=>String(x.id)===String(a.point_id));const audio=$('player');
+   diagnostic('PAUSE_PREVIOUS',{currentSrc:audio.currentSrc||audio.src||'',paused:audio.paused,readyState:audio.readyState});
+   audio.pause();audio.src=a.playbackUrl;audio.load();
    $('nowTitle').textContent=(p?.name||'Audio story')+' — '+(a.audio_type==='short'?'short story':'full story');
    $('nowInfo').textContent='Language: '+a.language+' · '+(a.duration_seconds?Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'duration unknown');
    const playRequest=audio.play();if(playRequest&&typeof playRequest.then==='function')await playRequest;
-   if(requestId!==playbackRequestId)return false;
+   if(requestId!==playbackRequestId){diagnostic('PLAY_STALE',{audioId:String(id),requestId,currentRequestId:playbackRequestId});return false;}
+   diagnostic('PLAY_STARTED',{audioId:String(id),pointId:String(a.point_id),paused:audio.paused,readyState:audio.readyState});
    say('Now playing: '+(p?.name||'Audio story'));return true;
   }catch(e){
+   diagnostic('PLAY_ERROR',{audioId:String(id),pointId:String(a.point_id),name:e.name||'Error',message:e.message||String(e),requestId,currentRequestId:playbackRequestId});
    if(requestId!==playbackRequestId)return false;
    console.error(e);say('Could not play audio: '+(e.name||'Error')+' — '+(e.message||e),true);return false;
   }
  }
  async function play(id){await playAsset(id,false);}
- function updateGpsStatus(message){$('gpsStatus').textContent=message;}
+ function updateGpsStatus(message){$('gpsStatus').textContent=message;diagnostic('GPS status',{message});}
  function distanceMeters(lat1,lon1,lat2,lon2){
   const rad=v=>v*Math.PI/180,R=6371000,dLat=rad(lat2-lat1),dLon=rad(lon2-lon1);
   const a=Math.sin(dLat/2)**2+Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(dLon/2)**2;
@@ -227,27 +243,33 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  function markAudioPlayed(pointId,audioId){
   try{const key=playedStorageKey(pointId),ids=JSON.parse(localStorage.getItem(key)||'[]');const set=new Set(Array.isArray(ids)?ids.map(String):[]);set.add(String(audioId));localStorage.setItem(key,JSON.stringify([...set]));}catch(e){console.warn('Could not save listened-story progress:',e);}
  }
- function enqueueNearby(lat,lon,previousPosition=null){
+ function enqueueNearby(lat,lon,previousPosition=null,accuracy=null){
   const entered=[];
   currentPoints().forEach(point=>{
    const pid=String(point.id),d=distanceMeters(lat,lon,Number(point.latitude),Number(point.longitude)),radius=Math.max(10,Number(point.trigger_radius_m)||30);
-   const crossed=previousPosition&&distanceToGpsSegmentMeters(point,previousPosition,{latitude:lat,longitude:lon})<=radius;
-   if(d>radius&&!crossed){insidePointIds.delete(pid);return;}
+   const segmentDistance=previousPosition?distanceToGpsSegmentMeters(point,previousPosition,{latitude:lat,longitude:lon}):null;
+   const crossed=segmentDistance!==null&&segmentDistance<=radius;
+   const isInside=d<=radius||!!crossed;
+   diagnostic('POINT_CHECK',{pointId:pid,name:point.name,latitude:Number(point.latitude),longitude:Number(point.longitude),gpsLatitude:lat,gpsLongitude:lon,accuracy,distanceM:Math.round(d),segmentDistanceM:segmentDistance===null?null:Math.round(segmentDistance),radiusM:radius,inside:isInside,alreadyTriggered:insidePointIds.has(pid),previousGps:previousPosition||null});
+   if(!isInside){insidePointIds.delete(pid);return;}
    if(insidePointIds.has(pid))return;
    insidePointIds.add(pid);
-   entered.push({point,distance:Math.min(d,crossed?distanceToGpsSegmentMeters(point,previousPosition,{latitude:lat,longitude:lon}):d)});
+   entered.push({point,distance:Math.min(d,crossed?segmentDistance:d)});
   });
   if(!entered.length)return;
+  diagnostic('POINTS_ENTERED',{count:entered.length,points:entered.map(x=>({id:String(x.point.id),name:x.point.name,distanceM:Math.round(x.distance)}))});
   // No queue: the closest newly entered point immediately takes over playback.
   entered.sort((a,b)=>a.distance-b.distance);
   const point=entered[0].point,pid=String(point.id);
   const candidates=assets.filter(a=>String(a.point_id)===pid&&a.language===$('language').value&&a.audio_type==='short')
    .sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')));
   const next=candidates.find(a=>!wasAudioPlayed(pid,a.id));
+  diagnostic('POINT_SELECTED',{pointId:pid,name:point.name,candidateCount:candidates.length,candidates:candidates.map(a=>({id:String(a.id),played:wasAudioPlayed(pid,a.id)})),selectedAudioId:next?String(next.id):null});
   if(!next){updateGpsStatus('All automatic stories at '+point.name+' have been listened to.');return;}
   const audio=$('player');
   // Invalidate any pending play() request and stop the previous story immediately.
   playbackRequestId++;
+  diagnostic('INTERRUPT',{newPointId:pid,newPointName:point.name,previousAudioSrc:audio.currentSrc||audio.src||'',previousPaused:audio.paused,requestId:playbackRequestId});
   audio.pause();
   activeAutoAudioId=String(next.id);
   updateGpsStatus('Reached: '+point.name+'. Previous story interrupted; starting this point.');
@@ -273,18 +295,24 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   walkQueue=[];queuedIds.clear();insidePointIds.clear();lastGpsPosition=null;walking=true;
   $('startWalk').disabled=true;$('startWalk').classList.add('gps-active');$('stopWalk').disabled=false;
   updateGpsStatus('Requesting GPS permission…');
+  diagnostic('GPS_WATCH_START',{placeId:$('place').value,placeName:$('place').selectedOptions[0]?.text||'',language:$('language').value,points:currentPoints().map(p=>({id:String(p.id),name:p.name,lat:p.latitude,lon:p.longitude,radius:p.trigger_radius_m})),shortAudioCount:assets.filter(a=>a.language===$('language').value&&a.audio_type==='short'&&currentPoints().some(p=>String(p.id)===String(a.point_id))).length});
   watchId=navigator.geolocation.watchPosition(pos=>{
    const {latitude,longitude,accuracy}=pos.coords;
    const previousPosition=lastGpsPosition;
    lastGpsPosition={latitude,longitude};
+   diagnostic('GPS_FIX',{latitude,longitude,accuracy,heading:pos.coords.heading,speed:pos.coords.speed,timestamp:new Date(pos.timestamp).toISOString()});
    updateGpsStatus('GPS active · accuracy ±'+Math.round(accuracy)+' m · waiting for nearby points.');
-   enqueueNearby(latitude,longitude,previousPosition);
+   enqueueNearby(latitude,longitude,previousPosition,accuracy);
   },err=>{
+   diagnostic('GPS_ERROR',{code:err.code,message:err.message});
    const messages={1:'Location permission denied. Allow location access in browser settings.',2:'Current location is unavailable.',3:'GPS request timed out.'};
    updateGpsStatus(messages[err.code]||'GPS error: '+err.message);stopWalk();
   },{enableHighAccuracy:true,maximumAge:0,timeout:15000});
  }
+ $('player').addEventListener('pause',()=>diagnostic('AUDIO_PAUSE_EVENT',{currentSrc:$('player').currentSrc||$('player').src||'',currentTime:$('player').currentTime,ended:$('player').ended}));
+ $('player').addEventListener('error',()=>diagnostic('AUDIO_ELEMENT_ERROR',{code:$('player').error?.code,message:$('player').error?.message||null,currentSrc:$('player').currentSrc||$('player').src||''}));
  $('player').addEventListener('ended',()=>{
+  diagnostic('AUDIO_ENDED',{activeAutoAudioId,currentTime:$('player').currentTime});
   if(activeAutoAudioId){
    const current=assets.find(a=>String(a.id)===activeAutoAudioId);
    if(current)markAudioPlayed(current.point_id,current.id);
@@ -293,6 +321,10 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   if(walking&&lastGpsPosition)enqueueNearby(lastGpsPosition.latitude,lastGpsPosition.longitude);
  });
  $('player').addEventListener('play',()=>{if(walking)updateGpsStatus('Audio is playing · a newly reached point will interrupt this story.');});
+ $('diagnosticLog').value=diagnosticEntries.join('\\n');
+ $('copyDiagnostics').onclick=async()=>{try{await navigator.clipboard.writeText(diagnosticEntries.join('\\n'));say('Diagnostic log copied.');}catch(e){$('diagnosticLog').focus();$('diagnosticLog').select();try{document.execCommand('copy');say('Diagnostic log copied.');}catch(ignore){say('Select and copy the log manually.',true);}}};
+ $('clearDiagnostics').onclick=()=>{diagnosticEntries=[];try{localStorage.removeItem(DIAG_KEY);}catch(e){}$('diagnosticLog').value='';diagnostic('LOG_CLEARED');};
+ diagnostic('PAGE_READY',{online:navigator.onLine,userAgent:navigator.userAgent,placeCount:places.length,pointCount:points.length,audioCount:assets.length});
  $('startWalk').onclick=startWalk;$('stopWalk').onclick=stopWalk;
  window.addEventListener('pagehide',stopWalk);
  function returnToApp(){if(window.parent!==window){window.parent.postMessage({type:'sanmaryna-close-admin'},location.origin);return;}location.replace('./');}
