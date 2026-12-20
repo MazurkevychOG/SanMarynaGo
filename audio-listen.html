@@ -58,7 +58,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   const line=new Date().toISOString()+' | '+event+(Object.keys(details).length?' | '+JSON.stringify(details):'');
   diagnosticEntries.push(line);if(diagnosticEntries.length>250)diagnosticEntries=diagnosticEntries.slice(-250);
   try{localStorage.setItem(DIAG_KEY,JSON.stringify(diagnosticEntries));}catch(e){}
-  const field=$('diagnosticLog');if(field){field.value=diagnosticEntries.join('\\n');field.scrollTop=field.scrollHeight;}
+  const field=$('diagnosticLog');if(field){field.value=diagnosticEntries.join('\n');field.scrollTop=field.scrollHeight;}
   console.log('[AudioGuide]',line);
  }
  try{const saved=JSON.parse(localStorage.getItem(DIAG_KEY)||'[]');if(Array.isArray(saved))diagnosticEntries=saved.slice(-250);}catch(e){}
@@ -321,8 +321,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   if(walking&&lastGpsPosition)enqueueNearby(lastGpsPosition.latitude,lastGpsPosition.longitude);
  });
  $('player').addEventListener('play',()=>{if(walking)updateGpsStatus('Audio is playing · a newly reached point will interrupt this story.');});
- $('diagnosticLog').value=diagnosticEntries.join('\\n');
- $('copyDiagnostics').onclick=async()=>{try{await navigator.clipboard.writeText(diagnosticEntries.join('\\n'));say('Diagnostic log copied.');}catch(e){$('diagnosticLog').focus();$('diagnosticLog').select();try{document.execCommand('copy');say('Diagnostic log copied.');}catch(ignore){say('Select and copy the log manually.',true);}}};
+ $('diagnosticLog').value=diagnosticEntries.join('\n');
+ $('copyDiagnostics').onclick=async()=>{try{await navigator.clipboard.writeText(diagnosticEntries.join('\n'));say('Diagnostic log copied.');}catch(e){$('diagnosticLog').focus();$('diagnosticLog').select();try{document.execCommand('copy');say('Diagnostic log copied.');}catch(ignore){say('Select and copy the log manually.',true);}}};
  $('clearDiagnostics').onclick=()=>{diagnosticEntries=[];try{localStorage.removeItem(DIAG_KEY);}catch(e){}$('diagnosticLog').value='';diagnostic('LOG_CLEARED');};
  diagnostic('PAGE_READY',{online:navigator.onLine,userAgent:navigator.userAgent,placeCount:places.length,pointCount:points.length,audioCount:assets.length});
  $('startWalk').onclick=startWalk;$('stopWalk').onclick=stopWalk;
