@@ -230,12 +230,13 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  }
  function newPoint(){
   if(!activePlace){say('Select a parent place card first.','error');return;}
-  showPointEditor();
   // Preserve the position explicitly selected on the map before opening a new point form.
   const lat=$('latitude').value, lng=$('longitude').value;
   const hasPickedCoords=lat!==''&&lng!==''&&Number.isFinite(Number(lat))&&Number.isFinite(Number(lng));
   const picked=hasPickedCoords?{lat:Number(lat),lng:Number(lng)}:null;
+  // clearForm() hides the editor, so reset first and open it afterwards.
   clearForm(false);
+  showPointEditor();
   $('pointEnabled').checked=true;
   if(picked)setCoords(picked.lat,picked.lng,false);
   else {
