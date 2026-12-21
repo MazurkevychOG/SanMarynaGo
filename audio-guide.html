@@ -187,9 +187,19 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   }
   updateActionState();
  }
+ function syncCoordsFromInputs(pan=true){
+  const latText=$('latitude').value.trim(),lngText=$('longitude').value.trim();
+  if(!latText||!lngText)return false;
+  const lat=Number(latText),lng=Number(lngText);
+  if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){
+   say('Enter valid latitude (−90…90) and longitude (−180…180).','error');return false;
+  }
+  setCoords(lat,lng,pan);
+  return true;
+ }
  function currentCoords(){
   const lat=Number($('latitude').value),lng=Number($('longitude').value);
-  if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)throw Error('Set valid GPS coordinates on the map.');
+  if(!Number.isFinite(lat)||!Number.isFinite(lng)||$('latitude').value.trim()===''||$('longitude').value.trim()===''||Math.abs(lat)>90||Math.abs(lng)>180)throw Error('Set valid GPS coordinates on the map.');
   return {latitude:lat,longitude:lng};
  }
  function showPointEditor(){
@@ -230,24 +240,17 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  }
  function newPoint(){
   if(!activePlace){say('Select a parent place card first.','error');return;}
-  // Preserve the position explicitly selected on the map before opening a new point form.
-  const lat=$('latitude').value, lng=$('longitude').value;
-  const hasPickedCoords=lat!==''&&lng!==''&&Number.isFinite(Number(lat))&&Number.isFinite(Number(lng));
-  const picked=hasPickedCoords?{lat:Number(lat),lng:Number(lng)}:null;
-  // clearForm() hides the editor, so reset first and open it afterwards.
-  clearForm(false);
+  // A new point must never inherit coordinates or the marker of the previously selected point.
+  clearForm(true);
   showPointEditor();
   $('pointEnabled').checked=true;
-  if(picked)setCoords(picked.lat,picked.lng,false);
-  else {
-   const c=coordsOf(activePlace);
-   if(c)setCoords(c[0],c[1],false);
-  }
+  const parentCoords=coordsOf(activePlace);
+  if(map&&parentCoords)map.setView(parentCoords,15);
   $('deletePointBtn').disabled=true;
   setFormBaseline();
   $('pointName').focus();
   $('pointEditor').scrollIntoView({behavior:'smooth',block:'start'});
-  say(picked?'New point form opened. The selected map coordinates are filled in; enter a name.':'New point form opened. Enter a name and confirm or adjust the GPS coordinates.');
+  say('New point form opened. Coordinates are empty; enter latitude and longitude or choose a location on the map.');
  }
  async function selectPoint(id){
   showPointEditor();
@@ -379,6 +382,13 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  ['placeSelect','guideEnabled','minAccuracy','latitude','longitude','pointName','description','radius','pointEnabled','language','shortAudioFile','fullAudioFile'].forEach(id=>{
   const el=$(id);if(!el)return;
   el.addEventListener('input',updateActionState);el.addEventListener('change',updateActionState);
+ });
+ // When both GPS fields are complete, reflect typed coordinates on the map on blur/change or Enter.
+ ['latitude','longitude'].forEach(id=>{
+  $(id).addEventListener('change',()=>syncCoordsFromInputs(true));
+  $(id).addEventListener('keydown',event=>{
+   if(event.key==='Enter'){event.preventDefault();syncCoordsFromInputs(true);}
+  });
  });
  // Place-level publication cannot be changed until a parent card is selected.
  $('guideEnabled').addEventListener('change',()=>{
