@@ -9984,7 +9984,7 @@ function processQueue(){
  async function start(){
   if(active||loading)return;
   if(!navigator.geolocation){notify('This browser does not support GPS.');return;}
-  loading=true;setButton(false,true);
+  loading=true;setButton(true,true);
   try{
    if(!audio){audio=document.createElement('audio');audio.id='homeAudioGuidePlayer';audio.preload='none';audio.playsInline=true;audio.setAttribute('playsinline','');audio.style.display='none';document.body.appendChild(audio);audio.addEventListener('ended',processQueue);}
    // Prime Safari's media playback permission directly inside the user's tap.
