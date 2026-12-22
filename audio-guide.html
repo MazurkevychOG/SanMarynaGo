@@ -232,11 +232,28 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  
  }
  function clearForm(clearMap=true){
-  selectedPoint=null;$('pointId').value='';$('pointName').value='';$('description').value='';$('radius').value=30;$('pointEnabled').checked=false;
-  $('latitude').value='';$('longitude').value='';
-  if(clearMap&&marker){map.removeLayer(marker);marker=null;}
+  // Clear every point-specific field, including file inputs, so selecting the same
+  // audio file again still fires a change event and enables Save.
+  selectedPoint=null;
+  $('pointId').value='';
+  $('pointName').value='';
+  $('description').value='';
+  $('radius').value='30';
+  $('pointEnabled').checked=false;
+  $('latitude').value='';
+  $('longitude').value='';
+  $('language').value='uk';
+  $('shortAudioFile').value='';
+  $('fullAudioFile').value='';
+  $('shortAudioInfo').textContent='You can select several short recordings at once. Existing recordings will be kept.';
+  $('fullAudioInfo').textContent='No new full recording selected. Existing recording will be kept.';
+  if(clearMap&&marker&&map){map.removeLayer(marker);marker=null;}
+  const preview=$('audioPreview');if(preview){preview.pause();preview.removeAttribute('src');preview.load();preview.remove();}
   $('assetsList').textContent='Select a saved point to view its audio files.';
-  $('deletePointBtn').disabled=true;renderPoints();hidePointEditor();setFormBaseline();
+  $('deletePointBtn').disabled=true;
+  renderPoints();
+  hidePointEditor();
+  setFormBaseline();
  }
  function newPoint(){
   if(!activePlace){say('Select a parent place card first.','error');return;}
