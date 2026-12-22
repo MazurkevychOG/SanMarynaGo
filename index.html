@@ -1119,7 +1119,7 @@
         .mobile-controls .sq-btn,
         .mobile-controls .sq-btn:hover,
         .mobile-controls .sq-btn:active { background: #3a414d !important; color: #fff !important; }
-        .mobile-controls .sq-btn.return-toggle.on { background: #252b35 !important; box-shadow: inset 0 0 0 2px #fff, 0 1px 3px rgba(0,0,0,.25) !important; }
+        .mobile-controls .sq-btn.return-toggle.on { background: #16a34a !important; color:#fff !important; box-shadow: inset 0 0 0 2px rgba(255,255,255,.75), 0 1px 3px rgba(0,0,0,.25) !important; }
         .mobile-controls .audio-walk-toggle { background: #3a414d !important; color: #fff !important; }
         .mobile-controls .audio-walk-toggle[aria-pressed="true"] { background: #16a34a !important; color: #fff !important; }
         .mobile-controls .btn-save-file[aria-label="Settings"] { background: #3a414d !important; color: #fff !important; }
@@ -1140,7 +1140,9 @@
             .mobile-controls .sq-btn.return-toggle.on,
             .top-controls .sq-btn.return-toggle.on,
             .map-bar-actions .sq-btn.return-toggle.on {
-                background: #252b35 !important;
+                background: #16a34a !important;
+                color:#fff !important;
+                box-shadow: inset 0 0 0 2px rgba(255,255,255,.75), 0 1px 3px rgba(0,0,0,.25) !important;
             }
             .mobile-controls .btn-save-file[aria-label="Settings"],
             .top-controls .btn-save-file[aria-label="Settings"] {
@@ -1290,8 +1292,10 @@
         .clear-sel-btn svg { width: 28px; height: 28px; }
         .map-filter .filter-btn svg, .map-filter .sort-btn svg { width: 26px; height: 26px; }
         /* save-route and trip-cost buttons: grey background, same as the filter button */
-        .save-route-btn, .trip-cost-btn { background: #e2e8f0; color: #4a5568; box-shadow: none; }
+        .save-route-btn, .trip-cost-btn { background: #e2e8f0; color: #4a5568; box-shadow: none; transition: background .12s ease, color .12s ease, transform .12s ease; }
+        .save-route-btn.is-active, .trip-cost-btn.is-active { background:#16a34a !important; color:#fff !important; box-shadow: inset 0 0 0 2px rgba(255,255,255,.75), 0 1px 3px rgba(0,0,0,.25) !important; }
         html[data-theme="dark"] .save-route-btn, html[data-theme="dark"] .trip-cost-btn { background: #2b3445; color: #c3cbd8; }
+        html[data-theme="dark"] .save-route-btn.is-active, html[data-theme="dark"] .trip-cost-btn.is-active { background:#16a34a !important; color:#fff !important; }
         .list-head { padding-right: var(--rx); }
         @media (max-width: 700px) {
             :root { --ph: calc(var(--card-h, 150px) - 12px); --pw: min(var(--ph), 44vw); }
@@ -5970,9 +5974,10 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         pf$('srmName').value = pfDefaultName();
         pf$('srmMeta').textContent = sel.length + ' points · ' + (routeTotals.estimated ? '≈ ' : '') + fmtKm(routeTotals.distance) + ' · ' + fmtTime(routeTotals.duration);
         pf$('saveRouteModal').classList.add('open');
+        document.querySelectorAll('.save-route-btn').forEach(b => b.classList.add('is-active'));
         setTimeout(() => { const i = pf$('srmName'); i.focus(); i.select(); }, 50);
     }
-    function closeSaveRoute() { pf$('saveRouteModal').classList.remove('open'); }
+    function closeSaveRoute() { pf$('saveRouteModal').classList.remove('open'); document.querySelectorAll('.save-route-btn').forEach(b => b.classList.remove('is-active')); }
     async function confirmSaveRoute() {
         if (!await requireCloudAccount()) return;
         const sel = pfSelected();
@@ -6131,7 +6136,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         if (email) setTimeout(() => email.focus(), 250);
         return false;
     }
-    function closeTripCost() { const m = document.getElementById('tripCostModal'); if (m) m.remove(); }
+    function closeTripCost() { const m = document.getElementById('tripCostModal'); if (m) m.remove(); document.querySelectorAll('.trip-cost-btn').forEach(b => b.classList.remove('is-active')); }
     async function showTripCost() {
         if (!await requireCloudAccount()) return;
         const n = places.filter(p => p.selected).length;
@@ -6171,6 +6176,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         m.innerHTML = '<div class="srm-box">' + html + '<div class="srm-acts"><button type="button" id="tcClose">Close</button></div></div>';
         m.addEventListener('click', e => { if (e.target === m) closeTripCost(); });
         document.body.appendChild(m);
+        document.querySelectorAll('.trip-cost-btn').forEach(b => b.classList.add('is-active'));
         document.getElementById('tcClose').onclick = closeTripCost;
     }
     function updateListCount() {
