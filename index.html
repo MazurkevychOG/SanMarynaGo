@@ -9879,7 +9879,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   catch(e){console.info('[Audio guide] Screen Wake Lock unavailable:',e&&e.message||e);}
  }
  async function releaseScreenWakeLock(){const lock=wakeLock;wakeLock=null;if(lock){try{await lock.release();}catch(e){}}}
- const setButton=(on,disabled=false)=>buttons().forEach(b=>{b.setAttribute('aria-pressed',String(on));b.title=on?'Stop automatic audio guide':'Start automatic audio guide';b.setAttribute('aria-label',b.title);b.disabled=disabled;});
+ const setButton=(on,disabled=false)=>buttons().forEach(b=>{b.setAttribute('aria-pressed',String(on));b.title=on?'Stop automatic audio guide':'Start automatic audio guide';b.setAttribute('aria-label',b.title);b.disabled=disabled;b.style.setProperty('background-color',on?'#16a34a':'#3a414d','important');b.style.setProperty('color','#fff','important');b.style.setProperty('box-shadow',on?'inset 0 2px 4px rgba(0,0,0,.28)':'0 1px 3px rgba(0,0,0,.18)','important');});
  const notify=msg=>{if(typeof window.toast==='function')window.toast(msg);else console.info('[Audio guide]',msg);};
  const dist=(a,b,c,d)=>{const r=x=>x*Math.PI/180,R=6371000,dl=r(c-a),dn=r(d-b),q=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2;return 2*R*Math.atan2(Math.sqrt(q),Math.sqrt(1-q));};
  async function loadOfflineData(){
