@@ -4851,6 +4851,10 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         let el = document.getElementById('cardView');
         if (!el) { el = document.createElement('div'); el.id = 'cardView'; document.body.appendChild(el); }
         const scroll = (el.querySelector('.cv-body') || {}).scrollTop || 0;
+        // Keep the audio section DOM when only the photo changes. Rebuilding it
+        // caused every audio point accordion to flash closed/open during carousel navigation.
+        const previousAudioMount = el.querySelector('#cvAudioMount');
+        const preserveAudioMount = !!previousAudioMount && _cvAudioState.placeId === String(p.id) && !editing;
         el.innerHTML =
             `<div class="cv-photo">${photo}</div>` +
             `<div class="cv-body">` +
@@ -4873,10 +4877,14 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
                 : (can ? '<button type="button" class="cv-del" aria-label="Delete" title="Delete">🗑</button><button type="button" class="cv-edit">✎ Edit</button><button type="button" class="cv-close" aria-label="Close" title="Close">✕</button>' : '<button type="button" class="cv-close" aria-label="Close" title="Close">✕</button>')) +
             `</div>`;
         const body = el.querySelector('.cv-body'); if (body) body.scrollTop = scroll;
+        if (preserveAudioMount) {
+            const newAudioMount = el.querySelector('#cvAudioMount');
+            if (newAudioMount) newAudioMount.replaceWith(previousAudioMount);
+        }
         const v = el.querySelector('.cv-photo video'); if (v) v.addEventListener('click', e => e.stopPropagation());
         if (editing) el.querySelectorAll('#cvName,#cvCoords,#cvUrl,#cvCountry').forEach(inp => inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); cvSave(); } }));
         cvFitHeight();
-        cvRenderAudioSection(p.id);
+        if (!preserveAudioMount) cvRenderAudioSection(p.id);
         rvRenderCardSection(p.id);
     }
 
@@ -4907,7 +4915,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             const langs = [...new Set(assets.map(x => x.language))];
             if (!langs.includes(_cvAudioState.language)) _cvAudioState.language = langs.includes('uk') ? 'uk' : langs[0];
             const langLabel = x => ({uk:'Українська',en:'English',sq:'Shqip'}[x] || x);
-            mount.innerHTML = '<div class="cv-audio-tools"><label>Мова <select id="cvAudioLanguage" class="cv-in">' +
+            mount.innerHTML = '<details class="cv-audio-section"><summary>🎧 Аудіоточки (' + points.length + ')</summary>' +
+                '<div class="cv-audio-tools"><label>Мова <select id="cvAudioLanguage" class="cv-in">' +
                 langs.map(x => '<option value="' + esc(x) + '"' + (x === _cvAudioState.language ? ' selected' : '') + '>' + esc(langLabel(x)) + '</option>').join('') +
                 '</select></label></div>' +
                 '<div class="cv-audio-list">' + points.map(p => {
@@ -4918,7 +4927,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
                         (a.duration_seconds ? ' · ' + Math.floor(a.duration_seconds/60) + ':' + String(a.duration_seconds%60).padStart(2,'0') : '') + '</button>').join('');
                     return '<details class="cv-audio-point"><summary>' + esc(p.name) + '</summary>' + desc +
                         '<div class="cv-audio-actions">' + (controls || '<span class="cv-audio-muted">Немає записів цією мовою.</span>') + '</div></details>';
-                }).join('') + '</div><div class="cv-audio-player" id="cvAudioPlayer" hidden><div class="cv-audio-now" id="cvAudioNow"></div><audio id="cvAudioElement" controls preload="none" playsinline></audio></div>';
+                }).join('') + '</div><div class="cv-audio-player" id="cvAudioPlayer" hidden><div class="cv-audio-now" id="cvAudioNow"></div><audio id="cvAudioElement" controls preload="none" playsinline></audio></div></details>';
             const select = mount.querySelector('#cvAudioLanguage');
             if (select) select.onchange = () => { _cvAudioState.language = select.value; cvRenderAudioSection(pid); };
             mount.querySelectorAll('[data-audio-id]').forEach(btn => btn.onclick = () => cvPlayAudio(btn.dataset.audioId, pid));
@@ -4956,7 +4965,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         }
     }
     const _cvAudioCss = document.createElement('style');
-    _cvAudioCss.textContent = '#cardView .cv-audio-tools{margin:6px 0 10px}#cardView .cv-audio-tools label{display:flex;align-items:center;gap:10px;font-size:13px}#cardView .cv-audio-tools select{max-width:190px;margin:0}#cardView .cv-audio-point{border:1px solid #d9e1e8;border-radius:10px;margin:7px 0;background:rgba(255,255,255,.65);overflow:hidden}#cardView .cv-audio-point summary{cursor:pointer;padding:11px 13px;font-weight:650}#cardView .cv-audio-desc{padding:0 13px 8px;color:#64748b;font-size:13px}#cardView .cv-audio-actions{display:flex;flex-wrap:wrap;gap:7px;padding:0 12px 12px}#cardView .cv-audio-play{border:0;border-radius:8px;background:#e7f1f7;color:#164e63;padding:9px 12px;font:inherit;font-size:13px;cursor:pointer}#cardView .cv-audio-play:disabled{opacity:.5}#cardView .cv-audio-muted{font-size:12px;color:#64748b}#cardView .cv-audio-player{position:sticky;bottom:0;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px;margin-top:10px;box-shadow:0 2px 12px #0001}#cardView .cv-audio-now{font-size:13px;font-weight:650;margin-bottom:7px}#cardView .cv-audio-player audio{width:100%;height:38px}';
+    _cvAudioCss.textContent = '#cardView .cv-audio-section{border:1px solid #d9e1e8;border-radius:10px;margin:6px 0 10px;background:rgba(255,255,255,.45);overflow:hidden}#cardView .cv-audio-section>summary{cursor:pointer;padding:11px 13px;font-weight:700}#cardView .cv-audio-section[open]>summary{border-bottom:1px solid #d9e1e8}#cardView .cv-audio-tools{margin:10px 12px}#cardView .cv-audio-tools label{display:flex;align-items:center;gap:10px;font-size:13px}#cardView .cv-audio-tools select{max-width:190px;margin:0}#cardView .cv-audio-point{border:1px solid #d9e1e8;border-radius:10px;margin:7px 0;background:rgba(255,255,255,.65);overflow:hidden}#cardView .cv-audio-point summary{cursor:pointer;padding:11px 13px;font-weight:650}#cardView .cv-audio-desc{padding:0 13px 8px;color:#64748b;font-size:13px}#cardView .cv-audio-actions{display:flex;flex-wrap:wrap;gap:7px;padding:0 12px 12px}#cardView .cv-audio-play{border:0;border-radius:8px;background:#e7f1f7;color:#164e63;padding:9px 12px;font:inherit;font-size:13px;cursor:pointer}#cardView .cv-audio-play:disabled{opacity:.5}#cardView .cv-audio-muted{font-size:12px;color:#64748b}#cardView .cv-audio-player{position:sticky;bottom:0;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px;margin-top:10px;box-shadow:0 2px 12px #0001}#cardView .cv-audio-now{font-size:13px;font-weight:650;margin-bottom:7px}#cardView .cv-audio-player audio{width:100%;height:38px}';
     document.head.appendChild(_cvAudioCss);
 
     let _rvFocusRatingPid = null;
