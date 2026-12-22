@@ -113,6 +113,39 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    full:[...($('fullAudioFile').files||[])].map(f=>[f.name,f.size,f.lastModified])
   });
  }
+
+ const PAGE_STATE_KEY='sanmaryna-audio-guide-page-state-v1';
+ function persistPageState(){
+  try{sessionStorage.setItem(PAGE_STATE_KEY,JSON.stringify({
+   place:$('placeSelect').value,selectedPoint:selectedPoint==null?null:String(selectedPoint),
+   editorOpen:!$('pointEditor').classList.contains('hidden'),guide:$('guideEnabled').checked,
+   accuracy:$('minAccuracy').value,lat:$('latitude').value,lng:$('longitude').value,
+   name:$('pointName').value,description:$('description').value,radius:$('radius').value,
+   enabled:$('pointEnabled').checked,language:$('language').value,
+   mapCenter:map?map.getCenter().toArray():null,mapZoom:map?map.getZoom():null
+  }));}catch(e){console.warn('[Audio guide] Could not preserve page state:',e);}
+ }
+ async function restorePageState(){
+  let state;try{state=JSON.parse(sessionStorage.getItem(PAGE_STATE_KEY)||'null');}catch(e){state=null;}
+  if(!state||!state.place||!places.some(p=>String(p.id)===String(state.place)))return;
+  $('placeSelect').value=String(state.place);await loadPlace();
+  if(state.selectedPoint!=null&&points.some(p=>String(p.id)===String(state.selectedPoint)))await selectPoint(state.selectedPoint);
+  else if(state.editorOpen){selectedPoint=null;showPointEditor();}
+  $('guideEnabled').checked=!!state.guide;$('minAccuracy').value=state.accuracy??30;
+  $('latitude').value=state.lat??'';$('longitude').value=state.lng??'';
+  $('pointName').value=state.name??'';$('description').value=state.description??'';
+  $('radius').value=state.radius??30;$('pointEnabled').checked=!!state.enabled;$('language').value=state.language||'uk';
+  $('shortAudioFile').value='';$('fullAudioFile').value='';
+  $('shortAudioInfo').textContent='Please reselect any new short recordings; browsers do not restore file selections after reload.';
+  $('fullAudioInfo').textContent='Please reselect any new full recording; browsers do not restore file selections after reload.';
+  if(state.editorOpen)showPointEditor();
+  if(map&&Array.isArray(state.mapCenter)&&state.mapCenter.length===2)map.setView(state.mapCenter,Number(state.mapZoom)||map.getZoom());
+  if(state.lat!==''&&state.lng!==''&&Number.isFinite(Number(state.lat))&&Number.isFinite(Number(state.lng))&&Math.abs(Number(state.lat))<=90&&Math.abs(Number(state.lng))<=180){
+   if(!map&&state.editorOpen)initMap();if(map)setCoords(Number(state.lat),Number(state.lng),false);
+  }else if(marker&&map){map.removeLayer(marker);marker=null;}
+  setFormBaseline();if(state.selectedPoint!=null){const p=points.find(x=>String(x.id)===String(state.selectedPoint));if(p)selectedPoint=p.id;}
+  updateActionState();if(state.editorOpen)refreshMapLayout();
+ }
  function updateActionState(){
   const changed=formBaseline!==null&&formState()!==formBaseline;
   $('saveAllBtn').disabled=!changed;
@@ -149,6 +182,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   if(re||!role){say('Access denied: administrator role could not be confirmed.','error');return;}
   $('workspace').classList.remove('hidden');say('Administrator access confirmed.','ok');
   await loadPlaces();
+  await restorePageState();
  }
  async function loadPlaces(){
   const {data,error}=await client.from('sanmaryna_places').select('id,payload').order('id');
@@ -396,11 +430,13 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   await loadPoints();say('Audio point and all its audio files deleted.','ok');
  }
  async function run(fn){try{await fn();}catch(e){console.error(e);say(e?.message||'An error occurred.','error');}}
- function returnToApp(){if(window.parent!==window){window.parent.postMessage({type:'sanmaryna-close-admin'},location.origin);return;}location.replace('./');}
+ function returnToApp(){try{sessionStorage.removeItem(PAGE_STATE_KEY);}catch(e){}if(window.parent!==window){window.parent.postMessage({type:'sanmaryna-close-admin'},location.origin);return;}location.replace('./');}
  ['placeSelect','guideEnabled','minAccuracy','latitude','longitude','pointName','description','radius','pointEnabled','language','shortAudioFile','fullAudioFile'].forEach(id=>{
   const el=$(id);if(!el)return;
-  el.addEventListener('input',updateActionState);el.addEventListener('change',updateActionState);
+  el.addEventListener('input',()=>{updateActionState();persistPageState();});
+  el.addEventListener('change',()=>{updateActionState();persistPageState();});
  });
+ window.addEventListener('pagehide',persistPageState);
  // When both GPS fields are complete, reflect typed coordinates on the map on blur/change or Enter.
  ['latitude','longitude'].forEach(id=>{
   $(id).addEventListener('change',()=>syncCoordsFromInputs(true));
