@@ -4992,7 +4992,21 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
                 }).join('') + '</div><div class="cv-audio-player" id="cvAudioPlayer" hidden><div class="cv-audio-now" id="cvAudioNow"></div><audio id="cvAudioElement" controls preload="none" playsinline></audio></div></details>';
             const select = mount.querySelector('#cvAudioLanguage');
             if (select) select.onchange = () => { _cvAudioState.language = select.value; cvRenderAudioSection(pid); };
-            mount.querySelectorAll('[data-audio-id]').forEach(btn => btn.onclick = () => cvPlayAudio(btn.dataset.audioId, pid));
+            mount.querySelectorAll('[data-audio-id]').forEach(btn => {
+                btn.dataset.playLabel = btn.textContent.trim();
+                btn.onclick = () => {
+                    const audio = mount.querySelector('#cvAudioElement');
+                    if (btn.classList.contains('is-playing') && audio) {
+                        audio.pause();
+                        try { audio.currentTime = 0; } catch (e) {}
+                        mount.querySelectorAll('[data-audio-id]').forEach(b => { b.classList.remove('is-playing'); b.textContent = b.dataset.playLabel || b.textContent; });
+                        const title = mount.querySelector('#cvAudioNow');
+                        if (title) title.textContent = 'Розповідь зупинено';
+                        return;
+                    }
+                    cvPlayAudio(btn.dataset.audioId, pid);
+                };
+            });
         } catch (e) {
             console.warn('Card audio guide load failed:', e);
             mount.textContent = 'Не вдалося завантажити аудіоточки: ' + (e.message || e);
@@ -5019,9 +5033,14 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             if (title) title.textContent = (point ? point.name : 'Аудіоточка') + ' — ' + (asset.audio_type === 'short' ? 'коротка розповідь' : 'повна розповідь');
             playerWrap.hidden = false;
             await audio.play();
-            mount.querySelectorAll('[data-audio-id]').forEach(b => b.classList.toggle('is-playing', String(b.dataset.audioId) === String(assetId)));
-            audio.onplay = () => mount.querySelectorAll('[data-audio-id]').forEach(b => b.classList.toggle('is-playing', String(b.dataset.audioId) === String(assetId)));
-            audio.onpause = audio.onended = () => mount.querySelectorAll('[data-audio-id]').forEach(b => b.classList.remove('is-playing'));
+            const setPlayingButton = playing => mount.querySelectorAll('[data-audio-id]').forEach(b => {
+                const isCurrent = playing && String(b.dataset.audioId) === String(assetId);
+                b.classList.toggle('is-playing', isCurrent);
+                b.textContent = isCurrent ? 'Ⅱ ' + (b.dataset.playLabel || '').replace(/^▶\\s*/, '') : (b.dataset.playLabel || b.textContent);
+            });
+            setPlayingButton(true);
+            audio.onplay = () => setPlayingButton(true);
+            audio.onpause = audio.onended = () => setPlayingButton(false);
         } catch (e) {
             console.error('Card audio playback failed:', e);
             if (title) title.textContent = 'Не вдалося відтворити аудіо: ' + (e.message || e);
