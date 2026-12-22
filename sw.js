@@ -162,7 +162,7 @@ self.addEventListener('fetch', event => {
         // The listener page has its own offline shell; admin pages remain network-only.
         if (url.pathname.endsWith('/audio-listen.html')) { event.respondWith(audioListenShell(req)); return; }
         if (url.pathname.endsWith('/admin.html') || url.pathname.endsWith('/audio-guide.html')) return;
-        const isIndex = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
+        const isIndex = url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
         if (isIndex) {
             if (url.searchParams.has('_')) return;          // «is there a new version?» → straight to the network
             event.respondWith(appShell(req));
