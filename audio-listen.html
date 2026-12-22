@@ -228,6 +228,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    if(!a.playbackUrl){diagnostic('PLAY_NO_URL',{audioId:String(id),pointId:String(a.point_id)});say('Preparing audio for mobile playback… Please tap the play button again in a moment.');prepareAudioSources();return false;}
    const p=points.find(x=>String(x.id)===String(a.point_id));const audio=$('player');
    diagnostic('PAUSE_PREVIOUS',{currentSrc:audio.currentSrc||audio.src||'',paused:audio.paused,readyState:audio.readyState});
+   currentPlayingAssetId=null;syncStoryPlaybackUi();
    audio.pause();audio.src=a.playbackUrl;audio.load();
    $('nowTitle').textContent=(p?.name||'Audio story')+' — '+(a.audio_type==='short'?'short story':'full story');
    $('nowInfo').textContent='Language: '+a.language+' · '+(a.duration_seconds?Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'duration unknown');
