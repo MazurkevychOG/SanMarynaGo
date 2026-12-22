@@ -35,7 +35,7 @@ audio{width:100%;margin-top:10px}.toolbar{display:flex;gap:10px;align-items:cent
 
 /* Brief visual feedback for confirmation and transfer actions. */
 button.action-success-flash,input.action-success-flash{background-color:#16a34a!important;border-color:#16a34a!important;color:#fff!important;transition:background-color .1s ease,border-color .1s ease,color .1s ease}
-.audio-guide-mark{display:inline-flex;align-items:center;justify-content:center;margin-left:6px;width:19px;height:19px;border-radius:50%;background:#f4c542;color:#263238;border:1px solid rgba(0,0,0,.16);font-family:serif;font-size:16px;line-height:1;vertical-align:middle;flex:0 0 auto}
+.audio-guide-mark{display:inline-flex;align-items:center;justify-content:center;margin-left:6px;width:19px;height:19px;border-radius:50%;background:#f4c542;color:#263238;border:1px solid rgba(0,0,0,.16);font-family:serif;font-size:16px;line-height:1;vertical-align:middle;flex:0 0 auto}.audio-story-btn.is-playing{background:#16834a!important;border-color:#16834a!important;color:#fff!important;box-shadow:0 0 0 2px rgba(22,131,74,.18)}.leaflet-marker-icon.audio-point-playing{filter:hue-rotate(85deg) saturate(1.5) brightness(.92)}
 </style></head>
 <body><main>
 <header><div><h1>🎧 SanMarynaGO Audio Guide</h1><div class="muted">Listen to stories about interesting places</div></div><button class="secondary back-home" id="back" type="button">← Back to home</button></header>
@@ -51,7 +51,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  const URL='https://krdvrbphkzbkrrahiknq.supabase.co',KEY='sb_publishable_rAEnvsjXJyUfHab4ynL3Wg_CquBYQVj',BUCKET='sanmaryna-audio';
  const db=window.supabase?.createClient(URL,KEY,{auth:{persistSession:false,autoRefreshToken:false}});
  const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- let places=[],points=[],assets=[],map,markers={},activePoint=null,watchId=null,walking=false,walkQueue=[],queuedIds=new Set(),insidePointIds=new Set(),queueBusy=false,offlinePackages=[],offlineMode=false,lastGpsPosition=null,activeAutoAudioId=null,playbackRequestId=0;
+ let places=[],points=[],assets=[],map,markers={},activePoint=null,watchId=null,walking=false,walkQueue=[],queuedIds=new Set(),insidePointIds=new Set(),queueBusy=false,offlinePackages=[],offlineMode=false,lastGpsPosition=null,activeAutoAudioId=null,playbackRequestId=0,currentPlayingAssetId=null;
  const DIAG_KEY='sanmaryna-audio-diagnostics-v1';
  let diagnosticEntries=[];
  function diagnostic(event,details={}){
@@ -72,14 +72,12 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  async function showOfflineInfo(){try{const p=await offlineGet(offlineKey($('place').value,$('language').value));$('offlineInfo').textContent=p?'Available offline · '+formatBytes(p.bytes||0)+' · saved '+new Date(p.savedAt).toLocaleString():'Not downloaded for offline use.';}catch(e){$('offlineInfo').textContent='Offline storage unavailable in this browser.';}}
  async function downloadOffline(){
   const btn=$('downloadOffline');btn.disabled=true;
-  let downloadedFiles=0,downloadedBytes=0,savedPackages=0;
+  let downloadedFiles=0,downloadedBytes=0,skippedFiles=0,savedPackages=0;
   try{
    const groups=new Map();
    assets.forEach(asset=>{
-    const point=points.find(p=>String(p.id)===String(asset.point_id));
-    if(!point)return;
-    const place=places.find(p=>String(p.id)===String(point.place_id));
-    if(!place)return;
+    const point=points.find(p=>String(p.id)===String(asset.point_id));if(!point)return;
+    const place=places.find(p=>String(p.id)===String(point.place_id));if(!place)return;
     const key=offlineKey(place.id,asset.language);
     if(!groups.has(key))groups.set(key,{place,language:asset.language,points:[],assets:[]});
     const group=groups.get(key);
@@ -87,34 +85,42 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     group.assets.push(asset);
    });
    const allGroups=[...groups.values()];
-   const totalFiles=allGroups.reduce((n,g)=>n+g.assets.length,0);
-   if(!totalFiles){say('No published audio recordings are available to download.',true);return;}
-   let groupIndex=0;
+   if(!allGroups.length){say('No published audio recordings are available to download.',true);return;}
+   const previousPackages=await offlineGetAll();let groupIndex=0;
    for(const group of allGroups){
     groupIndex++;
-    const saved=[];let packageBytes=0;
+    const key=offlineKey(group.place.id,group.language);
+    const previous=previousPackages.find(pkg=>pkg.key===key);
+    const localByPath=new Map((previous?.assets||[]).filter(a=>a.blob).map(a=>[String(a.storage_path||''),a]));
+    const remoteByFolder=new Map();
     for(const asset of group.assets){
-     say('Downloading offline audio · place/language '+groupIndex+'/'+allGroups.length+' · file '+(downloadedFiles+1)+'/'+totalFiles+'…');
-     const {data,error}=await db.storage.from(BUCKET).createSignedUrl(asset.storage_path,3600);
-     if(error)throw error;
+     const path=String(asset.storage_path||''),slash=path.lastIndexOf('/');
+     const folder=slash>=0?path.slice(0,slash):'',name=slash>=0?path.slice(slash+1):path;
+     if(!remoteByFolder.has(folder)){
+      const {data,error}=await db.storage.from(BUCKET).list(folder,{limit:1000});
+      if(error)throw error;
+      remoteByFolder.set(folder,new Map((data||[]).map(item=>[String(item.name),Number(item.metadata?.size??item.size??NaN)])));
+     }
+     const remoteSize=remoteByFolder.get(folder).get(name),local=localByPath.get(path),localSize=Number(local?.blob?.size);
+     if(local&&Number.isFinite(remoteSize)&&remoteSize>0&&localSize===remoteSize){skippedFiles++;continue;}
+     say('Syncing audio · place/language '+groupIndex+'/'+allGroups.length+' · new file '+(downloadedFiles+1)+'…');
+     const {data,error:signError}=await db.storage.from(BUCKET).createSignedUrl(path,3600);
+     if(signError)throw signError;
      const response=await fetch(data.signedUrl);
-     if(!response.ok)throw Error('Audio download failed ('+response.status+'): '+asset.storage_path);
-     const blob=await response.blob();
-     if(!blob.size)throw Error('An audio file is empty: '+asset.storage_path);
-     packageBytes+=blob.size;downloadedBytes+=blob.size;downloadedFiles++;
-     saved.push({...asset,blob});
+     if(!response.ok)throw Error('Audio download failed ('+response.status+'): '+path);
+     const blob=await response.blob();if(!blob.size)throw Error('An audio file is empty: '+path);
+     localByPath.set(path,{...asset,blob});downloadedBytes+=blob.size;downloadedFiles++;
     }
-    const pkg={key:offlineKey(group.place.id,group.language),placeId:String(group.place.id),placeName:placeName(group.place),language:group.language,points:group.points,assets:saved,bytes:packageBytes,savedAt:new Date().toISOString()};
-    await offlinePut(pkg);savedPackages++;
+    const saved=group.assets.map(asset=>localByPath.get(String(asset.storage_path||''))).filter(a=>a?.blob);
+    const packageBytes=saved.reduce((sum,a)=>sum+(Number(a.blob?.size)||0),0);
+    await offlinePut({key,placeId:String(group.place.id),placeName:placeName(group.place),language:group.language,points:group.points,assets:saved,bytes:packageBytes,savedAt:new Date().toISOString()});
+    savedPackages++;
    }
    offlinePackages=await offlineGetAll();
-   say('Offline download complete: '+savedPackages+' place/language packages, '+downloadedFiles+' audio files · '+formatBytes(downloadedBytes)+'. All are available without internet.');
+   say('Offline sync complete: '+downloadedFiles+' new/updated files, '+skippedFiles+' already up to date · '+formatBytes(downloadedBytes)+'.');
    await showOfflineInfo();
-  }catch(e){
-   console.error(e);
-   say('Offline download stopped after '+savedPackages+' packages and '+downloadedFiles+' files. '+(e.message||e),true);
-   try{offlinePackages=await offlineGetAll();await showOfflineInfo();}catch(ignore){}
-  }finally{btn.disabled=false;}
+  }catch(e){console.error(e);say('Offline sync stopped after '+savedPackages+' packages. '+(e.message||e),true);try{offlinePackages=await offlineGetAll();await showOfflineInfo();}catch(ignore){}}
+  finally{btn.disabled=false;}
  }
  function applyOfflinePackage(){const placeId=$('place').value;const matching=offlinePackages.filter(p=>String(p.placeId)===String(placeId));const languages=[...new Set(matching.map(p=>p.language))];const current=$('language').value;$('language').innerHTML=languages.map(l=>'<option value="'+esc(l)+'">'+esc(({uk:'Ukrainian',en:'English',sq:'Shqip'}[l]||l))+'</option>').join('');if(languages.includes(current))$('language').value=current;const pkg=matching.find(p=>p.language===$('language').value)||matching[0];points=pkg?(pkg.points||[]):[];assets=pkg?(pkg.assets||[]).map(a=>({...a,offlineBlob:a.blob,offlineOnly:true})):[];places=pkg?[{id:pkg.placeId,payload:{name:pkg.placeName}}]:[];render();prepareAudioSources();showOfflineInfo();}
  async function loadOfflinePackages(){offlineMode=true;offlinePackages=await offlineGetAll();if(!offlinePackages.length)throw Error('No offline audio packages are saved on this device. Connect to the internet and download a place first.');const unique=[...new Map(offlinePackages.map(p=>[String(p.placeId),p])).values()];$('place').innerHTML=unique.map(p=>'<option value="'+esc(p.placeId)+'">'+esc(p.placeName)+'</option>').join('');$('place').value=unique[0].placeId;applyOfflinePackage();say('Offline mode: using audio saved on this device.');}
@@ -180,11 +186,11 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   $('points').innerHTML=list.length?list.map(p=>{
    const as=assets.filter(a=>a.point_id===p.id&&a.language===$('language').value);
    const desc=p.description?'<p class="muted">'+esc(p.description)+'</p>':'';
-   const buttons=as.map(a=>'<button data-play="'+esc(a.id)+'">'+(a.audio_type==='short'?'▶ Short story':'▶ Full story')+(a.duration_seconds?' · '+Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'')+'</button>').join('');
+   const buttons=as.map(a=>'<button type="button" class="audio-story-btn" data-play="'+esc(a.id)+'" aria-pressed="false">▶ '+(a.audio_type==='short'?'Short story':'Full story')+(a.duration_seconds?' · '+Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'')+'</button>').join('');
    return '<article class="point" id="point-'+esc(p.id)+'"><h3>'+esc(p.name)+' <span class="audio-guide-mark" title="Published audio guide" aria-label="Published audio guide">𝄞</span></h3>'+desc+'<div class="hint">Point radius: '+Number(p.trigger_radius_m||30)+' m</div><div class="actions">'+(buttons||'<span class="hint">No recordings are available in the selected language.</span>')+'</div></article>';
   }).join(''):'There are no published stories for this place.';
   if(map){Object.values(markers).forEach(m=>map.removeLayer(m));markers={};
-   list.forEach(p=>{const m=L.marker([p.latitude,p.longitude]).addTo(map).bindPopup('<b>'+esc(p.name)+'</b>');m.on('click',()=>{$('point-'+p.id)?.scrollIntoView({behavior:'smooth',block:'center'});});markers[p.id]=m;});
+   list.forEach(p=>{const m=L.marker([p.latitude,p.longitude]).addTo(map).bindPopup('<b>'+esc(p.name)+'</b>');m.on('click',()=>{$('point-'+p.id)?.scrollIntoView({behavior:'smooth',block:'center'});});markers[String(p.id)]=m;});
    if(list.length){const bounds=L.latLngBounds(list.map(p=>[p.latitude,p.longitude]));map.fitBounds(bounds.pad(.18),{maxZoom:16});}
   }
   $('points').onclick=event=>{
@@ -192,9 +198,25 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    if(!button)return;
    event.preventDefault();
    const id=button.dataset.play;
+   if(String(currentPlayingAssetId)===String(id)&&!$('player').paused){$('player').pause();return;}
    say('Play selected · preparing audio…');
    playAsset(id,false);
   };
+ }
+ function syncStoryPlaybackUi(){
+  const audio=$('player'),playing=!!(audio&&!audio.paused&&!audio.ended&&currentPlayingAssetId);
+  document.querySelectorAll('[data-play]').forEach(button=>{
+   const active=playing&&String(button.dataset.play)===String(currentPlayingAssetId);
+   const asset=assets.find(a=>String(a.id)===String(button.dataset.play));
+   const label=(asset?.audio_type==='short'?'Short story':'Full story')+(asset?.duration_seconds?' · '+Math.floor(asset.duration_seconds/60)+':'+String(asset.duration_seconds%60).padStart(2,'0'):'');
+   button.classList.toggle('is-playing',!!active);button.setAttribute('aria-pressed',String(!!active));
+   button.textContent=(active?'Ⅱ ':'▶ ')+label;
+  });
+  Object.entries(markers).forEach(([pointId,marker])=>{
+   const asset=assets.find(a=>String(a.id)===String(currentPlayingAssetId));
+   const active=playing&&asset&&String(asset.point_id)===String(pointId);
+   marker.getElement()?.classList.toggle('audio-point-playing',!!active);
+  });
  }
  async function playAsset(id,fromQueue=false){
   const a=assets.find(x=>String(x.id)===String(id));if(!a){diagnostic('PLAY_ABORT',{reason:'audio asset not found',audioId:id});return false;}
@@ -209,8 +231,11 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    audio.pause();audio.src=a.playbackUrl;audio.load();
    $('nowTitle').textContent=(p?.name||'Audio story')+' — '+(a.audio_type==='short'?'short story':'full story');
    $('nowInfo').textContent='Language: '+a.language+' · '+(a.duration_seconds?Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'duration unknown');
+   currentPlayingAssetId=String(id);
    const playRequest=audio.play();if(playRequest&&typeof playRequest.then==='function')await playRequest;
    if(requestId!==playbackRequestId){diagnostic('PLAY_STALE',{audioId:String(id),requestId,currentRequestId:playbackRequestId});return false;}
+   if(audio.paused){currentPlayingAssetId=null;syncStoryPlaybackUi();return false;}
+   syncStoryPlaybackUi();
    diagnostic('PLAY_STARTED',{audioId:String(id),pointId:String(a.point_id),paused:audio.paused,readyState:audio.readyState});
    say('Now playing: '+(p?.name||'Audio story'));return true;
   }catch(e){
@@ -309,9 +334,10 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    updateGpsStatus(messages[err.code]||'GPS error: '+err.message);stopWalk();
   },{enableHighAccuracy:true,maximumAge:0,timeout:15000});
  }
- $('player').addEventListener('pause',()=>diagnostic('AUDIO_PAUSE_EVENT',{currentSrc:$('player').currentSrc||$('player').src||'',currentTime:$('player').currentTime,ended:$('player').ended}));
- $('player').addEventListener('error',()=>diagnostic('AUDIO_ELEMENT_ERROR',{code:$('player').error?.code,message:$('player').error?.message||null,currentSrc:$('player').currentSrc||$('player').src||''}));
- $('player').addEventListener('ended',()=>{
+ $('player').addEventListener('play',()=>syncStoryPlaybackUi());
+ $('player').addEventListener('pause',()=>{currentPlayingAssetId=null;syncStoryPlaybackUi();diagnostic('AUDIO_PAUSE_EVENT',{currentSrc:$('player').currentSrc||$('player').src||'',currentTime:$('player').currentTime,ended:$('player').ended});});
+ $('player').addEventListener('error',()=>{currentPlayingAssetId=null;syncStoryPlaybackUi();diagnostic('AUDIO_ELEMENT_ERROR',{code:$('player').error?.code,message:$('player').error?.message||null,currentSrc:$('player').currentSrc||$('player').src||''});});
+ $('player').addEventListener('ended',()=>{currentPlayingAssetId=null;syncStoryPlaybackUi();
   diagnostic('AUDIO_ENDED',{activeAutoAudioId,currentTime:$('player').currentTime});
   if(activeAutoAudioId){
    const current=assets.find(a=>String(a.id)===activeAutoAudioId);
