@@ -1114,6 +1114,18 @@
         @media (min-width: 701px) { .btn-map-open { display: none !important; } }
         /* шапка телефону: усе в один рядок */
         .mobile-controls { gap: 4px; flex-wrap: nowrap; align-items: center; flex: 0 0 auto; }
+    @media (max-width: 700px) {
+        /* Mobile control buttons use the same graphite tone as altitude and speedometer. */
+        .mobile-controls .sq-btn,
+        .mobile-controls .sq-btn:hover,
+        .mobile-controls .sq-btn:active { background: #3a414d !important; color: #fff !important; }
+        .mobile-controls .sq-btn.return-toggle.on { background: #252b35 !important; box-shadow: inset 0 0 0 2px #fff, 0 1px 3px rgba(0,0,0,.25) !important; }
+        .mobile-controls .audio-walk-toggle,
+        .mobile-controls .audio-walk-toggle[aria-pressed="true"] { background: #3a414d !important; color: #fff !important; }
+        .mobile-controls .btn-save-file[aria-label="Settings"] { background: #3a414d !important; color: #fff !important; }
+        #altBar.in-bar { background: transparent !important; color: #3a414d !important; border: 0 !important; box-shadow: none !important; }
+        html[data-theme="dark"] #altBar.in-bar { color: #e2e8f0 !important; }
+    }
         .mobile-controls .spd-sq { margin-left: 0; }
         .mobile-header { flex-wrap: nowrap; }
         .mh-left { flex: 1 1 0; min-width: 0; }
@@ -2363,7 +2375,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     else if (bc.contains('map-open')) { host = document.querySelector('#mapOverlay .map-bar-actions'); before = host && host.firstElementChild; }
     else {
       const mc = document.querySelector('.mobile-controls');
-      if (mc && mc.offsetParent !== null) { host = mc; const sp = document.getElementById('speedoPill'); before = sp ? sp.nextElementSibling : mc.firstElementChild; }
+      if (mc && mc.offsetParent !== null) { host = mc; before = mc.firstElementChild; }
       else { const tc = document.querySelector('.top-controls'); if (tc && tc.offsetParent !== null) { host = tc; before = tc.firstElementChild; } }
     }
     if (!host) {                                                  // no button row on the screen (speedometer): a plain fixed square in the corner
