@@ -239,7 +239,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    const asset=assets.find(a=>String(a.id)===String(button.dataset.play));
    const label=(asset?.audio_type==='short'?'Short story':'Full story')+(asset?.duration_seconds?' · '+Math.floor(asset.duration_seconds/60)+':'+String(asset.duration_seconds%60).padStart(2,'0'):'');
    button.classList.toggle('is-playing',!!active);button.setAttribute('aria-pressed',String(!!active));
-   button.textContent=(active?'Ⅱ ':'▶ ')+label;
+   button.textContent=(active?'■ Stop · ':'▶ ')+label;
   });
   Object.entries(markers).forEach(([pointId,marker])=>{
    const asset=assets.find(a=>String(a.id)===String(currentPlayingAssetId));
