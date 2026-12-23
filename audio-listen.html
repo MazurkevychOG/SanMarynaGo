@@ -172,22 +172,24 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     if(a.offlineBlob||a.blob){
      const blob=offlinePlaybackBlob(a);
      diagnostic('OFFLINE_AUDIO_SOURCE',{audioId:String(a.id),path:String(a.storage_path||''),originalType:(a.offlineBlob||a.blob)?.type||'',playbackType:blob?.type||'',size:blob?.size||0});
-     // Blob URLs are scoped to the document that created them. Never reuse
-     // a playbackUrl restored from IndexedDB or a previous page session.
+     // iOS Safari can reject locally stored audio served through blob: URLs.
+     // Use a self-contained data: URL on iPhone/iPad; keep blob: on other browsers.
      if(a.playbackUrl&&String(a.playbackUrl).startsWith('blob:')&&window.URL&&typeof window.URL.revokeObjectURL==='function'){
       try{window.URL.revokeObjectURL(a.playbackUrl);}catch(ignore){}
      }
      a.playbackUrl='';
-     if(window.URL&&typeof window.URL.createObjectURL==='function'){
-      a.playbackUrl=window.URL.createObjectURL(blob);
-     }else{
+     const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+     if(isIOS||!window.URL||typeof window.URL.createObjectURL!=='function'){
       a.playbackUrl=await new Promise((resolve,reject)=>{
        const reader=new FileReader();
        reader.onload=()=>resolve(String(reader.result||''));
        reader.onerror=()=>reject(reader.error||Error('Could not read offline audio file'));
        reader.readAsDataURL(blob);
       });
+     }else{
+      a.playbackUrl=window.URL.createObjectURL(blob);
      }
+     diagnostic('OFFLINE_AUDIO_URL_READY',{audioId:String(a.id),scheme:String(a.playbackUrl).slice(0,5),length:String(a.playbackUrl).length,isIOS});
     }else if(!a.playbackUrl){
      const {data,error}=await db.storage.from(BUCKET).createSignedUrl(a.storage_path,3600);
      if(error)throw error;
