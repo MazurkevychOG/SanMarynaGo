@@ -52,6 +52,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  const db=window.supabase?.createClient(URL,KEY,{auth:{persistSession:false,autoRefreshToken:false}});
  const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  let places=[],points=[],assets=[],map,markers={},activePoint=null,watchId=null,walking=false,walkQueue=[],queuedIds=new Set(),insidePointIds=new Set(),queueBusy=false,offlinePackages=[],offlineMode=false,lastGpsPosition=null,activeAutoAudioId=null,playbackRequestId=0,currentPlayingAssetId=null;
+ let screenWakeLock=null;
  const DIAG_KEY='sanmaryna-audio-diagnostics-v1';
  let diagnosticEntries=[];
  function diagnostic(event,details={}){
@@ -306,9 +307,36 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    }
   });
  }
+ async function releaseScreenWakeLock(){
+  if(!screenWakeLock)return;
+  const lock=screenWakeLock;screenWakeLock=null;
+  try{await lock.release();diagnostic('SCREEN_WAKE_LOCK_RELEASED');}
+  catch(error){diagnostic('SCREEN_WAKE_LOCK_RELEASE_ERROR',{name:error.name||'Error',message:error.message||String(error)});}
+ }
+ async function requestScreenWakeLock(){
+  if(!navigator.wakeLock?.request){
+   diagnostic('SCREEN_WAKE_LOCK_UNAVAILABLE');
+   updateGpsStatus('GPS active · keep this page open and prevent the screen from locking.');
+   return;
+  }
+  try{
+   if(screenWakeLock&&!screenWakeLock.released)return;
+   screenWakeLock=await navigator.wakeLock.request('screen');
+   diagnostic('SCREEN_WAKE_LOCK_ACQUIRED');
+   screenWakeLock.addEventListener('release',()=>{
+    diagnostic('SCREEN_WAKE_LOCK_RELEASED_BY_BROWSER');
+    screenWakeLock=null;
+   },{once:true});
+  }catch(error){
+   screenWakeLock=null;
+   diagnostic('SCREEN_WAKE_LOCK_ERROR',{name:error.name||'Error',message:error.message||String(error)});
+   updateGpsStatus('GPS active · screen lock prevention unavailable; keep the screen awake.');
+  }
+ }
  function stopWalk(){
   walking=false;activeAutoAudioId=null;
   if(watchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(watchId);watchId=null;}
+  releaseScreenWakeLock();
   $('startWalk').disabled=false;$('startWalk').classList.remove('gps-active');$('stopWalk').disabled=true;
   walkQueue=[];queuedIds.clear();insidePointIds.clear();lastGpsPosition=null;
   updateGpsStatus('GPS walk is off.');
@@ -319,6 +347,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   if(!assets.some(a=>a.language===$('language').value&&a.audio_type==='short'&&currentPoints().some(p=>p.id===a.point_id))){updateGpsStatus('No short stories are published in this language.');return;}
   if(walking)return;
   walkQueue=[];queuedIds.clear();insidePointIds.clear();lastGpsPosition=null;walking=true;
+  requestScreenWakeLock();
   $('startWalk').disabled=true;$('startWalk').classList.add('gps-active');$('stopWalk').disabled=false;
   updateGpsStatus('Requesting GPS permission…');
   diagnostic('GPS_WATCH_START',{placeId:$('place').value,placeName:$('place').selectedOptions[0]?.text||'',language:$('language').value,points:currentPoints().map(p=>({id:String(p.id),name:p.name,lat:p.latitude,lon:p.longitude,radius:p.trigger_radius_m})),shortAudioCount:assets.filter(a=>a.language===$('language').value&&a.audio_type==='short'&&currentPoints().some(p=>String(p.id)===String(a.point_id))).length});
@@ -354,6 +383,14 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  diagnostic('PAGE_READY',{online:navigator.onLine,userAgent:navigator.userAgent,placeCount:places.length,pointCount:points.length,audioCount:assets.length});
  $('startWalk').onclick=startWalk;$('stopWalk').onclick=stopWalk;
  window.addEventListener('pagehide',stopWalk);
+ document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'&&walking){
+   diagnostic('PAGE_VISIBLE_DURING_WALK');
+   requestScreenWakeLock();
+  }else if(document.visibilityState==='hidden'&&walking){
+   diagnostic('PAGE_HIDDEN_DURING_WALK',{note:'iOS may suspend GPS updates while the page is in the background.'});
+  }
+ });
  function returnToApp(){if(window.parent!==window){window.parent.postMessage({type:'sanmaryna-close-admin'},location.origin);return;}location.replace('./');}
  $('place').onchange=()=>{if(walking)stopWalk();walkQueue=[];queuedIds.clear();insidePointIds.clear();lastGpsPosition=null;if(offlineMode)applyOfflinePackage();else{render();attachOfflineBlobs().then(prepareAudioSources);showOfflineInfo();}};$('language').onchange=()=>{if(walking)stopWalk();walkQueue=[];queuedIds.clear();insidePointIds.clear();lastGpsPosition=null;if(offlineMode)applyOfflinePackage();else{render();attachOfflineBlobs();showOfflineInfo();}};$('back').onclick=returnToApp;$('downloadOffline').onclick=downloadOffline;
  try{initMap();}catch(mapError){console.warn('Audio guide map unavailable; continuing without map.',mapError);$('map').innerHTML='<div class="hint" style="padding:12px">Map is unavailable without a network connection. The saved audio points can still be used below.</div>';}
