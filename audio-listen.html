@@ -152,27 +152,44 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   render();attachOfflineBlobs().then(prepareAudioSources);say('Found '+points.filter(p=>assets.some(a=>a.point_id===p.id)).length+' published audio points.');
  }
  function currentPoints(){const id=$('place').value;return points.filter(p=>String(p.place_id)===id&&assets.some(a=>a.point_id===p.id));}
+ function offlinePlaybackBlob(asset){
+  const source=asset.offlineBlob||asset.blob;
+  if(!source)return null;
+  const path=String(asset.storage_path||'').toLowerCase().split('?')[0];
+  const mime=/\.(m4a|mp4|aac)$/.test(path)?'audio/mp4'
+   :/\.mp3$/.test(path)?'audio/mpeg'
+   :/\.wav$/.test(path)?'audio/wav'
+   :/\.ogg$/.test(path)?'audio/ogg'
+   :/\.webm$/.test(path)?'audio/webm'
+   :(source.type&&source.type!=='application/octet-stream'?source.type:'audio/mp4');
+  return source.type===mime?source:new Blob([source],{type:mime});
+ }
  async function prepareAudioSources(){
-  const list=currentPoints().filter(p=>true);
+  const list=currentPoints();
   const targets=assets.filter(a=>a.language===$('language').value&&list.some(p=>p.id===a.point_id));
   await Promise.all(targets.map(async a=>{
    try{
-    if(a.offlineBlob){
+    if(a.offlineBlob||a.blob){
+     const blob=offlinePlaybackBlob(a);
+     diagnostic('OFFLINE_AUDIO_SOURCE',{audioId:String(a.id),path:String(a.storage_path||''),originalType:(a.offlineBlob||a.blob)?.type||'',playbackType:blob?.type||'',size:blob?.size||0});
      if(!a.playbackUrl){
       if(window.URL&&typeof window.URL.createObjectURL==='function'){
-       a.playbackUrl=window.URL.createObjectURL(a.offlineBlob);
+       a.playbackUrl=window.URL.createObjectURL(blob);
       }else{
        a.playbackUrl=await new Promise((resolve,reject)=>{
         const reader=new FileReader();
         reader.onload=()=>resolve(String(reader.result||''));
         reader.onerror=()=>reject(reader.error||Error('Could not read offline audio file'));
-        reader.readAsDataURL(a.offlineBlob);
+        reader.readAsDataURL(blob);
        });
       }
      }
+    }else if(!a.playbackUrl){
+     const {data,error}=await db.storage.from(BUCKET).createSignedUrl(a.storage_path,3600);
+     if(error)throw error;
+     a.playbackUrl=data.signedUrl;
     }
-    else if(!a.playbackUrl){const {data,error}=await db.storage.from(BUCKET).createSignedUrl(a.storage_path,3600);if(error)throw error;a.playbackUrl=data.signedUrl;}
-   }catch(e){console.warn('Audio source preparation failed:',a.id,e);}
+   }catch(e){console.warn('Audio source preparation failed:',a.id,e);diagnostic('AUDIO_SOURCE_PREPARE_ERROR',{audioId:String(a.id),name:e.name,message:e.message});}
   }));
  }
  async function attachOfflineBlobs(){
