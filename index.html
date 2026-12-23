@@ -3028,7 +3028,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
                 ${canManageCard ? '<div class="swipe-actions"><button type="button" class="act act-edit" data-a="edit" title="Edit">✎<span>Edit</span></button><button type="button" class="act act-del" data-a="del" title="Delete">🗑<span>Delete</span></button></div>' : '<div class="swipe-actions" aria-hidden="true"></div>'}
                 <div class="swipe-content">
                     <div class="c-left">
-                        ${p.hasAudioGuide ? '<span class="audio-guide-mark" title="Published audio guide" aria-label="Published audio guide">𝄞</span>' : ''}<div class="c-chk"><input type="checkbox" ${p.selected ? 'checked' : ''} onclick="handleRowToggle(${i}, this)"></div>
+                        ${p.hasAudioGuide ? '<button type="button" class="audio-guide-mark cv-audio-jump" title="Перейти до аудіоточок" aria-label="Перейти до аудіоточок">𝄞</button>' : ''}<div class="c-chk"><input type="checkbox" ${p.selected ? 'checked' : ''} onclick="handleRowToggle(${i}, this)"></div>
                         <div class="c-drag"><span class="num">${i + 1}</span></div>
                     </div>
                     <div class="c-photo"><div class="photo-preview" data-photo-index="0"><div class="cell-photo-img" onclick="openGallery(${i}, Number(this.parentElement.dataset.photoIndex || 0))">${thumbHtml(p, 0, i < 4)}</div>${p.media.length > 1 ? '<button type="button" class="row-photo-nav row-photo-prev" aria-label="Previous photo" onclick="event.stopPropagation(); rowPhotoStep(this, -1)">‹</button><button type="button" class="row-photo-nav row-photo-next" aria-label="Next photo" onclick="event.stopPropagation(); rowPhotoStep(this, 1)">›</button>' : ''}</div></div>
@@ -4947,6 +4947,17 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         if (editing) el.querySelectorAll('#cvName,#cvCoords,#cvUrl,#cvCountry').forEach(inp => inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); cvSave(); } }));
         cvFitHeight();
         if (!preserveAudioMount) cvRenderAudioSection(p.id);
+        const audioJump = el.querySelector('.cv-audio-jump');
+        if (audioJump) audioJump.onclick = async () => {
+            const mount = el.querySelector('#cvAudioMount');
+            if (!mount) return;
+            const section = mount.querySelector('.cv-audio-section');
+            if (section) { section.open = true; section.scrollIntoView({behavior:'smooth',block:'start'}); return; }
+            await cvRenderAudioSection(p.id);
+            const loadedSection = mount.querySelector('.cv-audio-section');
+            if (loadedSection) { loadedSection.open = true; loadedSection.scrollIntoView({behavior:'smooth',block:'start'}); }
+            else mount.scrollIntoView({behavior:'smooth',block:'start'});
+        };
         rvRenderCardSection(p.id);
     }
 
@@ -4977,18 +4988,19 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             const langs = [...new Set(assets.map(x => x.language))];
             if (!langs.includes(_cvAudioState.language)) _cvAudioState.language = langs.includes('uk') ? 'uk' : langs[0];
             const langLabel = x => ({uk:'Українська',en:'English',sq:'Shqip'}[x] || x);
-            mount.innerHTML = '<details class="cv-audio-section"><summary>🎧 Аудіоточки (' + points.length + ')</summary>' +
+            mount.innerHTML = '<details class="cv-audio-section" open><summary>🎧 Аудіоточки (' + points.length + ')</summary>' +
                 '<div class="cv-audio-tools"><label>Мова <select id="cvAudioLanguage" class="cv-in">' +
                 langs.map(x => '<option value="' + esc(x) + '"' + (x === _cvAudioState.language ? ' selected' : '') + '>' + esc(langLabel(x)) + '</option>').join('') +
                 '</select></label></div>' +
                 '<div class="cv-audio-list">' + points.map(p => {
                     const available = assets.filter(a => a.point_id === p.id && a.language === _cvAudioState.language);
-                    const desc = p.description ? '<div class="cv-audio-desc">' + esc(p.description) + '</div>' : '';
-                    const controls = available.map(a => '<button type="button" class="cv-audio-play" data-audio-id="' + esc(a.id) + '">▶ ' +
-                        (a.audio_type === 'short' ? 'Коротка розповідь' : 'Повна розповідь') +
-                        (a.duration_seconds ? ' · ' + Math.floor(a.duration_seconds/60) + ':' + String(a.duration_seconds%60).padStart(2,'0') : '') + '</button>').join('');
-                    return '<details class="cv-audio-point"><summary>' + esc(p.name) + '</summary>' + desc +
-                        '<div class="cv-audio-actions">' + (controls || '<span class="cv-audio-muted">Немає записів цією мовою.</span>') + '</div></details>';
+                    const shortAsset = available.find(a => a.audio_type === 'short');
+                    const longAsset = available.find(a => a.audio_type === 'long');
+                    const playButton = (asset, label) => asset
+                        ? '<button type="button" class="cv-audio-play" data-audio-id="' + esc(asset.id) + '">' + label + '</button>'
+                        : '<button type="button" class="cv-audio-play" disabled>' + label + '</button>';
+                    return '<div class="cv-audio-point"><div class="cv-audio-point-name">' + esc(p.name) + '</div>' +
+                        '<div class="cv-audio-actions">' + playButton(shortAsset, '▶ Short') + playButton(longAsset, '▶ Long') + '</div></div>';
                 }).join('') + '</div><div class="cv-audio-player" id="cvAudioPlayer" hidden><div class="cv-audio-now" id="cvAudioNow"></div><audio id="cvAudioElement" controls preload="none" playsinline></audio></div></details>';
             const select = mount.querySelector('#cvAudioLanguage');
             if (select) select.onchange = () => { _cvAudioState.language = select.value; cvRenderAudioSection(pid); };
@@ -5049,9 +5061,9 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         }
     }
     const _cvAudioCss = document.createElement('style');
-    _cvAudioCss.textContent = '#cardView .cv-audio-section{border:1px solid #d9e1e8;border-radius:10px;margin:6px 0 10px;background:rgba(255,255,255,.45);overflow:hidden}#cardView .cv-audio-section>summary{cursor:pointer;padding:11px 13px;font-weight:700}#cardView .cv-audio-section[open]>summary{border-bottom:1px solid #d9e1e8}#cardView .cv-audio-tools{margin:10px 12px}#cardView .cv-audio-tools label{display:flex;align-items:center;gap:10px;font-size:13px}#cardView .cv-audio-tools select{max-width:190px;margin:0}#cardView .cv-audio-point{border:1px solid #d9e1e8;border-radius:10px;margin:7px 0;background:rgba(255,255,255,.65);overflow:hidden}#cardView .cv-audio-point summary{cursor:pointer;padding:11px 13px;font-weight:650}#cardView .cv-audio-desc{padding:0 13px 8px;color:#64748b;font-size:13px}#cardView .cv-audio-actions{display:flex;flex-wrap:wrap;gap:7px;padding:0 12px 12px}#cardView .cv-audio-play{border:0;border-radius:8px;background:#e7f1f7;color:#164e63;padding:9px 12px;font:inherit;font-size:13px;cursor:pointer}#cardView .cv-audio-play:disabled{opacity:.5}#cardView .cv-audio-muted{font-size:12px;color:#64748b}#cardView .cv-audio-player{position:sticky;bottom:0;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px;margin-top:10px;box-shadow:0 2px 12px #0001}#cardView .cv-audio-now{font-size:13px;font-weight:650;margin-bottom:7px}#cardView .cv-audio-player audio{width:100%;height:38px}';
+    _cvAudioCss.textContent = '#cardView .cv-audio-section{border:1px solid #d9e1e8;border-radius:10px;margin:6px 0 10px;background:rgba(255,255,255,.45);overflow:hidden}#cardView .cv-audio-section>summary{cursor:pointer;padding:11px 13px;font-weight:700}#cardView .cv-audio-section[open]>summary{border-bottom:1px solid #d9e1e8}#cardView .cv-audio-tools{margin:10px 12px}#cardView .cv-audio-tools label{display:flex;align-items:center;gap:10px;font-size:13px}#cardView .cv-audio-tools select{max-width:190px;margin:0}#cardView .cv-audio-point{border:1px solid #d9e1e8;border-radius:10px;margin:7px 0;background:rgba(255,255,255,.65);overflow:hidden}#cardView .cv-audio-point-name{padding:10px 12px 2px;font-weight:700;color:inherit}#cardView .cv-audio-desc{padding:0 13px 8px;color:#64748b;font-size:13px}#cardView .cv-audio-actions{display:flex;flex-wrap:wrap;gap:7px;padding:0 12px 12px}#cardView .cv-audio-play{border:0;border-radius:8px;background:#e7f1f7;color:#164e63;padding:9px 12px;font:inherit;font-size:13px;cursor:pointer}#cardView .cv-audio-play:disabled{opacity:.5}#cardView .cv-audio-muted{font-size:12px;color:#64748b}#cardView .cv-audio-player{position:sticky;bottom:0;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px;margin-top:10px;box-shadow:0 2px 12px #0001}#cardView .cv-audio-now{font-size:13px;font-weight:650;margin-bottom:7px}#cardView .cv-audio-player audio{width:100%;height:38px}';
     
-    _cvAudioCss.textContent += '@media(max-width:720px){#cardView .cv-audio-section{background:#17212f!important;border-color:#465569!important;color:#f1f5f9!important}#cardView .cv-audio-section>summary{color:#f8fafc!important;background:#263548!important}#cardView .cv-audio-section[open]>summary{border-bottom-color:#465569!important}#cardView .cv-audio-tools{color:#dbe5f0!important}#cardView .cv-audio-tools label{color:#dbe5f0!important}#cardView .cv-audio-tools select{background:#101a28!important;color:#f8fafc!important;border:1px solid #607086!important}#cardView .cv-audio-point{background:#263548!important;border-color:#53657a!important;color:#f8fafc!important}#cardView .cv-audio-point summary{background:#263548!important;color:#f8fafc!important}#cardView .cv-audio-desc,#cardView .cv-audio-muted{color:#c3cfdd!important}#cardView .cv-audio-play{background:#34465d!important;color:#f8fafc!important;border:1px solid #60758e!important}#cardView .cv-audio-play.is-playing{background:#16834a!important;color:#fff!important;border-color:#27ae60!important;box-shadow:0 0 0 2px rgba(39,174,96,.22)!important}#cardView .cv-audio-player{background:#101a28!important;border-color:#53657a!important;color:#f8fafc!important}}';
+    _cvAudioCss.textContent += '@media(max-width:720px){#cardView .cv-audio-section{background:#17212f!important;border-color:#465569!important;color:#f1f5f9!important}#cardView .cv-audio-section>summary{color:#f8fafc!important;background:#263548!important}#cardView .cv-audio-section[open]>summary{border-bottom-color:#465569!important}#cardView .cv-audio-tools{color:#dbe5f0!important}#cardView .cv-audio-tools label{color:#dbe5f0!important}#cardView .cv-audio-tools select{background:#101a28!important;color:#f8fafc!important;border:1px solid #607086!important}#cardView .cv-audio-point{background:#263548!important;border-color:#53657a!important;color:#f8fafc!important}#cardView .cv-audio-point-name{color:#f8fafc!important}#cardView .cv-audio-actions{display:flex!important;flex-wrap:nowrap!important;gap:8px!important;padding:7px 10px 10px!important}#cardView .cv-audio-actions .cv-audio-play{flex:1 1 0;min-width:0}#cardView .cv-audio-desc,#cardView .cv-audio-muted{color:#c3cfdd!important}#cardView .cv-audio-play{background:#34465d!important;color:#f8fafc!important;border:1px solid #60758e!important}#cardView .cv-audio-play.is-playing{background:#16834a!important;color:#fff!important;border-color:#27ae60!important;box-shadow:0 0 0 2px rgba(39,174,96,.22)!important}#cardView .cv-audio-player{background:#101a28!important;border-color:#53657a!important;color:#f8fafc!important}}';
     document.head.appendChild(_cvAudioCss);
 
     let _rvFocusRatingPid = null;
