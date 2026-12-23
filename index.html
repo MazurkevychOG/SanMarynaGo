@@ -5066,47 +5066,51 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
                     ? '<button type="button" class="cv-audio-play" data-audio-id="' + esc(asset.id) + '">' + label + '</button>'
                     : '<button type="button" class="cv-audio-play" disabled>' + label + '</button>';
                 return '<div class="cv-audio-point" data-point-id="' + esc(p.id) + '"><div class="cv-audio-point-name">' + esc(p.name) + '</div>' +
-                    '<div class="cv-audio-actions">' + playButton(shortAsset, '▶ Short') + playButton(longAsset, '▶ Long') + '</div></div>';
-            }).join('') + '</div><div class="cv-audio-player" id="cvAudioPlayer" hidden><div class="cv-audio-now" id="cvAudioNow"></div><audio id="cvAudioElement" controls preload="none" playsinline></audio></div></details>';
+                    '<div class="cv-audio-actions">' + playButton(shortAsset, '▶ Short') + playButton(longAsset, '▶ Long') + '</div>' +
+                    '<div class="cv-audio-player" hidden><div class="cv-audio-now"></div><audio controls preload="none" playsinline></audio></div></div>';
+            }).join('') + '</div></details>';
         const select = mount.querySelector('#cvAudioLanguage');
         if (select) select.onchange = () => { _cvAudioState.language = select.value; cvRenderAudioSection(pid); };
         mount.querySelectorAll('[data-audio-id]').forEach(btn => {
             btn.dataset.playLabel = btn.textContent.trim();
             btn.onclick = () => {
-                const audio = mount.querySelector('#cvAudioElement');
+                const point = btn.closest('.cv-audio-point');
+                const audio = point && point.querySelector('audio');
                 if (btn.classList.contains('is-playing') && audio) {
                     audio.pause();
                     try { audio.currentTime = 0; } catch (e) {}
                     mount.querySelectorAll('[data-audio-id]').forEach(b => { b.classList.remove('is-playing'); b.textContent = b.dataset.playLabel || b.textContent; });
-                    const title = mount.querySelector('#cvAudioNow');
+                    const title = point.querySelector('.cv-audio-now');
                     if (title) title.textContent = 'Розповідь зупинено';
                     return;
                 }
-                cvPlayAudio(btn.dataset.audioId, pid);
+                cvPlayAudio(btn.dataset.audioId, pid, btn);
             };
         });
     }
-    async function cvPlayAudio(assetId, pid) {
+    async function cvPlayAudio(assetId, pid, triggerButton) {
         const db = window.SANMARYNA_SUPABASE;
         const asset = _cvAudioState.assets.find(x => String(x.id) === String(assetId));
         if (!asset || String(_cvAudioState.placeId) !== String(pid)) return;
         const mount = document.getElementById('cvAudioMount');
-        const playerWrap = mount && mount.querySelector('#cvAudioPlayer');
-        const audio = mount && mount.querySelector('#cvAudioElement');
-        const title = mount && mount.querySelector('#cvAudioNow');
-        if (!audio || !playerWrap) return;
+        const clickedPoint = triggerButton && triggerButton.closest('.cv-audio-point');
+        const playerWrap = clickedPoint && clickedPoint.querySelector('.cv-audio-player');
+        const audio = clickedPoint && clickedPoint.querySelector('audio');
+        const title = clickedPoint && clickedPoint.querySelector('.cv-audio-now');
+        if (!audio || !playerWrap || !mount) return;
         try {
             const btns = mount.querySelectorAll('[data-audio-id]');
             btns.forEach(b => b.disabled = true);
-            const clickedButton = Array.from(btns).find(b => String(b.dataset.audioId) === String(assetId));
-            const clickedPoint = clickedButton && clickedButton.closest('.cv-audio-point');
-            const clickedActions = clickedButton && clickedButton.closest('.cv-audio-actions');
-            // Place the shared player immediately after the controls of the point
-            // that was tapped, not at the end of the entire audio list.
-            if (clickedPoint && clickedActions) {
-                clickedActions.insertAdjacentElement('afterend', playerWrap);
-                clickedPoint.classList.add('cv-audio-point-active');
-            }
+            mount.querySelectorAll('.cv-audio-point').forEach(point => {
+                if (point !== clickedPoint) {
+                    const otherAudio = point.querySelector('audio');
+                    if (otherAudio) { otherAudio.pause(); try { otherAudio.currentTime = 0; } catch (e) {} }
+                    const otherPlayer = point.querySelector('.cv-audio-player');
+                    if (otherPlayer) otherPlayer.hidden = true;
+                    point.classList.remove('cv-audio-point-active');
+                }
+            });
+            clickedPoint.classList.add('cv-audio-point-active');
             if (title) title.textContent = 'Готую аудіо…';
             let audioUrl = asset.playbackUrl || '';
             const storedBlob = asset.offlineBlob || asset.blob;
@@ -5141,6 +5145,9 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
                 audioUrl = result.data.signedUrl;
             }
             const point = _cvAudioState.points.find(x => String(x.id) === String(asset.point_id));
+            mount.querySelectorAll('.cv-audio-point audio').forEach(otherAudio => {
+                if (otherAudio !== audio) { otherAudio.pause(); try { otherAudio.currentTime = 0; } catch (e) {} }
+            });
             audio.pause();
             audio.src = audioUrl;
             if (title) title.textContent = (point ? point.name : 'Аудіоточка') + ' — ' + (asset.audio_type === 'short' ? 'коротка розповідь' : 'повна розповідь');
