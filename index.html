@@ -5981,8 +5981,41 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         vol.addEventListener('change', () => { if (soundCfg.on) playStamp(); });    // коротка підказка гучності при відпусканні повзунка
     })();
 
+    function requestFeedbackText() {
+        return new Promise(resolve => {
+            const wrap = document.createElement('div');
+            wrap.className = 'imp-modal';
+            const box = document.createElement('div');
+            box.className = 'imp-box';
+            const title = document.createElement('h3');
+            title.textContent = 'Feedback';
+            const hint = document.createElement('p');
+            hint.textContent = 'Your feedback';
+            const area = document.createElement('textarea');
+            area.rows = 5;
+            area.maxLength = 4000;
+            area.placeholder = 'Write your message…';
+            area.style.cssText = 'width:100%;box-sizing:border-box;resize:vertical;padding:10px;border:1px solid #718096;border-radius:8px;font:inherit;background:#fff;color:#222;';
+            const actions = document.createElement('div');
+            actions.style.cssText = 'display:flex;gap:8px;';
+            const cancel = document.createElement('button');
+            cancel.type = 'button'; cancel.className = 'imp-b'; cancel.textContent = 'Cancel';
+            const send = document.createElement('button');
+            send.type = 'button'; send.className = 'imp-b'; send.style.background = '#269b50'; send.textContent = 'Send';
+            const finish = value => { wrap.remove(); resolve(value); };
+            cancel.addEventListener('click', () => finish(null));
+            send.addEventListener('click', () => finish(area.value));
+            wrap.addEventListener('click', e => { if (e.target === wrap) finish(null); });
+            box.append(title, hint, area, actions);
+            actions.append(cancel, send);
+            wrap.appendChild(box);
+            document.body.appendChild(wrap);
+            area.focus();
+        });
+    }
+
     async function sendFeedback() {
-        const message = window.prompt('Your feedback');
+        const message = await requestFeedbackText();
         if (message === null) return;
         const clean = message.trim();
         if (!clean) { toast('Please enter a message.'); return; }
