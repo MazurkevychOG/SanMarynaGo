@@ -5985,17 +5985,17 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         const message = window.prompt('Your feedback');
         if (message === null) return;
         const clean = message.trim();
-        if (!clean) { alert('Please enter a message.'); return; }
-        if (clean.length > 4000) { alert('Message is too long (maximum 4000 characters).'); return; }
+        if (!clean) { toast('Please enter a message.'); return; }
+        if (clean.length > 4000) { toast('Message is too long (maximum 4000 characters).'); return; }
         const client = window.SANMARYNA_SUPABASE;
-        if (!client || !client.functions) { alert('Feedback service is not available.'); return; }
+        if (!client || !client.functions) { toast('Feedback service is not available.'); return; }
         try {
             const { error } = await client.functions.invoke('send-feedback', { body: { message: clean, page: location.href } });
             if (error) throw error;
-            alert('Thank you! Your feedback has been sent.');
+            toast('Thank you! Your feedback has been sent.');
         } catch (error) {
             console.error('Feedback sending failed:', error);
-            alert('Feedback could not be sent. The email service may not be configured yet.');
+            toast('Feedback could not be sent. The email service may not be configured yet.');
         }
     }
 
