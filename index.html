@@ -612,6 +612,9 @@
         /* gear is centred in the button on its own, whatever the badge does */
         .btn-save-file[aria-label="Settings"] .gear-w { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
         .set-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; font-size: 16px; }
+        .sound-row > span:first-child { flex: 0 0 auto; }
+        .sound-row input[type="range"] { flex: 1 1 auto; width: 0; min-width: 45px; }
+        .sound-row .switch { margin-left: 0; }
         .set-row > span:first-child { flex: 1 1 auto; width: auto; min-width: 0; white-space: nowrap; }
         .set-row input[type="range"] { flex: 1; min-width: 0; height: 32px; }
         .set-row output { width: 46px; text-align: right; color: #4a5568; font-variant-numeric: tabular-nums; }
@@ -2551,9 +2554,9 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         </div>
         <div class="settings-section">
             <h3>Sound</h3>
-            <label class="set-row"><span>Sounds</span><span class="switch"><input type="checkbox" id="soundOn"><i></i></span></label>
-            <div class="set-row"><span>Volume</span><input type="range" id="soundVol" min="0" max="100" step="1" value="50"><output id="soundVolOut">50%</output></div>
-            <button type="button" class="set-btn" onclick="testSounds()">▶ Test sound </button>
+            <label class="set-row sound-row"><span>Sounds</span><input type="range" id="soundVol" min="0" max="100" step="1" value="50" aria-label="Volume"><span class="switch"><input type="checkbox" id="soundOn"><i></i></span></label>
+            <button type="button" class="set-btn" onclick="testSounds()">▶ Test sound</button>
+            <button type="button" class="set-btn" onclick="sendFeedback()">✉ Feedback</button>
         </div>
     </div>
 </div>
@@ -5973,13 +5976,31 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     })();
 
     (function initSettings() {
-        const on = document.getElementById('soundOn'), vol = document.getElementById('soundVol'), out = document.getElementById('soundVolOut');
+        const on = document.getElementById('soundOn'), vol = document.getElementById('soundVol');
         if (!on || !vol) return;
-        on.checked = soundCfg.on; vol.value = soundCfg.vol; out.textContent = soundCfg.vol + '%'; vol.disabled = !soundCfg.on;
+        on.checked = soundCfg.on; vol.value = soundCfg.vol; vol.disabled = !soundCfg.on;
         on.addEventListener('change', () => { const changed = soundCfg.on !== on.checked; soundCfg.on = on.checked; vol.disabled = !on.checked; saveSoundCfg(); if (changed) sbActivityLog('setting_changed', { setting: 'sound_enabled' }, 'change'); });
-        vol.addEventListener('input', () => { const next = Number(vol.value), changed = soundCfg.vol !== next; soundCfg.vol = next; out.textContent = soundCfg.vol + '%'; saveSoundCfg(); if (changed) { clearTimeout(window._sbSoundChangeLogTimer); window._sbSoundChangeLogTimer = setTimeout(() => sbActivityLog('setting_changed', { setting: 'sound_volume' }, 'change'), 700); } });
+        vol.addEventListener('input', () => { const next = Number(vol.value), changed = soundCfg.vol !== next; soundCfg.vol = next; saveSoundCfg(); if (changed) { clearTimeout(window._sbSoundChangeLogTimer); window._sbSoundChangeLogTimer = setTimeout(() => sbActivityLog('setting_changed', { setting: 'sound_volume' }, 'change'), 700); } });
         vol.addEventListener('change', () => { if (soundCfg.on) playStamp(); });    // коротка підказка гучності при відпусканні повзунка
     })();
+
+    async function sendFeedback() {
+        const message = window.prompt('Your feedback');
+        if (message === null) return;
+        const clean = message.trim();
+        if (!clean) { alert('Please enter a message.'); return; }
+        if (clean.length > 4000) { alert('Message is too long (maximum 4000 characters).'); return; }
+        const client = window.SANMARYNA_SUPABASE;
+        if (!client || !client.functions) { alert('Feedback service is not available.'); return; }
+        try {
+            const { error } = await client.functions.invoke('send-feedback', { body: { message: clean, page: location.href } });
+            if (error) throw error;
+            alert('Thank you! Your feedback has been sent.');
+        } catch (error) {
+            console.error('Feedback sending failed:', error);
+            alert('Feedback could not be sent. The email service may not be configured yet.');
+        }
+    }
 
 
     // ===== Особистий кабінет: ім'я, паливо, каталог збережених маршрутів =====
