@@ -4990,68 +4990,106 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     async function cvRenderAudioSection(pid) {
         const mount = document.getElementById('cvAudioMount');
         if (!mount) return;
-        const db = window.SANMARYNA_SUPABASE;
-        if (!db) { mount.textContent = 'Аудіогід тимчасово недоступний: немає з’єднання з базою.'; return; }
         mount.textContent = 'Завантаження аудіоточок…';
         _cvAudioState.placeId = String(pid);
+        let points = [], assets = [], loadedFromOffline = false;
+        const db = window.SANMARYNA_SUPABASE;
         try {
-            const setting = await db.from('audio_guide_place_settings').select('place_id').eq('place_id', String(pid)).eq('enabled', true).maybeSingle();
-            if (setting.error) throw setting.error;
-            if (!setting.data) { mount.textContent = 'Для цього місця аудіогід ще не опубліковано.'; return; }
-            const pointsResult = await db.from('audio_guide_points').select('id,place_id,name,description,sort_order,enabled').eq('place_id', String(pid)).eq('enabled', true).order('sort_order').order('created_at');
-            if (pointsResult.error) throw pointsResult.error;
-            const points = pointsResult.data || [];
-            if (!points.length) { mount.textContent = 'Для цього місця поки немає опублікованих аудіоточок.'; return; }
-            const ids = points.map(x => x.id);
-            const assetsResult = await db.from('audio_guide_content').select('id,point_id,language,audio_type,storage_path,duration_seconds,enabled').in('point_id', ids).eq('enabled', true).order('language').order('audio_type');
-            if (assetsResult.error) throw assetsResult.error;
-            const assets = assetsResult.data || [];
-            _cvAudioState.points = points;
-            _cvAudioState.assets = assets;
-            if (!assets.length) { mount.textContent = 'Аудіозаписи для цих точок ще не опубліковані.'; return; }
-            const langs = [...new Set(assets.map(x => x.language))];
-            if (!langs.includes(_cvAudioState.language)) _cvAudioState.language = langs.includes('uk') ? 'uk' : langs[0];
-            const langLabel = x => ({uk:'Українська',en:'English',sq:'Shqip'}[x] || x);
-            mount.innerHTML = '<details class="cv-audio-section" open><summary>🎧 Аудіоточки (' + points.length + ')</summary>' +
-                '<div class="cv-audio-tools"><label>Мова <select id="cvAudioLanguage" class="cv-in">' +
-                langs.map(x => '<option value="' + esc(x) + '"' + (x === _cvAudioState.language ? ' selected' : '') + '>' + esc(langLabel(x)) + '</option>').join('') +
-                '</select></label></div>' +
-                '<div class="cv-audio-list">' + points.map(p => {
-                    const available = assets.filter(a => a.point_id === p.id && a.language === _cvAudioState.language);
-                    const shortAsset = available.find(a => a.audio_type === 'short');
-                    const longAsset = available.find(a => a.audio_type === 'long');
-                    const playButton = (asset, label) => asset
-                        ? '<button type="button" class="cv-audio-play" data-audio-id="' + esc(asset.id) + '">' + label + '</button>'
-                        : '<button type="button" class="cv-audio-play" disabled>' + label + '</button>';
-                    return '<div class="cv-audio-point"><div class="cv-audio-point-name">' + esc(p.name) + '</div>' +
-                        '<div class="cv-audio-actions">' + playButton(shortAsset, '▶ Short') + playButton(longAsset, '▶ Long') + '</div></div>';
-                }).join('') + '</div><div class="cv-audio-player" id="cvAudioPlayer" hidden><div class="cv-audio-now" id="cvAudioNow"></div><audio id="cvAudioElement" controls preload="none" playsinline></audio></div></details>';
-            const select = mount.querySelector('#cvAudioLanguage');
-            if (select) select.onchange = () => { _cvAudioState.language = select.value; cvRenderAudioSection(pid); };
-            mount.querySelectorAll('[data-audio-id]').forEach(btn => {
-                btn.dataset.playLabel = btn.textContent.trim();
-                btn.onclick = () => {
-                    const audio = mount.querySelector('#cvAudioElement');
-                    if (btn.classList.contains('is-playing') && audio) {
-                        audio.pause();
-                        try { audio.currentTime = 0; } catch (e) {}
-                        mount.querySelectorAll('[data-audio-id]').forEach(b => { b.classList.remove('is-playing'); b.textContent = b.dataset.playLabel || b.textContent; });
-                        const title = mount.querySelector('#cvAudioNow');
-                        if (title) title.textContent = 'Розповідь зупинено';
-                        return;
-                    }
-                    cvPlayAudio(btn.dataset.audioId, pid);
-                };
-            });
-        } catch (e) {
-            console.warn('Card audio guide load failed:', e);
-            mount.textContent = 'Не вдалося завантажити аудіоточки: ' + (e.message || e);
+            // Use the locally downloaded packages first when the device is offline.
+            if (navigator.onLine !== false && db) {
+                const setting = await db.from('audio_guide_place_settings').select('place_id').eq('place_id', String(pid)).eq('enabled', true).maybeSingle();
+                if (setting.error) throw setting.error;
+                if (!setting.data) throw Error('No published cloud audio guide for this place.');
+                const pointsResult = await db.from('audio_guide_points').select('id,place_id,name,description,sort_order,enabled').eq('place_id', String(pid)).eq('enabled', true).order('sort_order').order('created_at');
+                if (pointsResult.error) throw pointsResult.error;
+                points = pointsResult.data || [];
+                if (!points.length) throw Error('No published cloud audio points for this place.');
+                const ids = points.map(x => x.id);
+                const assetsResult = await db.from('audio_guide_content').select('id,point_id,language,audio_type,storage_path,duration_seconds,enabled').in('point_id', ids).eq('enabled', true).order('language').order('audio_type');
+                if (assetsResult.error) throw assetsResult.error;
+                assets = assetsResult.data || [];
+                if (!assets.length) throw Error('No published cloud audio recordings for this place.');
+            } else {
+                throw Error('Device is offline.');
+            }
+        } catch (cloudError) {
+            console.info('Card audio guide: cloud unavailable, checking offline packages.', cloudError);
+            try {
+                const packages = await new Promise((resolve, reject) => {
+                    const request = indexedDB.open('sanmaryna-audio-offline-v1', 1);
+                    request.onupgradeneeded = () => {
+                        if (!request.result.objectStoreNames.contains('packages')) request.result.createObjectStore('packages', { keyPath: 'key' });
+                    };
+                    request.onsuccess = () => {
+                        const d = request.result;
+                        try {
+                            const q = d.transaction('packages', 'readonly').objectStore('packages').getAll();
+                            q.onsuccess = () => { d.close(); resolve(q.result || []); };
+                            q.onerror = () => { d.close(); reject(q.error || Error('Could not read offline audio packages.')); };
+                        } catch (e) { d.close(); reject(e); }
+                    };
+                    request.onerror = () => reject(request.error || Error('Could not open offline audio storage.'));
+                });
+                const matching = packages.filter(pkg => String(pkg.placeId) === String(pid));
+                const pointMap = new Map(), assetMap = new Map();
+                matching.forEach(pkg => {
+                    (pkg.points || []).forEach(point => pointMap.set(String(point.id), point));
+                    (pkg.assets || []).forEach(asset => {
+                        if (asset.blob) assetMap.set(String(asset.id), { ...asset, offlineBlob: asset.blob, offlineOnly: true });
+                    });
+                });
+                points = [...pointMap.values()];
+                assets = [...assetMap.values()];
+                if (!points.length || !assets.length) throw Error('No downloaded audio points were found for this place on this device.');
+                loadedFromOffline = true;
+            } catch (offlineError) {
+                console.warn('Card audio guide offline load failed:', offlineError);
+                mount.textContent = 'Аудіоточки недоступні: ' + (offlineError.message || offlineError);
+                return;
+            }
         }
+        _cvAudioState.points = points;
+        _cvAudioState.assets = assets;
+        if (!assets.length) { mount.textContent = 'Аудіозаписи для цих точок ще не опубліковані.'; return; }
+        const langs = [...new Set(assets.map(x => x.language))];
+        if (!langs.includes(_cvAudioState.language)) _cvAudioState.language = langs.includes('uk') ? 'uk' : langs[0];
+        const langLabel = x => ({uk:'Українська',en:'English',sq:'Shqip'}[x] || x);
+        mount.innerHTML = '<details class="cv-audio-section" open><summary>🎧 Аудіоточки (' + points.length + ')' + (loadedFromOffline ? ' · Offline' : '') + '</summary>' +
+            '<div class="cv-audio-tools"><label>Мова <select id="cvAudioLanguage" class="cv-in">' +
+            langs.map(x => '<option value="' + esc(x) + '"' + (x === _cvAudioState.language ? ' selected' : '') + '>' + esc(langLabel(x)) + '</option>').join('') +
+            '</select></label></div>' +
+            '<div class="cv-audio-list">' + points.map(p => {
+                const available = assets.filter(a => String(a.point_id) === String(p.id) && a.language === _cvAudioState.language);
+                const shortAsset = available.find(a => a.audio_type === 'short');
+                const longAsset = available.find(a => a.audio_type === 'long');
+                const playButton = (asset, label) => asset
+                    ? '<button type="button" class="cv-audio-play" data-audio-id="' + esc(asset.id) + '">' + label + '</button>'
+                    : '<button type="button" class="cv-audio-play" disabled>' + label + '</button>';
+                return '<div class="cv-audio-point"><div class="cv-audio-point-name">' + esc(p.name) + '</div>' +
+                    '<div class="cv-audio-actions">' + playButton(shortAsset, '▶ Short') + playButton(longAsset, '▶ Long') + '</div></div>';
+            }).join('') + '</div><div class="cv-audio-player" id="cvAudioPlayer" hidden><div class="cv-audio-now" id="cvAudioNow"></div><audio id="cvAudioElement" controls preload="none" playsinline></audio></div></details>';
+        const select = mount.querySelector('#cvAudioLanguage');
+        if (select) select.onchange = () => { _cvAudioState.language = select.value; cvRenderAudioSection(pid); };
+        mount.querySelectorAll('[data-audio-id]').forEach(btn => {
+            btn.dataset.playLabel = btn.textContent.trim();
+            btn.onclick = () => {
+                const audio = mount.querySelector('#cvAudioElement');
+                if (btn.classList.contains('is-playing') && audio) {
+                    audio.pause();
+                    try { audio.currentTime = 0; } catch (e) {}
+                    mount.querySelectorAll('[data-audio-id]').forEach(b => { b.classList.remove('is-playing'); b.textContent = b.dataset.playLabel || b.textContent; });
+                    const title = mount.querySelector('#cvAudioNow');
+                    if (title) title.textContent = 'Розповідь зупинено';
+                    return;
+                }
+                cvPlayAudio(btn.dataset.audioId, pid);
+            };
+        });
     }
     async function cvPlayAudio(assetId, pid) {
         const db = window.SANMARYNA_SUPABASE;
         const asset = _cvAudioState.assets.find(x => String(x.id) === String(assetId));
-        if (!db || !asset || String(_cvAudioState.placeId) !== String(pid)) return;
+        if (!asset || String(_cvAudioState.placeId) !== String(pid)) return;
         const mount = document.getElementById('cvAudioMount');
         const playerWrap = mount && mount.querySelector('#cvAudioPlayer');
         const audio = mount && mount.querySelector('#cvAudioElement');
@@ -5061,11 +5099,31 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             const btns = mount.querySelectorAll('[data-audio-id]');
             btns.forEach(b => b.disabled = true);
             if (title) title.textContent = 'Готую аудіо…';
-            const result = await db.storage.from('sanmaryna-audio').createSignedUrl(asset.storage_path, 3600);
-            if (result.error) throw result.error;
+            let audioUrl = asset.playbackUrl || '';
+            const blob = asset.offlineBlob || asset.blob;
+            if (blob) {
+                if (!audioUrl) {
+                    if (window.URL && typeof window.URL.createObjectURL === 'function') {
+                        audioUrl = URL.createObjectURL(blob);
+                    } else {
+                        audioUrl = await new Promise((resolve, reject) => {
+                            const reader = new FileReader();
+                            reader.onload = () => resolve(String(reader.result || ''));
+                            reader.onerror = () => reject(reader.error || Error('Could not read offline audio file.'));
+                            reader.readAsDataURL(blob);
+                        });
+                    }
+                    asset.playbackUrl = audioUrl;
+                }
+            } else {
+                if (!db || !asset.storage_path) throw Error('Немає локального аудіофайлу, а з’єднання з сервером недоступне.');
+                const result = await db.storage.from('sanmaryna-audio').createSignedUrl(asset.storage_path, 3600);
+                if (result.error) throw result.error;
+                audioUrl = result.data.signedUrl;
+            }
             const point = _cvAudioState.points.find(x => String(x.id) === String(asset.point_id));
             audio.pause();
-            audio.src = result.data.signedUrl;
+            audio.src = audioUrl;
             if (title) title.textContent = (point ? point.name : 'Аудіоточка') + ' — ' + (asset.audio_type === 'short' ? 'коротка розповідь' : 'повна розповідь');
             playerWrap.hidden = false;
             await audio.play();
