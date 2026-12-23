@@ -9967,8 +9967,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 
 
 <!-- Admin pages are hosted in an overlay so the main SPA stays alive underneath. -->
-<div id="smgAdminOverlay" aria-hidden="true" style="display:none;position:fixed;inset:0;z-index:100000;background:#fff">
-  <iframe id="smgAdminFrame" title="SanMarynaGO panel" src="about:blank" style="display:block;border:0;width:100%;height:100%;background:#fff"></iframe>
+<div id="smgAdminOverlay" aria-hidden="true" style="display:none;position:fixed;inset:0;z-index:100000;background:#12161c">
+  <iframe id="smgAdminFrame" title="SanMarynaGO panel" src="about:blank" style="display:block;border:0;width:100%;height:100%;background:#12161c;color-scheme:dark"></iframe>
 </div>
 <script>
 (function(){
@@ -9985,6 +9985,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     }
   }
   function openAdminOverlay(url,label){
+    let dark=false;try{dark=localStorage.getItem('theme')==='dark';}catch(e){}
+    const bg=dark?'#12161c':'#f8f9fa';
+    overlay.style.background=bg;frame.style.background=bg;frame.style.colorScheme=dark?'dark':'light';
     overlay.style.display='block';overlay.setAttribute('aria-hidden','false');
     frame.src=url;
   }
