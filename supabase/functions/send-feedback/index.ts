@@ -24,7 +24,7 @@ Deno.serve(async (req) => {
       headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         from: "SanMarynaGO Feedback <onboarding@resend.dev>",
-        to: ["mazurkevych.og@gmail.com"],
+        to: ["mazurkevich.alexandr1977@gmail.com"],
         subject: "SanMarynaGO — new feedback",
         text: `New feedback from SanMarynaGO:\n\n${clean}\n\nPage: ${safePage}`,
       }),
