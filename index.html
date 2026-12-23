@@ -5140,7 +5140,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             const setPlayingButton = playing => mount.querySelectorAll('[data-audio-id]').forEach(b => {
                 const isCurrent = playing && String(b.dataset.audioId) === String(assetId);
                 b.classList.toggle('is-playing', isCurrent);
-                b.textContent = isCurrent ? 'Ⅱ ' + (b.dataset.playLabel || '').replace(/^▶\s*/, '') : (b.dataset.playLabel || b.textContent);
+                b.textContent = isCurrent ? '■ Stop · ' + (b.dataset.playLabel || '').replace(/^▶\s*/, '') : (b.dataset.playLabel || b.textContent);
             });
             setPlayingButton(true);
             audio.onplay = () => setPlayingButton(true);
