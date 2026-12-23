@@ -2552,6 +2552,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             <h3>Controls</h3>
             <label class="set-row"><span>🎧 Audio guide button</span><span class="switch"><input type="checkbox" id="showAudioWalkToggle"><i></i></span></label>
             <label class="set-row"><span>⏱ Speedometer button</span><span class="switch"><input type="checkbox" id="showSpeedoToggle"><i></i></span></label>
+            <label class="set-row"><span>💶 Trip cost button</span><span class="switch"><input type="checkbox" id="showTripCostToggle"><i></i></span></label>
             <label class="set-row sound-row"><span>🔊 Sounds</span><button type="button" class="set-btn sound-test-btn" onclick="testSounds()">▶ Test</button><input type="range" id="soundVol" min="0" max="100" step="1" value="50" aria-label="Volume"><span class="switch"><input type="checkbox" id="soundOn"><i></i></span></label>
             <button type="button" class="set-btn" onclick="sendFeedback()">✉ Feedback</button>
         </div>
@@ -5953,6 +5954,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         const KEY = 'smg_screen_control_visibility_v1';
         const audioInput = document.getElementById('showAudioWalkToggle');
         const speedoInput = document.getElementById('showSpeedoToggle');
+        const tripCostInput = document.getElementById('showTripCostToggle');
         const audioButtons = [...document.querySelectorAll('.audio-walk-toggle')];
         const speedoButton = document.getElementById('speedoPill');
         let saved = {};
@@ -5961,15 +5963,26 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         const apply = () => {
             const showAudio = !!audioInput.checked;
             const showSpeedo = !!speedoInput.checked;
+            const showTripCost = !!tripCostInput.checked;
             audioButtons.forEach(button => { button.hidden = !showAudio; });
             if (speedoButton) speedoButton.hidden = !showSpeedo;
-            try { localStorage.setItem(KEY, JSON.stringify({ audio: showAudio, speedometer: showSpeedo })); } catch (e) {}
+            window.__SMG_SHOW_TRIP_COST_BUTTON = showTripCost;
+            document.querySelectorAll('.trip-cost-btn').forEach(button => {
+                if (!showTripCost) button.style.display = 'none';
+            });
+            try { localStorage.setItem(KEY, JSON.stringify({ audio: showAudio, speedometer: showSpeedo, tripCost: showTripCost })); } catch (e) {}
         };
         if (audioInput) audioInput.checked = saved.audio === true;
         if (speedoInput) speedoInput.checked = saved.speedometer === true;
+        if (tripCostInput) tripCostInput.checked = saved.tripCost === true;
+        window.__SMG_SHOW_TRIP_COST_BUTTON = saved.tripCost === true;
         apply();
         audioInput?.addEventListener('change', apply);
         speedoInput?.addEventListener('change', apply);
+        tripCostInput?.addEventListener('change', () => {
+            apply();
+            if (typeof updateListCount === 'function') updateListCount();
+        });
     })();
 
     (function initSettings() {
@@ -6340,7 +6353,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         const canSave = !!(routeTotals && eff >= 2) && !(savedRouteSig !== null && routeSig() === savedRouteSig);                           // кнопка 💾 лише коли є готовий маршрут
         document.querySelectorAll('.save-route-btn').forEach(b => { b.style.display = canSave ? 'inline-flex' : 'none'; });
         const nt = (window.trkOpenTrips ? window.trkOpenTrips().length : 0);
-        document.querySelectorAll('.trip-cost-btn').forEach(b => { b.style.display = (n >= 1 || (nt >= 1 && b.closest('#mapOverlay'))) ? 'inline-flex' : 'none'; });   // main screen: only for selected points, not for recorded trips        // «Повернутися на старт» — лише коли в маршруті є 2 і більше точок
+        document.querySelectorAll('.trip-cost-btn').forEach(b => { b.style.display = window.__SMG_SHOW_TRIP_COST_BUTTON === true && (n >= 1 || (nt >= 1 && b.closest('#mapOverlay'))) ? 'inline-flex' : 'none'; });   // main screen: only for selected points, not for recorded trips        // «Повернутися на старт» — лише коли в маршруті є 2 і більше точок
         const lh = document.getElementById('listHead');
         if (lh) { lh.classList.toggle('has-cost', n > 0); lh.classList.toggle('has-count', n > 0); lh.classList.toggle('has-save', canSave && n > 0); }   // є лічильник → кнопки праворуч переходять на другий рядок
         if (!n) { el.style.display = 'none'; el.textContent = ''; el.style.fontSize = ''; return; }   // лічильник лише коли щось вибрано
