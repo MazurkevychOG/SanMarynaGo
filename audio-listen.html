@@ -264,7 +264,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    currentPlayingAssetId=null;syncStoryPlaybackUi();
    audio.pause();audio.src=a.playbackUrl;audio.load();
    $('nowTitle').textContent=(p?.name||'Audio story')+' — '+(a.audio_type==='short'?'short story':'full story');
-   $('nowInfo').textContent='Language: '+a.language+' · '+(a.duration_seconds?Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'duration unknown');
+   $('nowInfo').textContent='Language: '+a.language+(a.duration_seconds?' · '+Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'');
    currentPlayingAssetId=String(id);
    const playRequest=audio.play();if(playRequest&&typeof playRequest.then==='function')await playRequest;
    if(requestId!==playbackRequestId){diagnostic('PLAY_STALE',{audioId:String(id),requestId,currentRequestId:playbackRequestId});return false;}
