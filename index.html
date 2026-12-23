@@ -4881,6 +4881,40 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         } catch (e) { return false; }
     }
     function openCardView(i) { const p = places[i]; if (!p) return; sbActivityLog('place_view', { place_id: String(p.id) }); cvId = p.id; cvEdit = false; cvMedia = 0; cvMediaEdit = []; cvTypes = [...(p.types || [])]; document.body.classList.add('card-open'); renderCardView(); }
+    // The treble-clef lives in the home-screen list, not inside the card modal.
+    // Open the matching card, wait for its published audio points to load, then
+    // scroll the card's own body to the first point (not the audio-section header).
+    document.addEventListener('click', e => {
+        const jump = e.target && e.target.closest ? e.target.closest('#placesTable .cv-audio-jump') : null;
+        if (!jump) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const row = jump.closest('.place-row');
+        if (!row) return;
+        const i = places.findIndex(x => String(x.id) === String(row.dataset.id));
+        if (i < 0) return;
+        const pid = String(places[i].id);
+        openCardView(i);
+        let attempts = 0;
+        const scrollToFirstPoint = () => {
+            const card = document.getElementById('cardView');
+            const body = card && card.querySelector('.cv-body');
+            const mount = card && card.querySelector('#cvAudioMount');
+            if (!card || !body || !mount || String(cvId) !== pid) return;
+            const section = mount.querySelector('.cv-audio-section');
+            if (section) section.open = true;
+            const firstPoint = mount.querySelector('.cv-audio-point');
+            if (firstPoint) {
+                const bodyRect = body.getBoundingClientRect();
+                const pointRect = firstPoint.getBoundingClientRect();
+                body.scrollTo({ top: Math.max(0, body.scrollTop + pointRect.top - bodyRect.top - 8), behavior: 'smooth' });
+                return;
+            }
+            if (attempts++ < 50) setTimeout(scrollToFirstPoint, 100);
+            else mount.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
+        setTimeout(scrollToFirstPoint, 80);
+    }, true);
     // Логування переходів до зовнішніх посилань Google Maps із картки та зі списку об'єктів.
     document.addEventListener('click', e => {
         const a = e.target && e.target.closest ? e.target.closest('#cardView a.cv-open, #cardView a.gm-chain-link, #placesTable a.gm-chain-link') : null;
@@ -4947,17 +4981,6 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         if (editing) el.querySelectorAll('#cvName,#cvCoords,#cvUrl,#cvCountry').forEach(inp => inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); cvSave(); } }));
         cvFitHeight();
         if (!preserveAudioMount) cvRenderAudioSection(p.id);
-        const audioJump = el.querySelector('.cv-audio-jump');
-        if (audioJump) audioJump.onclick = async () => {
-            const mount = el.querySelector('#cvAudioMount');
-            if (!mount) return;
-            const section = mount.querySelector('.cv-audio-section');
-            if (section) { section.open = true; section.scrollIntoView({behavior:'smooth',block:'start'}); return; }
-            await cvRenderAudioSection(p.id);
-            const loadedSection = mount.querySelector('.cv-audio-section');
-            if (loadedSection) { loadedSection.open = true; loadedSection.scrollIntoView({behavior:'smooth',block:'start'}); }
-            else mount.scrollIntoView({behavior:'smooth',block:'start'});
-        };
         rvRenderCardSection(p.id);
     }
 
