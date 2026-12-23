@@ -72,9 +72,10 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  function formatBytes(n){return n<1024*1024?Math.round(n/1024)+' KB':(n/1024/1024).toFixed(1)+' MB';}
  async function showOfflineInfo(){try{const p=await offlineGet(offlineKey($('place').value,$('language').value));$('offlineInfo').textContent=p?'Available offline · '+formatBytes(p.bytes||0)+' · saved '+new Date(p.savedAt).toLocaleString():'Not downloaded for offline use.';}catch(e){$('offlineInfo').textContent='Offline storage unavailable in this browser.';}}
 
- async function updateDownloadButtonState(){const btn=$('downloadOffline');if(!btn)return;try{const saved=await offlineGetAll();const localPaths=new Set(saved.flatMap(pkg=>(pkg.assets||[]).filter(a=>a.blob).map(a=>String(a.storage_path||''))));const hasMissing=assets.some(a=>a.storage_path&&!localPaths.has(String(a.storage_path)));btn.disabled=!hasMissing;btn.title=hasMissing?'Download audio files not yet saved on this device':'All published audio files are saved on this device';}catch(e){btn.disabled=true;btn.title='Offline storage unavailable';}}
+ let offlineDownloadInProgress=false;
+ async function updateDownloadButtonState(){const btn=$('downloadOffline');if(!btn)return;try{const saved=await offlineGetAll();const localPaths=new Set(saved.flatMap(pkg=>(pkg.assets||[]).filter(a=>a.blob).map(a=>String(a.storage_path||''))));const hasMissing=assets.some(a=>a.storage_path&&!localPaths.has(String(a.storage_path)));btn.disabled=offlineDownloadInProgress||!hasMissing;btn.classList.toggle('gps-active',offlineDownloadInProgress);btn.textContent=offlineDownloadInProgress?'✓ Downloading…':'⬇ Download for offline';btn.title=offlineDownloadInProgress?'Downloading audio files to this device':hasMissing?'There are audio files not yet saved on this device':'All published audio files are saved on this device';}catch(e){btn.disabled=true;btn.classList.remove('gps-active');btn.title='Offline storage unavailable';}}
  async function downloadOffline(){
-  const btn=$('downloadOffline');btn.disabled=true;
+  const btn=$('downloadOffline');if(offlineDownloadInProgress)return;offlineDownloadInProgress=true;await updateDownloadButtonState();
   let downloadedFiles=0,downloadedBytes=0,skippedFiles=0,savedPackages=0;
   try{
    const groups=new Map();
@@ -124,7 +125,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    say('Offline sync complete: '+downloadedFiles+' new/updated files, '+skippedFiles+' already up to date · '+formatBytes(downloadedBytes)+'.');
    await showOfflineInfo();
   }catch(e){console.error(e);say('Offline sync stopped after '+savedPackages+' packages. '+(e.message||e),true);try{offlinePackages=await offlineGetAll();await showOfflineInfo();}catch(ignore){}}
-  finally{btn.disabled=false;}
+  finally{offlineDownloadInProgress=false;await updateDownloadButtonState();}
  }
  function applyOfflinePackage(){const placeId=$('place').value;const matching=offlinePackages.filter(p=>String(p.placeId)===String(placeId));const languages=[...new Set(matching.map(p=>p.language))];const current=$('language').value;$('language').innerHTML=languages.map(l=>'<option value="'+esc(l)+'">'+esc(({uk:'Ukrainian',en:'English',sq:'Shqip'}[l]||l))+'</option>').join('');if(languages.includes(current))$('language').value=current;const pkg=matching.find(p=>p.language===$('language').value)||matching[0];points=pkg?(pkg.points||[]):[];assets=pkg?(pkg.assets||[]).map(a=>({...a,offlineBlob:a.blob,offlineOnly:true})):[];places=pkg?[{id:pkg.placeId,payload:{name:pkg.placeName}}]:[];render();prepareAudioSources();showOfflineInfo();}
  async function loadOfflinePackages(){offlineMode=true;offlinePackages=await offlineGetAll();if(!offlinePackages.length)throw Error('No offline audio packages are saved on this device. Connect to the internet and download a place first.');const unique=[...new Map(offlinePackages.map(p=>[String(p.placeId),p])).values()];$('place').innerHTML=unique.map(p=>'<option value="'+esc(p.placeId)+'">'+esc(p.placeName)+'</option>').join('');$('place').value=unique[0].placeId;applyOfflinePackage();say('Offline mode: using audio saved on this device.');}
