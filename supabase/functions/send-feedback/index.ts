@@ -15,26 +15,63 @@ Deno.serve(async (req) => {
       return Response.json({ error: "Message must contain 1–4000 characters." }, { status: 400, headers: corsHeaders });
     }
 
-    const apiKey = Deno.env.get("RESEND_API_KEY");
-    if (!apiKey) return Response.json({ error: "Email service is not configured." }, { status: 503, headers: corsHeaders });
-
     const safePage = typeof page === "string" ? page.slice(0, 500) : "Not provided";
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        from: "SanMarynaGO Feedback <onboarding@resend.dev>",
-        to: ["mazurkevich.alexandr1977@gmail.com"],
-        subject: "SanMarynaGO — new feedback",
-        text: `New feedback from SanMarynaGO:\n\n${clean}\n\nPage: ${safePage}`,
-      }),
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      console.error("Resend API error:", result);
-      return Response.json({ error: "Email provider rejected the message." }, { status: 502, headers: corsHeaders });
+    const emailApiKey = Deno.env.get("RESEND_API_KEY");
+    const telegramToken = Deno.env.get("TELEGRAM_BOT_TOKEN");
+    const telegramChatId = Deno.env.get("TELEGRAM_CHAT_ID");
+
+    let emailSent = false;
+    let telegramSent = false;
+
+    // Email delivery remains enabled independently of Telegram.
+    if (emailApiKey) {
+      try {
+        const emailResponse = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: { "Authorization": `Bearer ${emailApiKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            from: "SanMarynaGO Feedback <onboarding@resend.dev>",
+            to: ["mazurkevich.alexandr1977@gmail.com"],
+            subject: "SanMarynaGO — new feedback",
+            text: `New feedback from SanMarynaGO:\n\n${clean}\n\nPage: ${safePage}`,
+          }),
+        });
+        const emailResult = await emailResponse.json().catch(() => ({}));
+        emailSent = emailResponse.ok;
+        if (!emailSent) console.error("Resend API error:", emailResult);
+      } catch (error) {
+        console.error("Resend request failed:", error);
+      }
+    } else {
+      console.error("RESEND_API_KEY is not configured.");
     }
-    return Response.json({ ok: true }, { headers: corsHeaders });
+
+    // Telegram delivery is additional; its failure does not prevent email delivery.
+    if (telegramToken && telegramChatId) {
+      try {
+        const telegramResponse = await fetch(`https://api.telegram.org/bot${telegramToken}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chat_id: telegramChatId,
+            text: `SanMarynaGO — новий відгук\n\n${clean}\n\nСторінка: ${safePage}`,
+          }),
+        });
+        const telegramResult = await telegramResponse.json().catch(() => ({}));
+        telegramSent = telegramResponse.ok && telegramResult?.ok === true;
+        if (!telegramSent) console.error("Telegram API error:", telegramResult);
+      } catch (error) {
+        console.error("Telegram request failed:", error);
+      }
+    } else {
+      console.error("Telegram secrets are not fully configured.");
+    }
+
+    if (!emailSent && !telegramSent) {
+      return Response.json({ error: "Feedback could not be delivered. Check email and Telegram configuration." }, { status: 502, headers: corsHeaders });
+    }
+
+    return Response.json({ ok: true, emailSent, telegramSent }, { headers: corsHeaders });
   } catch (error) {
     console.error("send-feedback failed:", error);
     return Response.json({ error: "Invalid request." }, { status: 400, headers: corsHeaders });
