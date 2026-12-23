@@ -5100,9 +5100,19 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             btns.forEach(b => b.disabled = true);
             if (title) title.textContent = 'Готую аудіо…';
             let audioUrl = asset.playbackUrl || '';
-            const blob = asset.offlineBlob || asset.blob;
-            if (blob) {
+            const storedBlob = asset.offlineBlob || asset.blob;
+            if (storedBlob) {
                 if (!audioUrl) {
+                    // Some storage/CDN responses save audio as application/octet-stream.
+                    // iOS Safari needs a recognizable audio MIME type for local Blob URLs.
+                    const path = String(asset.storage_path || '').toLowerCase();
+                    const mime = /\\.(m4a|mp4|aac)(?:$|[?#])/.test(path) ? 'audio/mp4'
+                        : /\\.mp3(?:$|[?#])/.test(path) ? 'audio/mpeg'
+                        : /\\.wav(?:$|[?#])/.test(path) ? 'audio/wav'
+                        : /\\.ogg(?:$|[?#])/.test(path) ? 'audio/ogg'
+                        : /\\.webm(?:$|[?#])/.test(path) ? 'audio/webm'
+                        : (storedBlob.type && storedBlob.type !== 'application/octet-stream' ? storedBlob.type : 'audio/mp4');
+                    const blob = storedBlob.type === mime ? storedBlob : new Blob([storedBlob], { type: mime });
                     if (window.URL && typeof window.URL.createObjectURL === 'function') {
                         audioUrl = URL.createObjectURL(blob);
                     } else {
