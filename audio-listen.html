@@ -40,7 +40,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
 <body><main>
 <header><div><h1>🎧 SanMarynaGO Audio Guide</h1><div class="muted">Listen to stories about interesting places</div></div><button class="secondary back-home" id="back" type="button">← Back</button></header>
 <div id="status" role="status">Loading published audio guides…</div>
-<section class="panel"><div class="toolbar"><label for="place" style="font-weight:600">Place:</label><select id="place"><option value="">Loading…</option></select><label for="language" style="font-weight:600">Language:</label><select id="language"><option value="uk">Ukrainian</option></select></div><div id="offlineDownloadRow" style="margin-top:10px"><button id="downloadOffline" type="button">⬇ Download all for offline</button><span id="offlineInfo" class="hint" style="margin-left:10px" role="status">Download all published places, audio points and available languages for offline use.</span></div><p class="hint">Select a point on the map or in the list and play the short or full story. GPS is not required for preview listening.</p>
+<section class="panel"><div class="toolbar"><label for="place" style="font-weight:600">Place:</label><select id="place"><option value="">Loading…</option></select><label for="language" style="font-weight:600">Language:</label><select id="language"><option value="uk">Ukrainian</option></select></div><div id="offlineDownloadRow" style="margin-top:10px"><button id="downloadOffline" type="button">⬇ Download for offline</button><span id="offlineInfo" class="hint" style="margin-left:10px" role="status">Download all published places, audio points and available languages for offline use.</span></div><p class="hint">Select a point on the map or in the list and play the short or full story. GPS is not required for preview listening.</p>
 <div class="gps-toolbar"><button id="startWalk" type="button">▶ Start audio walk</button><button id="stopWalk" class="secondary" type="button" disabled>■ Stop</button><span id="gpsStatus" class="hint" role="status">GPS walk is off.</span></div>
 <p class="hint">During an audio walk, short stories start automatically when you reach a published point. Full stories remain manual. A newly reached point immediately interrupts the current automatic story and starts its own story. Stories are never queued.</p><details class="panel" id="diagnostics" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">GPS and audio diagnostics</summary><div class="toolbar" style="margin:10px 0"><button type="button" id="copyDiagnostics">Copy log</button><button type="button" class="secondary" id="clearDiagnostics">Clear log</button><span class="hint">The last 250 events are saved on this device.</span></div><textarea id="diagnosticLog" readonly rows="10" style="width:100%;resize:vertical;font:12px/1.4 ui-monospace,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px"></textarea></details></section>
 <div class="layout"><section class="panel"><h2>Audio points map</h2><div id="map"></div></section><details class="panel published-stories-collapse"><summary><h2>Published stories</h2></summary><div id="points" class="muted">Loading…</div></details></div>
@@ -71,6 +71,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  function offlineKey(placeId,language){return String(placeId)+'::'+String(language);}
  function formatBytes(n){return n<1024*1024?Math.round(n/1024)+' KB':(n/1024/1024).toFixed(1)+' MB';}
  async function showOfflineInfo(){try{const p=await offlineGet(offlineKey($('place').value,$('language').value));$('offlineInfo').textContent=p?'Available offline · '+formatBytes(p.bytes||0)+' · saved '+new Date(p.savedAt).toLocaleString():'Not downloaded for offline use.';}catch(e){$('offlineInfo').textContent='Offline storage unavailable in this browser.';}}
+
+ async function updateDownloadButtonState(){const btn=$('downloadOffline');if(!btn)return;try{const saved=await offlineGetAll();const localPaths=new Set(saved.flatMap(pkg=>(pkg.assets||[]).filter(a=>a.blob).map(a=>String(a.storage_path||''))));const hasMissing=assets.some(a=>a.storage_path&&!localPaths.has(String(a.storage_path)));btn.disabled=!hasMissing;btn.title=hasMissing?'Download audio files not yet saved on this device':'All published audio files are saved on this device';}catch(e){btn.disabled=true;btn.title='Offline storage unavailable';}}
  async function downloadOffline(){
   const btn=$('downloadOffline');btn.disabled=true;
   let downloadedFiles=0,downloadedBytes=0,skippedFiles=0,savedPackages=0;
@@ -118,6 +120,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     savedPackages++;
    }
    offlinePackages=await offlineGetAll();
+   await updateDownloadButtonState();
    say('Offline sync complete: '+downloadedFiles+' new/updated files, '+skippedFiles+' already up to date · '+formatBytes(downloadedBytes)+'.');
    await showOfflineInfo();
   }catch(e){console.error(e);say('Offline sync stopped after '+savedPackages+' packages. '+(e.message||e),true);try{offlinePackages=await offlineGetAll();await showOfflineInfo();}catch(ignore){}}
@@ -140,7 +143,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    db.from('audio_guide_content').select('*').eq('enabled',true).order('language').order('audio_type')
   ]);
   if(offlineMode)return;if(pr.error)throw pr.error;if(cr.error)throw cr.error;if(pl.error)throw pl.error;
-  places=pr.data||[];points=cr.data||[];const pids=points.map(x=>x.id);assets=(pl.data||[]).filter(x=>pids.includes(x.point_id));
+  places=pr.data||[];points=cr.data||[];const pids=points.map(x=>x.id);assets=(pl.data||[]).filter(x=>pids.includes(x.point_id));updateDownloadButtonState();
   const valid=places.filter(p=>points.some(x=>String(x.place_id)===String(p.id)&&assets.some(a=>a.point_id===x.id)));
   $('place').innerHTML=valid.map(p=>'<option value="'+esc(p.id)+'">'+esc(placeName(p))+'</option>').join('');
   if(!valid.length){throw Error('The cloud returned no usable published audio recordings.');}
