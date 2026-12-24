@@ -6252,8 +6252,12 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         const p = pfFormValues();
         const saveBtn = pf$('pfSaveProfileBtn'); if (saveBtn) saveBtn.disabled = !pfProfileHasChanges();
         const cons = pfNum(p.cons), price = pfNum(p.price);
-        // каталог
-        const list = pfRoutesLoad();
+        // Saved routes belong to the authenticated cloud account only; guests see no routes section.
+        const routesSection = pf$('pfRoutesHead') && pf$('pfRoutesHead').closest('.settings-section');
+        const hasCloudAccount = !!window.__SANMARYNA_AUTH_USER;
+        if (routesSection) routesSection.hidden = !hasCloudAccount;
+        const list = hasCloudAccount ? pfRoutesLoad() : [];
+        if (!hasCloudAccount && pf$('pfRoutes')) pf$('pfRoutes').innerHTML = '';
         pf$('pfRoutesHead').textContent = '📁 Saved routes' + (list.length ? ' (' + list.length + ')' : '');
         pf$('pfRoutes').innerHTML = list.length ? list.map(r => {
             const f = pfFuel(r.dist || 0, cons, price);
