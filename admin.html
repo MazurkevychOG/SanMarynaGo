@@ -85,8 +85,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         <input id="eventFilter" type="search" placeholder="Search email, event name or type">
         <select id="typeFilter"><option value="">All types</option><option value="login">login</option><option value="activity">activity</option><option value="change">change</option></select>
         <select id="periodFilter"><option value="all">All time</option><option value="today">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="custom">Custom range…</option></select>
-        <span id="customRange" class="row hidden"><input id="fromDate" type="date" aria-label="Від" style="min-width:150px"><input id="toDate" type="date" aria-label="До" style="min-width:150px"></span>
-        <select id="tzFilter" aria-label="Часовий пояс"><option value="local">My time zone</option><option value="UTC">UTC</option></select>
+        <span id="customRange" class="row hidden"><input id="fromDate" type="date" aria-label="From" style="min-width:150px"><input id="toDate" type="date" aria-label="To" style="min-width:150px"></span>
+        <select id="tzFilter" aria-label="Time zone"><option value="local">My time zone</option><option value="UTC">UTC</option></select>
         <button id="refreshBtn" type="button">Refresh</button>
       </div>
       <div class="muted" id="eventsNote" style="margin-bottom:10px"></div>
@@ -242,7 +242,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     $('periodEventsToday').textContent = n(eventsToday); $('periodEvents7').textContent = n(events7); $('periodEvents30').textContent = n(events30);
     $('periodActiveToday').textContent = n(activeToday.size); $('periodActive7').textContent = n(active7.size); $('periodActive30').textContent = n(active30.size);
     $('periodProfilesToday').textContent = n(profilesToday); $('periodProfiles7').textContent = n(profiles7); $('periodProfiles30').textContent = n(profiles30);
-    $('periodStatsNote').textContent = `«Today» — від початку доби (${tzLabel()}); 7 і 30 днів — ковзні періоди.` + (capped ? ' Active users were calculated from the first 200,000 events.' : '');
+    $('periodStatsNote').textContent = `“Today” starts at local midnight (${tzLabel()}); 7 and 30 days are rolling periods.` + (capped ? ' Active users were calculated from the first 200,000 events.' : '');
     return { active7, lastSeen: seen };
   }
 
