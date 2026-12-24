@@ -2641,7 +2641,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             <button type="button" class="pf-btn blue" id="sbSaveDisplayNameBtn" onclick="sbSaveDisplayName()" disabled>💾 Save name</button>
             <div class="set-note" id="sbDisplayNameStatus" style="margin:8px 0 0">This name is saved to your cloud account and synchronized across devices.</div>
         </div>
-        <div class="settings-section">
+        <div class="settings-section" id="pfFuelSection">
             <h3>Fuel</h3>
             <div class="pf-grid">
                 <label class="pf-field"><span>Use, L/100 km</span><input class="pf-input" id="pfCons" type="text" inputmode="decimal" placeholder="7,5"></label>
@@ -6232,7 +6232,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         const p = pfFormValues(), u = curRec();
         return ['cons', 'price', 'cur'].some(k => String(u[k] ?? (k === 'cur' ? '€' : '')) !== String(p[k] ?? ''));
     }
-    function pfSaveProfile() {
+    async function pfSaveProfile() {
+        if (!await requireCloudAccount()) return;
         const p = pfFormValues(), u = curRec();
         const changedFields = ['cons', 'price', 'cur'].filter(k => String(u[k] ?? '') !== String(p[k] ?? ''));
         u.cons = p.cons; u.price = p.price; u.cur = p.cur;
@@ -6255,6 +6256,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         // Saved routes belong to the authenticated cloud account only; guests see no routes section.
         const routesSection = pf$('pfRoutesHead') && pf$('pfRoutesHead').closest('.settings-section');
         const hasCloudAccount = !!window.__SANMARYNA_AUTH_USER;
+        const fuelSection = pf$('pfFuelSection');
+        if (fuelSection) fuelSection.hidden = !hasCloudAccount;
         if (routesSection) routesSection.hidden = !hasCloudAccount;
         const list = hasCloudAccount ? pfRoutesLoad() : [];
         if (!hasCloudAccount && pf$('pfRoutes')) pf$('pfRoutes').innerHTML = '';
