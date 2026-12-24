@@ -6098,7 +6098,13 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             fileLabel.setAttribute('aria-label', 'Attach a file');
             fileLabel.title = 'Attach a file';
             fileLabel.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false" style="display:block"><path d="M8 12.5 14.7 5.8a4 4 0 0 1 5.7 5.7l-8.9 8.9a6 6 0 0 1-8.5-8.5l9.2-9.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-            fileLabel.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;margin:10px 0 4px;border:1px solid #718096;border-radius:8px;color:inherit;cursor:pointer;';
+            fileLabel.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;margin:0;border:1px solid #718096;border-radius:8px;color:inherit;cursor:pointer;flex:0 0 38px;';
+            const attachmentRow = document.createElement('div');
+            attachmentRow.style.cssText = 'display:flex;align-items:center;gap:9px;margin:10px 0 4px;';
+            const attachmentLimit = document.createElement('span');
+            attachmentLimit.textContent = '<5Mb';
+            attachmentLimit.style.cssText = 'font-size:13px;opacity:.8;';
+            attachmentRow.append(fileLabel, attachmentLimit);
             const fileInput = document.createElement('input');
             fileInput.id = 'contactAttachmentInput';
             fileInput.type = 'file';
@@ -6122,11 +6128,12 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             cancel.type = 'button'; cancel.className = 'imp-b'; cancel.textContent = 'Cancel';
             const send = document.createElement('button');
             send.type = 'button'; send.className = 'imp-b'; send.style.background = '#269b50'; send.textContent = 'Send';
+            [cancel, send].forEach(button => { button.style.flex = '1 1 0'; button.style.minWidth = '0'; button.style.boxSizing = 'border-box'; });
             const finish = value => { wrap.remove(); resolve(value); };
             cancel.addEventListener('click', () => finish(null));
             send.addEventListener('click', () => finish({ message: area.value, file: fileInput.files && fileInput.files[0] || null }));
             wrap.addEventListener('click', e => { if (e.target === wrap) finish(null); });
-            box.append(title, hint, area, fileLabel, fileInput, fileInfo, actions);
+            box.append(title, hint, area, attachmentRow, fileInput, fileInfo, actions);
             actions.append(cancel, send);
             wrap.appendChild(box);
             document.body.appendChild(wrap);
