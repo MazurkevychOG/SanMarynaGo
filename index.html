@@ -9705,7 +9705,20 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         btn.disabled = true;
         try {
             const { data, error } = await client.auth.signUp({ email, password, options: { data: { display_name: displayName } } });
-            if (error) throw error;
+            if (error) {
+                const message = String(error.message || '').toLowerCase();
+                if (/already registered|already exists|user exists|email.*(taken|registered|exists)/i.test(message)) {
+                    sbAuthSetStatus('This user already exists.', true);
+                    return;
+                }
+                throw error;
+            }
+            // Supabase may return a user without identities when the email is already registered
+            // (email-enumeration protection can hide the duplicate-account error).
+            if (data && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+                sbAuthSetStatus('This user already exists.', true);
+                return;
+            }
             if (data.session && data.user) {
                 // Supabase returned an active session: finish registration as a signed-in user.
                 sbAuthSetSession(data.session);
