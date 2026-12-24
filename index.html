@@ -3029,7 +3029,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
                 ${canManageCard ? '<div class="swipe-actions"><button type="button" class="act act-edit" data-a="edit" title="Edit">✎<span>Edit</span></button><button type="button" class="act act-del" data-a="del" title="Delete">🗑<span>Delete</span></button></div>' : '<div class="swipe-actions" aria-hidden="true"></div>'}
                 <div class="swipe-content">
                     <div class="c-left">
-                        ${p.hasAudioGuide ? '<button type="button" class="audio-guide-mark cv-audio-jump" title="Перейти до аудіоточок" aria-label="Перейти до аудіоточок">𝄞</button>' : ''}<div class="c-chk"><input type="checkbox" ${p.selected ? 'checked' : ''} onclick="handleRowToggle(${i}, this)"></div>
+                        ${p.hasAudioGuide ? '<button type="button" class="audio-guide-mark cv-audio-jump" title="Go to audio points" aria-label="Go to audio points">𝄞</button>' : ''}<div class="c-chk"><input type="checkbox" ${p.selected ? 'checked' : ''} onclick="handleRowToggle(${i}, this)"></div>
                         <div class="c-drag"><span class="num">${i + 1}</span></div>
                     </div>
                     <div class="c-photo"><div class="photo-preview" data-photo-index="0"><div class="cell-photo-img" onclick="openGallery(${i}, Number(this.parentElement.dataset.photoIndex || 0))">${thumbHtml(p, 0, i < 4)}</div>${p.media.length > 1 ? '<button type="button" class="row-photo-nav row-photo-prev" aria-label="Previous photo" onclick="event.stopPropagation(); rowPhotoStep(this, -1)">‹</button><button type="button" class="row-photo-nav row-photo-next" aria-label="Next photo" onclick="event.stopPropagation(); rowPhotoStep(this, 1)">›</button>' : ''}</div></div>
@@ -4214,7 +4214,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     async function sbUploadDataUrl(client, cardId, dataUrl, type, suffix, uploadedPaths) {
         if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) return dataUrl;
         const blob = await fetch(dataUrl).then(r => {
-            if (!r.ok) throw new Error('Не вдалося прочитати медіафайл.');
+            if (!r.ok) throw new Error('Could not read the media file.');
             return r.blob();
         });
         const safeId = String(cardId).replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -4228,7 +4228,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         if (error) throw error;
         if (Array.isArray(uploadedPaths)) uploadedPaths.push(path);
         const { data } = client.storage.from(SB_MEDIA_BUCKET).getPublicUrl(path);
-        if (!data || !data.publicUrl) throw new Error('Supabase не повернув публічне посилання на файл.');
+        if (!data || !data.publicUrl) throw new Error('Supabase did not return a public file URL.');
         return data.publicUrl;
     }
     async function sbPrepareCardMedia(client, card, uploadedPaths) {
@@ -4284,10 +4284,10 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     async function sbSaveCardToCloud(card) {
         const client = window.SANMARYNA_SUPABASE;
         const userId = await sbCurrentUserId();
-        if (!client || !userId) throw new Error('Потрібно увійти до хмарного облікового запису Supabase.');
+        if (!client || !userId) throw new Error('Please sign in to your Supabase cloud account.');
         const source = card.source || 'user';
         const ownerId = source === 'user' ? (card.ownerId || userId) : null;
-        if (source === 'user' && ownerId !== userId && !_sbCardIsAdmin) throw new Error('Можна змінювати лише власні картки.');
+        if (source === 'user' && ownerId !== userId && !_sbCardIsAdmin) throw new Error('You can only edit your own cards.');
 
         // Перевіряємо, чи є картка в хмарі. Старі локальні картки могли
         // бути створені до появи синхронізації й досі не мати рядка в БД.
@@ -4299,7 +4299,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         if (lookupError) throw lookupError;
         if (existingRow && source === 'user' &&
             (existingRow.source !== 'user' || existingRow.owner_id !== userId) && !_sbCardIsAdmin) {
-            throw new Error('Картка з таким ID вже існує в хмарі та належить іншому власнику.');
+            throw new Error('A card with this ID already exists in the cloud and belongs to another owner.');
         }
 
         // Storage RLS дозволяє фото лише після появи картки з правильним owner_id.
@@ -4400,7 +4400,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         }
         if (saved) {
             render();
-            toast(saved === 1 ? 'Офлайн-картку синхронізовано з хмарою' : 'Офлайн-картки синхронізовано: ' + saved);
+            toast(saved === 1 ? 'Offline card synced to the cloud' : 'Offline cards synced: ' + saved);
         }
     }
     // Keep retries in the same script scope as the queue function; the event also fires
@@ -4409,7 +4409,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     async function sbDeleteCardFromCloud(card) {
         const client = window.SANMARYNA_SUPABASE;
         const userId = await sbCurrentUserId();
-        if (!client || !userId) throw new Error('Потрібно увійти до хмарного облікового запису Supabase.');
+        if (!client || !userId) throw new Error('Please sign in to your Supabase cloud account.');
         // A newly created offline card may not have a database row yet. Treat it as local-only.
         if (card && card._cloudPendingNew && card.dirty) {
             const { data: existingRow, error: lookupError } = await client.from('sanmaryna_places')
@@ -4424,7 +4424,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         });
         if (permissionError) throw permissionError;
         if (canDelete !== true) {
-            const blocked = new Error('Цю картку не можна видалити, оскільки до неї прив’язаний аудіогід. Зверніться до адміністратора.');
+            const blocked = new Error('This card cannot be deleted because it has an audio guide. Contact an administrator.');
             blocked.code = 'AUDIO_GUIDE_DELETE_BLOCKED';
             throw blocked;
         }
@@ -4433,7 +4433,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         const { count, error } = await client.from('sanmaryna_places')
             .delete({ count: 'exact' }).eq('id', String(card.id));
         if (error) throw error;
-        if (count === 0) throw new Error('У базі даних не знайдено картку для видалення або немає прав на її видалення.');
+        if (count === 0) throw new Error('The card was not found in the database or you do not have permission to delete it.');
         sbActivityLog('place_deleted', { place_id: String(card.id), source: card.source || 'user' });
         return true;
     }
@@ -4443,8 +4443,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         if (!validateForm()) return;
         const eIdx = document.getElementById('editIndex').value;
         const existing = eIdx !== '' ? places[Number(eIdx)] : null;
-        if (!_sbCardAccessUserId) { toast('Увійдіть у хмарний обліковий запис, щоб створювати або змінювати картки.'); return; }
-        if (existing && !canEditCard(existing)) { toast('Немає прав на редагування цієї картки.'); return; }
+        if (!_sbCardAccessUserId) { toast('Sign in to your cloud account to create or edit cards.'); return; }
+        if (existing && !canEditCard(existing)) { toast('You do not have permission to edit this card.'); return; }
         if (!opts.silent && !existing) playStamp(); // штамп використовується лише під час створення нової точки
         const name = document.getElementById('placeName').value.trim();
         let coords = document.getElementById('placeCoords').value.trim();
@@ -4486,13 +4486,13 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         const cloudCard = { ...data, _wasNew: !old, _previousMedia: old ? [...(old.media || [])] : [] };
         delete cloudCard._at;
         sbSaveCardToCloud(cloudCard).then(() => {
-            toast('Картку збережено в Supabase');
+            toast('Card saved to Supabase');
         }).catch(err => {
             console.error('Supabase card save failed:', err);
             const errorInfo = [
-                'Локально збережено, але Supabase не оновлено.',
+                'Saved locally, but Supabase was not updated.',
                 'code: ' + (err && err.code ? err.code : '—'),
-                'message: ' + (err && err.message ? err.message : String(err || 'помилка')),
+                'message: ' + (err && err.message ? err.message : String(err || 'error')),
                 'details: ' + (err && err.details ? err.details : '—'),
                 'hint: ' + (err && err.hint ? err.hint : '—'),
                 'status: ' + (err && (err.status || err.statusCode) ? (err.status || err.statusCode) : '—')
@@ -4963,7 +4963,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
               `<label class="cv-lbl" for="cvUrl">Google Maps link</label><input class="cv-in" id="cvUrl" type="text" value="${esc(p.gmapsUrl || '')}" ${editing ? '' : 'readonly'} placeholder="—">` +
               `<label class="cv-lbl" for="cvCountry">Country</label><input class="cv-in" id="cvCountry" type="text" value="${esc(p.country || '')}" ${editing ? '' : 'readonly'}>` +
               (editing ? '<div class="cv-note">Select or deselect place types above, then save your changes.</div>' : `<a class="cv-open" href="${esc(gUrl(p))}" target="_blank" rel="noopener">📍 Open in Google Maps</a>`) +
-              `<div class="cv-sec">🎧 Аудіоточки</div><div id="cvAudioMount" class="cv-audio-mount">Завантаження аудіоточок…</div>` +
+              `<div class="cv-sec">🎧 Audio points</div><div id="cvAudioMount" class="cv-audio-mount">Loading audio points…</div>` +
               `<div class="cv-sec">Reviews</div><div id="rvCloudMount">Loading shared reviews…</div>` +
               (p.owner ? `<div class="cv-note">Owner: ${esc(p.owner)}</div>` : '') +
               (can ? '' : '<div class="cv-note">View only: you can add your own reviews. A card is edited by its owner and by Alex.</div>') +
@@ -4990,7 +4990,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     async function cvRenderAudioSection(pid) {
         const mount = document.getElementById('cvAudioMount');
         if (!mount) return;
-        mount.textContent = 'Завантаження аудіоточок…';
+        mount.textContent = 'Loading audio points…';
         _cvAudioState.placeId = String(pid);
         let points = [], assets = [], loadedFromOffline = false;
         const db = window.SANMARYNA_SUPABASE;
@@ -5044,17 +5044,17 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
                 loadedFromOffline = true;
             } catch (offlineError) {
                 console.warn('Card audio guide offline load failed:', offlineError);
-                mount.textContent = 'Аудіоточки недоступні: ' + (offlineError.message || offlineError);
+                mount.textContent = 'Audio points are unavailable: ' + (offlineError.message || offlineError);
                 return;
             }
         }
         _cvAudioState.points = points;
         _cvAudioState.assets = assets;
-        if (!assets.length) { mount.textContent = 'Аудіозаписи для цих точок ще не опубліковані.'; return; }
+        if (!assets.length) { mount.textContent = 'No audio recordings have been published for these points yet.'; return; }
         const langs = [...new Set(assets.map(x => x.language))];
         if (!langs.includes(_cvAudioState.language)) _cvAudioState.language = langs.includes('uk') ? 'uk' : langs[0];
         const langLabel = x => ({uk:'Українська',en:'English',sq:'Shqip'}[x] || x);
-        mount.innerHTML = '<details class="cv-audio-section" open><summary>🎧 Аудіоточки (' + points.length + ')' + (loadedFromOffline ? ' · Offline' : '') + '</summary>' +
+        mount.innerHTML = '<details class="cv-audio-section" open><summary>🎧 Audio points (' + points.length + ')' + (loadedFromOffline ? ' · Offline' : '') + '</summary>' +
             '<div class="cv-audio-tools"><label>Мова <select id="cvAudioLanguage" class="cv-in">' +
             langs.map(x => '<option value="' + esc(x) + '"' + (x === _cvAudioState.language ? ' selected' : '') + '>' + esc(langLabel(x)) + '</option>').join('') +
             '</select></label></div>' +
@@ -5081,7 +5081,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
                     try { audio.currentTime = 0; } catch (e) {}
                     mount.querySelectorAll('[data-audio-id]').forEach(b => { b.classList.remove('is-playing'); b.textContent = b.dataset.playLabel || b.textContent; });
                     const title = point.querySelector('.cv-audio-now');
-                    if (title) title.textContent = 'Розповідь зупинено';
+                    if (title) title.textContent = 'Story stopped';
                     return;
                 }
                 cvPlayAudio(btn.dataset.audioId, pid, btn);
@@ -5111,7 +5111,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
                 }
             });
             clickedPoint.classList.add('cv-audio-point-active');
-            if (title) title.textContent = 'Готую аудіо…';
+            if (title) title.textContent = 'Preparing audio…';
             let audioUrl = asset.playbackUrl || '';
             const storedBlob = asset.offlineBlob || asset.blob;
             if (storedBlob) {
@@ -5139,7 +5139,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
                     asset.playbackUrl = audioUrl;
                 }
             } else {
-                if (!db || !asset.storage_path) throw Error('Немає локального аудіофайлу, а з’єднання з сервером недоступне.');
+                if (!db || !asset.storage_path) throw Error('No local audio file is available and the server cannot be reached.');
                 const result = await db.storage.from('sanmaryna-audio').createSignedUrl(asset.storage_path, 3600);
                 if (result.error) throw result.error;
                 audioUrl = result.data.signedUrl;
@@ -5150,7 +5150,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             });
             audio.pause();
             audio.src = audioUrl;
-            if (title) title.textContent = (point ? point.name : 'Аудіоточка') + ' — ' + (asset.audio_type === 'short' ? 'коротка розповідь' : 'повна розповідь');
+            if (title) title.textContent = (point ? point.name : 'Audio point') + ' — ' + (asset.audio_type === 'short' ? 'short story' : 'full story');
             playerWrap.hidden = false;
             await audio.play();
             const setPlayingButton = playing => mount.querySelectorAll('[data-audio-id]').forEach(b => {
@@ -5163,7 +5163,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             audio.onpause = audio.onended = () => setPlayingButton(false);
         } catch (e) {
             console.error('Card audio playback failed:', e);
-            if (title) title.textContent = 'Не вдалося відтворити аудіо: ' + (e.message || e);
+            if (title) title.textContent = 'Could not play audio: ' + (e.message || e);
         } finally {
             mount && mount.querySelectorAll('[data-audio-id]').forEach(b => b.disabled = false);
         }
@@ -5294,7 +5294,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     async function handleDelete(i) {
         const p = places[i];
         if (!p) return;
-        if (!canEditCard(p)) { toast('Немає прав на видалення цієї картки.'); return; }
+        if (!canEditCard(p)) { toast('You do not have permission to delete this card.'); return; }
         const ok = await confirmDialog('Are you sure?', 'Are you sure you want to delete “' + p.name + '”? All photos and videos will also be deleted.', 'Delete');
         if (!ok) return;
         try {
@@ -5303,7 +5303,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             console.error('Supabase card delete failed:', err);
             toast(err && err.code === 'AUDIO_GUIDE_DELETE_BLOCKED'
                 ? err.message
-                : 'Картку не видалено з хмари: ' + (err.message || 'помилка'));
+                : 'Card was not deleted from the cloud: ' + (err.message || 'error'));
             return;
         }
         const ed = document.getElementById('editIndex').value;
@@ -6973,7 +6973,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         try { const n = new Intl.DisplayNames(['en'], { type: 'region' }).of(String(code).toUpperCase()); if (n && n !== String(code).toUpperCase()) return n; } catch (e) { }
         return fallback || '';
     }
-    // Один запит зворотного геокодування → { near: селище/місто ('' якщо назви немає), country: країна англійською ('' якщо невідомо) } або null (помилка мережі)
+    // Один запит зворотного геокодування → { near: селище/місто ('' якщо назви немає), country: країна англійською ('' якщо невідомо) } або null (error мережі)
     const _geoMem = new Map();
     async function fetchGeo(c, ms) {
         const key = c[0].toFixed(3) + ',' + c[1].toFixed(3);
@@ -6994,7 +6994,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             return info;
         } catch (err) { return null; }
     }
-    // Лише назва селища (стара назва функції): '' (немає назви) або null (помилка мережі)
+    // Лише назва селища (стара назва функції): '' (немає назви) або null (error мережі)
     async function fetchNearName(c, ms) { const i = await fetchGeo(c, ms); return i ? i.near : null; }
     // ===== Splash cities: built ONCE from the current cards (cached in localStorage, not refreshed on every visit) =====
     function buildSplashCities() {
@@ -7574,7 +7574,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         renderSortChips();
         refreshSelectionUI();
         try { updateMapMarkers(); } catch (e) { }
-        toast('⟲ Вибір, фільтри та сортування скинуто');
+        toast('⟲ Selection, filters and sorting have been reset');
     }
     function resetAllPoints() {
         resetBrowseState(true);
