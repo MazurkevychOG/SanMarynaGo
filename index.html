@@ -2554,7 +2554,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             <label class="set-row"><span>⏱ Speedometer button</span><span class="switch"><input type="checkbox" id="showSpeedoToggle"><i></i></span></label>
             <label class="set-row"><span>💶 Trip cost button</span><span class="switch"><input type="checkbox" id="showTripCostToggle"><i></i></span></label>
             <label class="set-row sound-row"><span>🔊 Sounds</span><button type="button" class="set-btn sound-test-btn" onclick="testSounds()">▶ Test</button><input type="range" id="soundVol" min="0" max="100" step="1" value="50" aria-label="Volume"><span class="switch"><input type="checkbox" id="soundOn"><i></i></span></label>
-            <button type="button" class="set-btn" onclick="sendFeedback()">✉ Feedback</button>
+            <button type="button" class="set-btn" onclick="sendFeedback()">✉ Contact us</button>
         </div>
     </div>
 </div>
@@ -6085,14 +6085,32 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             const box = document.createElement('div');
             box.className = 'imp-box';
             const title = document.createElement('h3');
-            title.textContent = 'Feedback';
+            title.textContent = 'Contact us';
             const hint = document.createElement('p');
-            hint.textContent = 'Your feedback';
+            hint.textContent = 'Your message';
             const area = document.createElement('textarea');
             area.rows = 5;
             area.maxLength = 4000;
             area.placeholder = 'Write your message…';
             area.style.cssText = 'width:100%;box-sizing:border-box;resize:vertical;padding:10px;border:1px solid #718096;border-radius:8px;font:inherit;background:#fff;color:#222;';
+            const fileLabel = document.createElement('label');
+            fileLabel.textContent = 'Attach a file (optional)';
+            fileLabel.style.cssText = 'display:block;margin:12px 0 6px;font-weight:600;';
+            const fileInput = document.createElement('input');
+            fileInput.type = 'file';
+            fileInput.accept = '*/*';
+            fileInput.style.cssText = 'display:block;width:100%;max-width:100%;margin-bottom:6px;color:inherit;';
+            const fileInfo = document.createElement('div');
+            fileInfo.style.cssText = 'font-size:13px;opacity:.85;overflow-wrap:anywhere;margin-bottom:12px;';
+            fileInput.addEventListener('change', () => {
+                const file = fileInput.files && fileInput.files[0];
+                if (file && file.size > 5 * 1024 * 1024) {
+                    fileInput.value = '';
+                    fileInfo.textContent = 'File is too large. Maximum size is 5 MB.';
+                    return;
+                }
+                fileInfo.textContent = file ? file.name + ' (' + (file.size / 1024 / 1024).toFixed(2) + ' MB)' : '';
+            });
             const actions = document.createElement('div');
             actions.style.cssText = 'display:flex;gap:8px;';
             const cancel = document.createElement('button');
@@ -6101,9 +6119,9 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             send.type = 'button'; send.className = 'imp-b'; send.style.background = '#269b50'; send.textContent = 'Send';
             const finish = value => { wrap.remove(); resolve(value); };
             cancel.addEventListener('click', () => finish(null));
-            send.addEventListener('click', () => finish(area.value));
+            send.addEventListener('click', () => finish({ message: area.value, file: fileInput.files && fileInput.files[0] || null }));
             wrap.addEventListener('click', e => { if (e.target === wrap) finish(null); });
-            box.append(title, hint, area, actions);
+            box.append(title, hint, area, fileLabel, fileInput, fileInfo, actions);
             actions.append(cancel, send);
             wrap.appendChild(box);
             document.body.appendChild(wrap);
@@ -6112,23 +6130,37 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     }
 
     async function sendFeedback() {
-        const message = await requestFeedbackText();
-        if (message === null) return;
-        const clean = message.trim();
+        const form = await requestFeedbackText();
+        if (form === null) return;
+        const clean = String(form.message || '').trim();
         if (!clean) { toast('Please enter a message.'); return; }
         if (clean.length > 4000) { toast('Message is too long (maximum 4000 characters).'); return; }
         const client = window.SANMARYNA_SUPABASE;
-        if (!client || !client.functions) { toast('Feedback service is not available.'); return; }
+        if (!client || !client.functions) { toast('Contact service is not available.'); return; }
         try {
-            const { error } = await client.functions.invoke('send-feedback', { body: { message: clean, page: location.href } });
+            const body = { message: clean, page: location.href };
+            if (form.file) {
+                if (form.file.size > 5 * 1024 * 1024) { toast('File is too large. Maximum size is 5 MB.'); return; }
+                const dataUrl = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(String(reader.result || ''));
+                    reader.onerror = () => reject(reader.error || new Error('Could not read attachment.'));
+                    reader.readAsDataURL(form.file);
+                });
+                body.attachment = {
+                    filename: form.file.name,
+                    contentType: form.file.type || 'application/octet-stream',
+                    content: String(dataUrl).split(',')[1] || ''
+                };
+            }
+            const { error } = await client.functions.invoke('send-feedback', { body });
             if (error) throw error;
-            toast('Thank you! Your feedback has been sent.');
+            toast('Thank you! Your message has been sent.');
         } catch (error) {
-            console.error('Feedback sending failed:', error);
-            toast('Feedback could not be sent. The email service may not be configured yet.');
+            console.error('Contact message sending failed:', error);
+            toast('Message could not be sent. Please try again.');
         }
     }
-
 
     // ===== Особистий кабінет: ім'я, паливо, каталог збережених маршрутів =====
     const pf$ = id => document.getElementById(id);   // власний хелпер: глобальний $ оголошено нижче в скрипті
