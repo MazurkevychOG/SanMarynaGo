@@ -863,6 +863,12 @@
         .mh-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
         .btn-profile { flex: none; width: 36px; height: 36px; padding: 0; border: none; border-radius: 50%; background: #4285F4; color: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
         .btn-profile:hover { background: #2f6fe0; }
+        @keyframes guestAccountNudge {
+            0%, 100% { box-shadow: 0 1px 4px rgba(0,0,0,.25); transform: scale(1); filter: brightness(1); }
+            20%, 60% { box-shadow: 0 0 0 5px rgba(46,204,113,.42), 0 0 18px 7px rgba(46,204,113,.75); transform: scale(1.12); filter: brightness(1.35); }
+            40%, 80% { box-shadow: 0 1px 4px rgba(0,0,0,.25); transform: scale(1); filter: brightness(1); }
+        }
+        .btn-profile.guest-account-nudge { animation: guestAccountNudge 1s ease-in-out 1; }
         .btn-profile svg { display: block; }
         .top-controls .btn-profile { width: 32px; height: 32px; }
         .profile-bar-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; color: #2d3748; }
@@ -6406,6 +6412,25 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         if (displayNameInput) displayNameInput.addEventListener('input', sbRefreshDisplayNameSaveState);
         const loginName = pf$('pfLoginName');
         if (loginName) loginName.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pfLogin(); } });
+    })();
+
+    // One gentle, one-time sign-in hint for guests who remain on the home screen.
+    (function initGuestAccountNudge() {
+        window.setTimeout(() => {
+            if (!document.body.classList.contains('no-user')) return;
+            if (document.body.classList.contains('profile-open') ||
+                document.body.classList.contains('settings-open') ||
+                document.body.classList.contains('form-open')) return;
+            const buttons = Array.from(document.querySelectorAll('.mh-left .btn-profile, .top-controls .btn-profile'));
+            const visible = buttons.filter(btn => btn.getClientRects().length && getComputedStyle(btn).display !== 'none');
+            if (!visible.length) return;
+            visible.forEach(btn => {
+                btn.classList.remove('guest-account-nudge');
+                void btn.offsetWidth;
+                btn.classList.add('guest-account-nudge');
+                window.setTimeout(() => btn.classList.remove('guest-account-nudge'), 1050);
+            });
+        }, 120000);
     })();
 
     // ===== Лічильник у шапці та кнопка «Йти на старт» =====
