@@ -868,7 +868,7 @@
             20%, 60% { box-shadow: 0 0 0 5px rgba(46,204,113,.42), 0 0 18px 7px rgba(46,204,113,.75); transform: scale(1.12); filter: brightness(1.35); }
             40%, 80% { box-shadow: 0 1px 4px rgba(0,0,0,.25); transform: scale(1); filter: brightness(1); }
         }
-        .btn-profile.guest-account-nudge { animation: guestAccountNudge 1s ease-in-out 1; }
+        .btn-profile.guest-account-nudge { animation: guestAccountNudge 2s ease-in-out 1; }
         .btn-profile svg { display: block; }
         .top-controls .btn-profile { width: 32px; height: 32px; }
         .profile-bar-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; color: #2d3748; }
@@ -6428,7 +6428,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
                 btn.classList.remove('guest-account-nudge');
                 void btn.offsetWidth;
                 btn.classList.add('guest-account-nudge');
-                window.setTimeout(() => btn.classList.remove('guest-account-nudge'), 1050);
+                window.setTimeout(() => btn.classList.remove('guest-account-nudge'), 2050);
             });
         }, 120000);
     })();
