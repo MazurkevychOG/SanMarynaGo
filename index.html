@@ -2651,7 +2651,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         </div>
     </div>
 </div>
-<button class="fab-add finger-btn finger-green" id="fabBtn" hidden style="display:none!important" onclick="fabClick()" aria-label="Add place"><span class="finger fp-green" role="img"></span></button>
+<button class="fab-add finger-btn finger-green" id="fabBtn" onclick="fabClick()" aria-label="Add place"><span class="finger fp-green" role="img"></span></button>
 
 <div class="content-area" id="contentArea">
     <div class="sticky-top">
@@ -2692,7 +2692,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     
     <div class="sidebar-inner">
         <div class="header-top">
-            <button type="button" class="desk-add" id="deskAddBtn" hidden style="display:none!important" onclick="deskAddClick()" title="Add place" aria-label="Add place">＋</button>
+            <button type="button" class="desk-add" id="deskAddBtn" onclick="deskAddClick()" title="Add place" aria-label="Add place">＋</button>
             <div class="app-brand app-brand-desk"><span class="app-brand-title"><span class="app-pin app-pin-t">📍 </span>SanMarynaGO</span><span class="app-urow"><span class="app-pin app-pin-u">📍</span><span class="app-user" hidden onclick="openProfile()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProfile()}"></span></span><span class="app-status-ic"><svg class="online-status" viewBox="0 0 24 24" aria-label="Online"><path d="M2 8.8a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16.2a5 5 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="19.6" r="1.6" fill="currentColor"/></svg><span class="cellular-status" hidden aria-label="Mobile internet">LTE</span><svg class="offline-status" hidden viewBox="0 0 24 24" aria-label="Offline"><path d="M2 8.8a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16.2a5 5 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="19.6" r="1.6" fill="currentColor"/><path d="M3.5 3.5l17 17" stroke="#e74c3c" stroke-width="2.6" stroke-linecap="round"/></svg></span></div>
             <h1>📍 Add place</h1>
             <div class="top-controls desktop-only">
@@ -4602,13 +4602,21 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     }
     // Після перетягування кнопки не відкриваємо форму (клік, що йде слідом за відпусканням)
     let fabDragMoved = false;
-    function deskAddClick() {                              // кнопка ＋ на комп'ютері: відкрити порожню форму або закрити її
-        if (!_sbCardAccessUserId) { toast('Sign in to add places.'); return; }
+    function openAddPlaceSignIn() {
+        openProfile();
+        setTimeout(() => { try { document.getElementById('sbAuthEmail').focus({ preventScroll: true }); } catch (e) { } }, 80);
+    }
+    function deskAddClick() {                              // Guest: open Profile/sign-in; signed-in user: open the card form
+        if (!_sbCardAccessUserId) { openAddPlaceSignIn(); return; }
         if (document.body.classList.contains('form-open')) { closeFormDissolve(); return; }
         clearForm(); toggleMobileForm(true);
         setTimeout(() => { try { document.getElementById('placeName').focus({ preventScroll: true }); } catch (e) { } }, 60);
     }
-    function fabClick() { if (fabDragMoved) { fabDragMoved = false; return; } if (!_sbCardAccessUserId) { toast('Sign in to add places.'); return; } finishPendingClose(); toggleMobileForm(); }
+    function fabClick() {
+        if (fabDragMoved) { fabDragMoved = false; return; }
+        if (!_sbCardAccessUserId) { openAddPlaceSignIn(); return; }
+        finishPendingClose(); toggleMobileForm();
+    }
 
     // ===== Плаваюча кнопка «Додати місце»: утримуй і перетягуй, відпустив — лишається на новому місці =====
     (function initFabDrag() {
@@ -9248,10 +9256,11 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         const nameProfile = document.getElementById('accountNameProfile');
         if (nameProfile) nameProfile.hidden = !loggedIn;
         const admin = loggedIn && !!_sbCardIsAdmin;
+        // Keep the add button visible for guests; tapping it opens Profile/sign-in.
         ['fabBtn', 'deskAddBtn'].forEach(id => {
             const el = document.getElementById(id); if (!el) return;
-            el.hidden = !loggedIn;
-            if (loggedIn) el.style.removeProperty('display'); else el.style.setProperty('display', 'none', 'important');
+            el.hidden = false;
+            el.style.removeProperty('display');
         });
         const typesBtn = document.getElementById('manageTypesBtn');
         if (typesBtn) { typesBtn.hidden = !admin; if (admin) typesBtn.style.removeProperty('display'); else typesBtn.style.setProperty('display', 'none', 'important'); }
