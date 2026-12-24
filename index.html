@@ -7583,11 +7583,10 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             onAdd() {
                 const box = L.DomUtil.create('div', 'leaflet-bar map-filter');
                 box.innerHTML = '<button type="button" class="filter-btn" title="Filter" aria-label="Filter"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M3 5h18M3 12h18M3 19h18"/></g><g fill="currentColor"><circle cx="16" cy="5" r="2.8"/><circle cx="7" cy="12" r="2.8"/><circle cx="12" cy="19" r="2.8"/></g></svg><span class="fbadge" hidden></span></button>' +
-                    '<button type="button" class="sort-btn" title="Sort" aria-label="Sort"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M3 5h18M3 12h18M3 19h18"/></g><g fill="currentColor"><circle cx="16" cy="5" r="2.8"/><circle cx="7" cy="12" r="2.8"/><circle cx="12" cy="19" r="2.8"/></g></svg></button>';
+';
                 L.DomEvent.disableClickPropagation(box);
-                const [fb, sb] = box.querySelectorAll('button');
+                const fb = box.querySelector('button');
                 L.DomEvent.on(fb, 'click', ev => { L.DomEvent.stop(ev); openFilter(); });
-                L.DomEvent.on(sb, 'click', ev => { L.DomEvent.stop(ev); openFilter(); setTimeout(() => { const t = document.getElementById('fltSort'); if (t) t.scrollIntoView({ block: 'center' }); }, 60); });
                 return box;
             }
         });
