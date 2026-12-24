@@ -27,7 +27,7 @@ button{background:var(--blue);border-color:var(--blue);color:white;cursor:pointe
 #status{padding:10px 12px;border-radius:9px;background:#eaf1f8;color:#24445f;margin:10px 0}.muted,.hint{color:var(--muted)}.hint{font-size:12px}
 #map{height:340px;border:1px solid var(--line);border-radius:12px;z-index:1}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.9fr);gap:12px}
-.point{background:white;border:1px solid var(--line);border-radius:12px;padding:12px;margin:9px 0}.point #playerPanel{padding:10px;margin:12px 0 0;background:var(--panel);border-color:var(--line);border-radius:10px}.point #playerPanel h2{font-size:16px}
+.point{background:white;border:1px solid var(--line);border-radius:12px;padding:12px;margin:9px 0}
 .point h3{margin:0 0 4px;font-size:16px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.actions button{font-size:14px}
 audio{width:100%;margin-top:10px}.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.toolbar select{min-width:180px}
 .back-home{white-space:nowrap;font-weight:600;border-radius:9px;padding:10px 14px;margin-left:auto;flex-shrink:0}
@@ -45,7 +45,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
 <div class="gps-toolbar"><button id="startWalk" type="button">▶ Start audio walk</button><button id="stopWalk" class="secondary" type="button" disabled>■ Stop</button><span id="gpsStatus" class="hint" role="status">GPS walk is off.</span></div>
 <p class="hint">During an audio walk, short stories start automatically when you reach a published point. Full stories remain manual. A newly reached point immediately interrupts the current automatic story and starts its own story. Stories are never queued.</p><details class="panel" id="diagnostics" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">GPS and audio diagnostics</summary><div class="toolbar" style="margin:10px 0"><button type="button" id="copyDiagnostics">Copy log</button><button type="button" class="secondary" id="clearDiagnostics">Clear log</button><span class="hint">The last 250 events are saved on this device.</span></div><textarea id="diagnosticLog" readonly rows="10" style="width:100%;resize:vertical;font:12px/1.4 ui-monospace,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px"></textarea></details></section>
 <div class="layout"><section class="panel"><h2>Audio points map</h2><div id="map"></div></section><details class="panel published-stories-collapse"><summary><h2>Published stories</h2></summary><div id="points" class="muted">Loading…</div></details></div>
-<section class="panel" id="playerPanel"><h2 id="nowTitle" hidden>Audio player</h2><div id="nowInfo" class="muted">Select a story from the list.</div><audio id="player" controls preload="auto" playsinline webkit-playsinline></audio></section>
+<audio id="player" preload="auto" playsinline webkit-playsinline hidden></audio>
 </main>
 <script>
 (()=>{
@@ -209,7 +209,6 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   }catch(e){console.warn('Could not attach locally saved audio:',e);}
  }
  function render(){
-  const playerPanel=$('playerPanel');if(playerPanel&&playerPanel.parentElement!==document.querySelector('main'))document.querySelector('main').appendChild(playerPanel);
   const list=currentPoints();const langs=[...new Set(assets.filter(a=>list.some(p=>p.id===a.point_id)).map(a=>a.language))];
   const previous=$('language').value;$('language').innerHTML=langs.map(l=>'<option value="'+esc(l)+'">'+esc(({uk:'Ukrainian',en:'English',sq:'Shqip'}[l]||l))+'</option>').join('');
   if(langs.includes(previous))$('language').value=previous;
@@ -257,14 +256,10 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   try{
    if(!a.playbackUrl){diagnostic('PLAY_NO_URL',{audioId:String(id),pointId:String(a.point_id)});say('Preparing audio for mobile playback… Please tap the play button again in a moment.');prepareAudioSources();return false;}
    const p=points.find(x=>String(x.id)===String(a.point_id));const audio=$('player');
-   const playerPanel=$('playerPanel'),pointCard=$('point-'+String(a.point_id));
-   if(playerPanel&&pointCard){pointCard.appendChild(playerPanel);playerPanel.style.margin='12px 0 0';playerPanel.scrollIntoView({behavior:'smooth',block:'nearest'});}
 
    diagnostic('PAUSE_PREVIOUS',{currentSrc:audio.currentSrc||audio.src||'',paused:audio.paused,readyState:audio.readyState});
    currentPlayingAssetId=null;syncStoryPlaybackUi();
    audio.pause();audio.src=a.playbackUrl;audio.load();
-   $('nowTitle').textContent=(p?.name||'Audio story')+' — '+(a.audio_type==='short'?'short story':'full story');
-   $('nowInfo').textContent='Language: '+a.language+(a.duration_seconds?' · '+Math.floor(a.duration_seconds/60)+':'+String(a.duration_seconds%60).padStart(2,'0'):'');
    currentPlayingAssetId=String(id);
    const playRequest=audio.play();if(playRequest&&typeof playRequest.then==='function')await playRequest;
    if(requestId!==playbackRequestId){diagnostic('PLAY_STALE',{audioId:String(id),requestId,currentRequestId:playbackRequestId});return false;}
