@@ -42,56 +42,56 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
 <main>
   <header class="row" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h1>SanMarynaGO — Admin Panel</h1><div class="muted">User statistics and Supabase activity log</div></div><button class="secondary back-home" id="closeAdminBtn" type="button">← Back</button></header>
 
-  <div id="status" class="panel" role="status">Перевіряємо адміністративний доступ…</div>
+  <div id="status" class="panel" role="status">Checking administrator access…</div>
 
   <section id="dashboard" class="hidden">
     <div class="panel">
     </div>
     <section class="panel">
-      <h2>Загальна статистика</h2>
+      <h2>Overview</h2>
       <div class="stats">
-        <div class="stat"><span class="muted">Користувачів</span><b id="usersCount">—</b></div>
-        <div class="stat"><span class="muted">Неанонімних акаунтів</span><b id="registeredCount">—</b></div>
-        <div class="stat"><span class="muted">Подій за обраний період</span><b id="eventsCount">—</b></div>
-        <div class="stat"><span class="muted">Активних за 7 днів</span><b id="activeCount">—</b></div>
+        <div class="stat"><span class="muted">Users</span><b id="usersCount">—</b></div>
+        <div class="stat"><span class="muted">Registered accounts</span><b id="registeredCount">—</b></div>
+        <div class="stat"><span class="muted">Events in selected period</span><b id="eventsCount">—</b></div>
+        <div class="stat"><span class="muted">Active in the last 7 days</span><b id="activeCount">—</b></div>
       </div>
       <div class="muted" id="loadedAt" style="margin-top:12px"></div>
     </section>
 
     <section class="panel">
-      <h2>Статистика за періодами</h2>
+      <h2>Statistics by period</h2>
       <div class="tablewrap" style="max-height:none">
         <table>
-          <thead><tr><th>Показник</th><th>Сьогодні</th><th>Останні 7 днів</th><th>Останні 30 днів</th></tr></thead>
+          <thead><tr><th>Metric</th><th>Today</th><th>Last 7 days</th><th>Last 30 days</th></tr></thead>
           <tbody>
-            <tr><td>Події</td><td id="periodEventsToday">—</td><td id="periodEvents7">—</td><td id="periodEvents30">—</td></tr>
-            <tr><td>Активні користувачі</td><td id="periodActiveToday">—</td><td id="periodActive7">—</td><td id="periodActive30">—</td></tr>
-            <tr><td>Нові профілі</td><td id="periodProfilesToday">—</td><td id="periodProfiles7">—</td><td id="periodProfiles30">—</td></tr>
+            <tr><td>Events</td><td id="periodEventsToday">—</td><td id="periodEvents7">—</td><td id="periodEvents30">—</td></tr>
+            <tr><td>Active users</td><td id="periodActiveToday">—</td><td id="periodActive7">—</td><td id="periodActive30">—</td></tr>
+            <tr><td>New profiles</td><td id="periodProfilesToday">—</td><td id="periodProfiles7">—</td><td id="periodProfiles30">—</td></tr>
           </tbody>
         </table>
       </div>
-      <div class="muted" id="periodStatsNote" style="margin-top:10px">«Сьогодні» — від початку місцевої доби; 7 і 30 днів — ковзні періоди.</div>
+      <div class="muted" id="periodStatsNote" style="margin-top:10px">«Today» — від початку місцевої доби; 7 і 30 днів — ковзні періоди.</div>
     </section>
 
     <section class="panel">
-      <h2>Користувачі</h2>
-      <div class="row" style="margin-bottom:12px"><input id="userFilter" type="search" placeholder="Пошук за email або ім’ям"></div>
-      <div class="tablewrap"><table><thead><tr><th>Email</th><th>Ім’я</th><th>Тип</th><th>Створено</th><th>Остання подія (30 днів)</th></tr></thead><tbody id="usersBody"></tbody></table></div>
+      <h2>Users</h2>
+      <div class="row" style="margin-bottom:12px"><input id="userFilter" type="search" placeholder="Search by email or name"></div>
+      <div class="tablewrap"><table><thead><tr><th>Email</th><th>Name</th><th>Type</th><th>Created</th><th>Last event (30 days)</th></tr></thead><tbody id="usersBody"></tbody></table></div>
     </section>
 
     <section class="panel">
-      <h2>Журнал подій</h2>
+      <h2>Event log</h2>
       <div class="row" style="margin-bottom:12px">
-        <input id="eventFilter" type="search" placeholder="Пошук email, назви події або типу">
-        <select id="typeFilter"><option value="">Усі типи</option><option value="login">login</option><option value="activity">activity</option><option value="change">change</option></select>
-        <select id="periodFilter"><option value="all">Увесь час</option><option value="today">Сьогодні</option><option value="7">Останні 7 днів</option><option value="30">Останні 30 днів</option><option value="custom">Свій період…</option></select>
+        <input id="eventFilter" type="search" placeholder="Search email, event name or type">
+        <select id="typeFilter"><option value="">All types</option><option value="login">login</option><option value="activity">activity</option><option value="change">change</option></select>
+        <select id="periodFilter"><option value="all">All time</option><option value="today">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="custom">Custom range…</option></select>
         <span id="customRange" class="row hidden"><input id="fromDate" type="date" aria-label="Від" style="min-width:150px"><input id="toDate" type="date" aria-label="До" style="min-width:150px"></span>
-        <select id="tzFilter" aria-label="Часовий пояс"><option value="local">Мій часовий пояс</option><option value="UTC">UTC</option></select>
-        <button id="refreshBtn" type="button">Оновити</button>
+        <select id="tzFilter" aria-label="Часовий пояс"><option value="local">My time zone</option><option value="UTC">UTC</option></select>
+        <button id="refreshBtn" type="button">Refresh</button>
       </div>
       <div class="muted" id="eventsNote" style="margin-bottom:10px"></div>
-      <div class="tablewrap"><table><thead><tr><th>Дата</th><th>Користувач</th><th>Тип</th><th>Подія</th><th>Деталі</th></tr></thead><tbody id="eventsBody"></tbody></table></div>
-      <div class="row" style="margin-top:12px"><button id="moreBtn" type="button" class="hidden">Показати ще</button></div>
+      <div class="tablewrap"><table><thead><tr><th>Date</th><th>User</th><th>Type</th><th>Event</th><th>Details</th></tr></thead><tbody id="eventsBody"></tbody></table></div>
+      <div class="row" style="margin-top:12px"><button id="moreBtn" type="button" class="hidden">Load more</button></div>
     </section>
   </section>
 </main>
@@ -106,7 +106,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     $('status').textContent = message;
     $('status').classList.toggle('error', error);
   }
-  if (!window.supabase) { status('Не вдалося завантажити Supabase SDK. Перевірте інтернет і оновіть сторінку.', true); return; }
+  if (!window.supabase) { status('Could not load the Supabase SDK. Check your internet connection and refresh the page.', true); return; }
   const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
   });
@@ -116,7 +116,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
 
   // ---------- час: місцевий пояс або UTC; усі межі періодів рахуються в обраному поясі ----------
   const isUtc = () => $('tzFilter').value === 'UTC';
-  const tzLabel = () => isUtc() ? 'UTC' : (Intl.DateTimeFormat().resolvedOptions().timeZone || 'місцевий час');
+  const tzLabel = () => isUtc() ? 'UTC' : (Intl.DateTimeFormat().resolvedOptions().timeZone || 'local time');
   const dateText = value => value ? new Date(value).toLocaleString('uk-UA', { timeZone: isUtc() ? 'UTC' : undefined, hour12: false }) : '—';
   const dayStart = d => isUtc() ? new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())) : new Date(d.getFullYear(), d.getMonth(), d.getDate());
   const parseDay = s => { const [y, m, d] = s.split('-').map(Number); return isUtc() ? new Date(Date.UTC(y, m - 1, d)) : new Date(y, m - 1, d); };
@@ -181,7 +181,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   async function loadDashboard(user) {
     const token = ++loadToken;
     currentUser = user;
-    status('Перевіряємо адміністративні права…');
+    status('Checking administrator permissions…');
     // admin_roles має політику читання власного рядка; наявність рядка підтверджує роль.
     // Справжній захист — RLS на сервері (private.is_admin()): без ролі профілі та чужі події сервер не віддасть.
     const { data: role, error: roleError } = await client.from('admin_roles')
@@ -193,7 +193,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
       return;
     }
 
-    status('Завантажуємо користувачів і журнал…');
+    status('Loading users and event log…');
     const [profiles, firstPage, total, stats] = await Promise.all([
       fetchAll('profiles', 'id,email,display_name,is_anonymous,created_at,updated_at'),
       fetchEventsPage(0), countEvents(), loadPeriodStats()
@@ -202,7 +202,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     users = profiles; events = firstPage; eventsTotal = total; lastSeen = stats.lastSeen;
     $('activeCount').textContent = stats.active7.size.toLocaleString('uk-UA');
     render();
-    status('Дані завантажено.');
+    status('Data loaded.');
   }
 
   // Унікальні користувачі та кількість подій за сьогодні / 7 / 30 днів — на всіх даних, а не лише на останніх 500 подіях.
@@ -242,7 +242,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     $('periodEventsToday').textContent = n(eventsToday); $('periodEvents7').textContent = n(events7); $('periodEvents30').textContent = n(events30);
     $('periodActiveToday').textContent = n(activeToday.size); $('periodActive7').textContent = n(active7.size); $('periodActive30').textContent = n(active30.size);
     $('periodProfilesToday').textContent = n(profilesToday); $('periodProfiles7').textContent = n(profiles7); $('periodProfiles30').textContent = n(profiles30);
-    $('periodStatsNote').textContent = `«Сьогодні» — від початку доби (${tzLabel()}); 7 і 30 днів — ковзні періоди.` + (capped ? ' Активних користувачів пораховано за перші 200 000 подій.' : '');
+    $('periodStatsNote').textContent = `«Today» — від початку доби (${tzLabel()}); 7 і 30 днів — ковзні періоди.` + (capped ? ' Active users were calculated from the first 200,000 events.' : '');
     return { active7, lastSeen: seen };
   }
 
@@ -251,13 +251,13 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     $('usersCount').textContent = users.length.toLocaleString('uk-UA');
     $('registeredCount').textContent = users.filter(u => !u.is_anonymous).length.toLocaleString('uk-UA');
     $('eventsCount').textContent = eventsTotal.toLocaleString('uk-UA');
-    $('loadedAt').textContent = `Оновлено: ${dateText(new Date())} (${tzLabel()})`;
+    $('loadedAt').textContent = `Updated: ${dateText(new Date())} (${tzLabel()})`;
     document.querySelectorAll('.tzHint').forEach(el => { el.textContent = tzLabel(); });
 
     const q = $('userFilter').value.trim().toLowerCase();
     $('usersBody').innerHTML = users.filter(u => [u.email, u.display_name].some(x => String(x || '').toLowerCase().includes(q)))
       .map(u => `<tr><td>${esc(u.email || '—')}</td><td>${esc(u.display_name || '—')}</td><td><span class="pill">${u.is_anonymous ? 'anonymous' : 'registered'}</span></td><td>${esc(dateText(u.created_at))}</td><td>${esc(dateText(lastSeen.get(u.id)))}</td></tr>`).join('')
-      || '<tr><td colspan="5">Немає результатів</td></tr>';
+      || '<tr><td colspan="5">No results</td></tr>';
 
     const eq = $('eventFilter').value.trim().toLowerCase();
     const rows = events.filter(e => {
@@ -268,8 +268,8 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     $('eventsBody').innerHTML = rows.map(e => {
       const u = byId.get(e.user_id);
       return `<tr><td>${esc(dateText(e.created_at))}</td><td>${esc(u?.email || u?.display_name || e.user_id)}</td><td><span class="pill">${esc(e.event_type)}</span></td><td>${esc(e.event_name)}</td><td><pre>${esc(JSON.stringify(e.details || {}, null, 2))}</pre></td></tr>`;
-    }).join('') || '<tr><td colspan="5">Немає результатів</td></tr>';
-    $('eventsNote').textContent = `Показано ${events.length.toLocaleString('uk-UA')} з ${eventsTotal.toLocaleString('uk-UA')} подій за обраний період. Час — ${tzLabel()}.`;
+    }).join('') || '<tr><td colspan="5">No results</td></tr>';
+    $('eventsNote').textContent = `Showing ${events.length.toLocaleString('en-US')} of ${eventsTotal.toLocaleString('en-US')} events in the selected period. Time zone: ${tzLabel()}.`;
     $('moreBtn').disabled = false;
     $('moreBtn').classList.toggle('hidden', events.length >= eventsTotal);
   }
@@ -279,11 +279,11 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     if (!currentUser) return;
     const my = ++evReq, token = loadToken;
     try {
-      status('Завантажуємо журнал…');
+      status('Loading event log…');
       const [page, total] = await Promise.all([fetchEventsPage(0), countEvents()]);
       if (my !== evReq || token !== loadToken) return;
-      events = page; eventsTotal = total; render(); status('Дані завантажено.');
-    } catch (e) { if (my === evReq) status(e.message || 'Не вдалося оновити дані', true); }
+      events = page; eventsTotal = total; render(); status('Data loaded.');
+    } catch (e) { if (my === evReq) status(e.message || 'Could not refresh data', true); }
   }
   async function loadMore() {
     if (!currentUser) return;
@@ -293,7 +293,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
       const page = await fetchEventsPage(events.length);
       if (my !== evReq || token !== loadToken) return;
       events = events.concat(page); render();
-    } catch (e) { if (my === evReq) status(e.message || 'Не вдалося оновити дані', true); }
+    } catch (e) { if (my === evReq) status(e.message || 'Could not refresh data', true); }
     finally { if (my === evReq) $('moreBtn').disabled = false; }
   }
 
@@ -310,7 +310,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
       const { data, error } = await client.auth.getUser();
       if (error) throw error;
       if (data.user) await loadDashboard(data.user);
-    } catch (e) { status(e.message || 'Не вдалося оновити дані', true); }
+    } catch (e) { status(e.message || 'Could not refresh data', true); }
     finally { $('refreshBtn').disabled = false; }
   });
   $('moreBtn').addEventListener('click', loadMore);
@@ -320,13 +320,13 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   $('typeFilter').addEventListener('change', reloadEvents);
   $('tzFilter').addEventListener('change', async () => {            // інший пояс: інші межі «сьогодні» й періоду → повне оновлення
     if (!currentUser) return;
-    try { await loadDashboard(currentUser); } catch (e) { status(e.message || 'Помилка завантаження', true); }
+    try { await loadDashboard(currentUser); } catch (e) { status(e.message || 'Loading error', true); }
   });
   $('userFilter').addEventListener('input', render);
   $('eventFilter').addEventListener('input', render);
   client.auth.getSession().then(({ data, error }) => {
     if (error) status(error.message, true);
-    else showSession(data.session).catch(e => status(e.message || 'Помилка завантаження', true));
+    else showSession(data.session).catch(e => status(e.message || 'Loading error', true));
   });
   client.auth.onAuthStateChange((_event, session) => {
     if (!session) showSession(null);                                // вихід (також з іншої вкладки): без звернень до Supabase всередині колбека
