@@ -47,14 +47,16 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   <h2>Audio point — one form</h2>
   <label>Parent place card</label>
   <div class="row"><div style="flex:1;min-width:240px"><select id="placeSelect"><option value="">Loading place cards…</option></select></div></div>
-  <div id="placeSettings" class="settings-row" hidden>
-   <label class="inline publish-option"><input type="checkbox" id="guideEnabled"> Publish audio guide for this place</label>
-   <label class="accuracy-option" for="minAccuracy">Minimum GPS accuracy, m <input id="minAccuracy" type="number" min="5" max="200" value="30"></label>
+  <div id="placeDependent" class="hidden">
+   <div id="placeSettings" class="settings-row">
+    <label class="inline publish-option"><input type="checkbox" id="guideEnabled"> Publish audio guide for this place</label>
+    <label class="accuracy-option" for="minAccuracy">Minimum GPS accuracy, m <input id="minAccuracy" type="number" min="5" max="200" value="30"></label>
+   </div>
+   <div class="divider" style="height:1px;background:var(--line);margin:16px 0"></div>
+   <h3>Listening points</h3>
+   <div class="row"><button class="secondary" id="newPointBtn" type="button" disabled>＋ Create point</button><button class="secondary" id="refreshPointsBtn" type="button">Refresh list</button></div>
+   <div id="pointsList" class="muted" style="margin-top:10px">Select a parent place card first.</div>
   </div>
-  <div class="divider" style="height:1px;background:var(--line);margin:16px 0"></div>
-  <h3>Listening points</h3>
-  <div class="row"><button class="secondary" id="newPointBtn" type="button" disabled>＋ Create point</button><button class="secondary" id="refreshPointsBtn" type="button">Refresh list</button></div>
-  <div id="pointsList" class="muted" style="margin-top:10px">Select a parent place card first.</div>
   <div id="pointEditor" class="hidden">
   <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="secondary" id="closeEditorBtn" type="button">Close point editor</button></div>
   <div class="divider" style="height:1px;background:var(--line);margin:16px 0"></div>
@@ -248,7 +250,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  async function loadPlace(){
   const id=$('placeSelect').value;if(!id)throw Error('Select a parent place card first.');
   activePlace=places.find(p=>String(p.id)===id);if(!activePlace)throw Error('Place card not found.');
-  $('placeSettings').hidden=false;
+  $('placeDependent').classList.remove('hidden');
   const {data,error}=await client.from('audio_guide_place_settings').select('*').eq('place_id',id).maybeSingle();
   if(error)throw error;
   $('guideEnabled').checked=data?!!data.enabled:true;$('minAccuracy').value=data?.min_accuracy_m??30;
@@ -463,7 +465,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
  const updateFileInfo=(inputId,infoId,label)=>{const files=[...$(inputId).files];$(infoId).textContent=files.length?'Selected '+files.length+' file(s): '+files.map(f=>f.name+' ('+(f.size/1048576).toFixed(2)+' MiB)').join('; '):label;};
  $('shortAudioFile').onchange=()=>updateFileInfo('shortAudioFile','shortAudioInfo','No new short recordings selected. Existing recordings will be kept.');
  $('fullAudioFile').onchange=()=>updateFileInfo('fullAudioFile','fullAudioInfo','No new full recording selected. Existing recording will be kept.');
- $('placeSelect').onchange=()=>{activePlace=null;selectedPoint=null;$('placeSettings').hidden=true;$('newPointBtn').disabled=!$('placeSelect').value;clearForm();if($('placeSelect').value)run(async()=>{await loadPlace();setFormBaseline();});else setFormBaseline();};
+ $('placeSelect').onchange=()=>{activePlace=null;selectedPoint=null;$('placeDependent').classList.add('hidden');$('newPointBtn').disabled=!$('placeSelect').value;clearForm();if($('placeSelect').value)run(async()=>{await loadPlace();setFormBaseline();});else setFormBaseline();};
  init().catch(e=>say(e.message||'Could not initialize the page.','error'));
 })();
 </script>
