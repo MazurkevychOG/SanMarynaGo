@@ -5055,7 +5055,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         if (!langs.includes(_cvAudioState.language)) _cvAudioState.language = langs.includes('uk') ? 'uk' : langs[0];
         const langLabel = x => ({uk:'Українська',en:'English',sq:'Shqip'}[x] || x);
         mount.innerHTML = '<details class="cv-audio-section" open><summary>🎧 Audio points (' + points.length + ')' + (loadedFromOffline ? ' · Offline' : '') + '</summary>' +
-            '<div class="cv-audio-tools"><label>Мова <select id="cvAudioLanguage" class="cv-in">' +
+            '<div class="cv-audio-tools"><label>Language <select id="cvAudioLanguage" class="cv-in">' +
             langs.map(x => '<option value="' + esc(x) + '"' + (x === _cvAudioState.language ? ' selected' : '') + '>' + esc(langLabel(x)) + '</option>').join('') +
             '</select></label></div>' +
             '<div class="cv-audio-list">' + points.map(p => {
