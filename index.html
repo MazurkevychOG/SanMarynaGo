@@ -1201,7 +1201,7 @@
         #splash{position:fixed;inset:0;z-index:9000;background-color:var(--sp-bg);overflow:hidden;transition:opacity 1.3s ease .1s,background-color 1.1s ease;
           --sp-bg:#f8f9fa;--sp-edge:#d3d9e1;--sp-r1:#2c3e50;--sp-r2:#6b7a8d;--sp-acc:#4a90d9;--sp-lab:#4a5568}
         html[data-theme="dark"] #splash{--sp-bg:#252d3a;--sp-edge:#3d495c;--sp-r1:#d3dae5;--sp-r2:#8294ab;--sp-acc:#75a3f0;--sp-lab:#aeb9ca}
-        #splash.out{opacity:0;pointer-events:none;background-color:var(--sp-card,#fff)}
+        #splash.out{opacity:0;pointer-events:none;background-color:var(--sp-card,var(--sp-bg))}
         #spArt{position:absolute;inset:0;transform-origin:6% 50%;transition:filter 1.2s ease,transform 1.3s ease-out;will-change:filter,transform}
         #splash.out #spArt{filter:blur(14px);transform:scale(1.05)}
         #spIn{width:100%;height:100%;opacity:0;transform-origin:6% 50%}
@@ -1221,13 +1221,13 @@
         #splash .w{stroke:var(--sp-r2);stroke-width:1.2}
         #splash.draw .r{animation:spDraw var(--u) cubic-bezier(.3,.6,.3,1) var(--d) forwards}
         @keyframes spDraw{to{stroke-dashoffset:0}}
-        #splash.out .t,#splash.out .b,#splash.out .w,#splash.out .land{stroke:var(--sp-card,#fff)}
+        #splash.out .t,#splash.out .b,#splash.out .w,#splash.out .land{stroke:var(--sp-card,var(--sp-bg))}
         #splash .cd{fill:var(--sp-acc);opacity:0;transform-box:fill-box;transform-origin:center;transition:fill 1s ease}
         #splash.draw .cd{animation:spNode .35s ease-out var(--d) forwards}
         @keyframes spNode{from{opacity:0;transform:scale(0)}to{opacity:1;transform:scale(1)}}
         #splash .cr{fill:none;stroke:var(--sp-acc);stroke-width:1.4;opacity:0;transform-box:fill-box;transform-origin:center}
         #splash.draw .cr{animation:spRing .9s ease-out var(--d) 2}
-        #splash.out .cd{fill:var(--sp-card,#fff)}
+        #splash.out .cd{fill:var(--sp-card,var(--sp-bg))}
         #splash .c{fill:var(--sp-acc)}
         #splash .ring{fill:none;stroke:var(--sp-acc);stroke-width:1.4;opacity:0;transform-box:fill-box;transform-origin:center}
         #splash.draw .ring{animation:spRing .9s ease-out infinite}
@@ -1698,8 +1698,9 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   requestAnimationFrame(function(){ requestAnimationFrame(function(){ sp.classList.add('draw'); }); });
   setTimeout(function(){ minDone=true; tryHide(); }, T_MIN);
   function cardColor(){                                   // colour of the cards the splash dissolves into
+    if(document.documentElement.getAttribute('data-theme')==='dark') return '#252d3a';
     var col=''; try{ var row=document.querySelector('.place-row'); if(row) col=getComputedStyle(row).backgroundColor; }catch(e){}
-    if(!col||/rgba\(0, 0, 0, 0\)|transparent/.test(col)) col = document.documentElement.getAttribute('data-theme')==='dark' ? '#1e2530' : '#ffffff';
+    if(!col||/rgba\(0, 0, 0, 0\)|transparent/.test(col)) col = '#ffffff';
     return col;
   }
   function tryHide(){
