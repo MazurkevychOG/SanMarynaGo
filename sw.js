@@ -11,7 +11,8 @@ const DATA_CACHE = 'smg-data-v2';      // data, photos, other files of the site
 const TILE_CACHE = 'smg-tiles-v2';     // map tiles (images of other sites)
 const CDN_CACHE = 'smg-cdn-v2';        // scripts / styles of other sites
 const AUDIO_SHELL_CACHE = 'smg-audio-shell-v2'; // offline audio-listening page; refreshed shell
-const PHOTO_CACHE = 'smg-photos-v1';       // explicitly downloaded card photos and thumbnails
+const PHOTO_CACHE = 'smg-photos-v2';       // card photo thumbnails, separate from map tiles
+const PHOTO_LIMIT = 3000;
 const TILE_LIMIT = 3000;
 const INDEX_URL = new URL('index.html', self.registration.scope).href;
 
@@ -59,17 +60,19 @@ self.addEventListener('message', event => {
             } catch (e) { return false; }
         }))].slice(0, TILE_LIMIT);
         event.waitUntil((async () => {
-            const cache = await caches.open(TILE_CACHE);
-            for (let i = 0; i < urls.length; i += 4) {
-                await Promise.all(urls.slice(i, i + 4).map(async url => {
+            // Card thumbnails have their own cache so they cannot evict map tiles.
+            // Keep concurrency low: photo preloading must not compete with images currently on screen.
+            const cache = await caches.open(PHOTO_CACHE);
+            for (let i = 0; i < urls.length; i += 3) {
+                await Promise.all(urls.slice(i, i + 3).map(async url => {
                     try {
                         if (await cache.match(url)) return;
                         const response = await fetch(url, { mode: 'no-cors', cache: 'no-store' });
                         if (response && (response.ok || response.type === 'opaque')) await cache.put(url, response);
-                    } catch (e) { console.warn('Image precache failed:', url, e); }
+                    } catch (e) { console.warn('Photo thumbnail precache failed:', url, e); }
                 }));
             }
-            await trim(TILE_CACHE, TILE_LIMIT);
+            await trim(PHOTO_CACHE, PHOTO_LIMIT);
         })());
         return;
     }
@@ -139,7 +142,7 @@ async function networkFirst(request) {
 async function staleWhileRevalidate(request, cacheName, limit) {
     const c = await caches.open(cacheName);
     const hit = await c.match(request);
-    const net = fetchWithTimeout(request, 5000).then(r => {
+    const net = fetchWithTimeout(request, request.destination === 'image' ? 20000 : 5000).then(r => {
         // Never replace a usable cached image with an HTTP error page from a weak/unstable connection.
         if (r && (r.ok || r.type === 'opaque')) {
             c.put(request, r.clone());
@@ -171,7 +174,12 @@ self.addEventListener('fetch', event => {
         // Same-origin catalog photos (data/...) are also pre-cached in TILE_CACHE.
         // Check that cache first so they remain visible without internet.
         if (req.destination === 'image') {
-            event.respondWith(staleWhileRevalidate(req, TILE_CACHE, TILE_LIMIT));
+            event.respondWith((async () => {
+                const photos = await caches.open(PHOTO_CACHE);
+                const savedPhoto = await photos.match(req);
+                if (savedPhoto) return savedPhoto;
+                return staleWhileRevalidate(req, TILE_CACHE, TILE_LIMIT);
+            })());
             return;
         }
         event.respondWith(networkFirst(req));
