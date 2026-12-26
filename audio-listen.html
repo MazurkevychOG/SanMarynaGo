@@ -92,11 +92,18 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
    const allGroups=[...groups.values()];
    if(!allGroups.length){say('No published audio recordings are available to download.',true);return;}
    const previousPackages=await offlineGetAll();let groupIndex=0;
+   // Reuse every audio blob already stored on this device, including blobs
+   // saved in another place/language package. Storage paths identify files globally.
+   const allLocalByPath=new Map();
+   previousPackages.forEach(pkg=>(pkg.assets||[]).forEach(a=>{
+    const path=String(a.storage_path||'');
+    if(path&&a.blob)allLocalByPath.set(path,a);
+   }));
    for(const group of allGroups){
     groupIndex++;
     const key=offlineKey(group.place.id,group.language);
     const previous=previousPackages.find(pkg=>pkg.key===key);
-    const localByPath=new Map((previous?.assets||[]).filter(a=>a.blob).map(a=>[String(a.storage_path||''),a]));
+    const localByPath=new Map(allLocalByPath);
     const remoteByFolder=new Map();
     for(const asset of group.assets){
      const path=String(asset.storage_path||''),slash=path.lastIndexOf('/');
@@ -107,7 +114,9 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
       remoteByFolder.set(folder,new Map((data||[]).map(item=>[String(item.name),Number(item.metadata?.size??item.size??NaN)])));
      }
      const remoteSize=remoteByFolder.get(folder).get(name),local=localByPath.get(path),localSize=Number(local?.blob?.size);
-     if(local&&Number.isFinite(remoteSize)&&remoteSize>0&&localSize===remoteSize){skippedFiles++;continue;}
+     // Keep an existing local blob unless a known remote size proves it changed.
+     // Missing/unsupported size metadata must never trigger a full re-download.
+     if(local&&(!Number.isFinite(remoteSize)||remoteSize<=0||localSize===remoteSize)){skippedFiles++;continue;}
      say('Syncing audio · place/language '+groupIndex+'/'+allGroups.length+' · new file '+(downloadedFiles+1)+'…');
      const {data,error:signError}=await db.storage.from(BUCKET).createSignedUrl(path,3600);
      if(signError)throw signError;
