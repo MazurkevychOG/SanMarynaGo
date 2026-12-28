@@ -42,12 +42,12 @@ flock -n 9 || { echo "Another build/deploy/retention operation is active for $DA
 [[ "$PORT" =~ ^[0-9]+$ ]] && (( PORT >= 1024 && PORT <= 65535 )) || { echo "PORT must be between 1024 and 65535." >&2; exit 2; }
 [[ "$PUBLIC_URL" =~ ^https://[^/]+(/[^?#]*)?$ ]] || { echo "HTTPS_BASE_URL must be an HTTPS URL without query or fragment." >&2; exit 2; }
 
-[[ -n "${OSRM_COVERAGE_TESTS_FILE:-}" ]] || { echo "Set OSRM_COVERAGE_TESTS_FILE to a JSON suite with at least 3 representative routes." >&2; exit 2; }
-node "$ROOT/validate-coverage-suite.mjs" --validate-only "$OSRM_COVERAGE_TESTS_FILE" >/dev/null
-
 for command in docker curl jq node flock; do
   command -v "$command" >/dev/null 2>&1 || { echo "Missing required command: $command" >&2; exit 2; }
 done
+
+[[ -n "${OSRM_COVERAGE_TESTS_FILE:-}" ]] || { echo "Set OSRM_COVERAGE_TESTS_FILE to a JSON suite with at least 3 representative routes." >&2; exit 2; }
+node "$ROOT/validate-coverage-suite.mjs" --validate-only "$OSRM_COVERAGE_TESTS_FILE" >/dev/null
 
 # Reject invalid or out-of-region coordinates before reserving resources or starting Docker.
 node "$ROOT/validate-region-input.mjs" "$BOUNDS" "$HEALTH_COORD" "$ORIGIN" "$DESTINATION"
