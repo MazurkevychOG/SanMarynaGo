@@ -4,7 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {spawnSync} from 'node:child_process';
+import {spawn} from 'node:child_process';
 
 const script = new URL('./validate-coverage-suite.mjs', import.meta.url).pathname;
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'osrm-coverage-'));
@@ -19,7 +19,14 @@ const serverFor = handler => new Promise(resolve => {
   const server = http.createServer(handler);
   server.listen(0, '127.0.0.1', () => resolve({server,url:'http://127.0.0.1:'+server.address().port}));
 });
-const run = (url, env={}) => spawnSync(process.execPath,[script,url,suiteFile],{encoding:'utf8',env:{...process.env,...env}});
+const run = (url, env={}) => new Promise(resolve => {
+  const child = spawn(process.execPath,[script,url,suiteFile],{env:{...process.env,...env}});
+  let stdout='',stderr='';
+  child.stdout.on('data',chunk=>stdout+=chunk);
+  child.stderr.on('data',chunk=>stderr+=chunk);
+  child.on('close',status=>resolve({status,stdout,stderr}));
+});
+test.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
 
 test('validates representative suite schema and minimum sample count', () => {
   writeSuite(routes);
@@ -44,7 +51,7 @@ test('passes only when every representative route is valid and snaps close enoug
     res.end(JSON.stringify({code:'Ok',routes:[{distance:1000,duration:300,legs:[{steps:[{},{}]}]}],waypoints:[{distance:10},{distance:20}]}));
   });
   t.after(()=>mock.server.close());
-  const result = run(mock.url);
+  const result = await run(mock.url);
   assert.equal(result.status,0,result.stderr);
   const output = JSON.parse(result.stdout.trim().split('\n').at(-1));
   assert.equal(output.status,'passed');
@@ -54,8 +61,8 @@ test('rejects route gaps and distant endpoint snapping', async t => {
   writeSuite(routes);
   const noRoute = await serverFor((req,res) => {res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify({code:'NoRoute',routes:[],waypoints:[]}));});
   t.after(()=>noRoute.server.close());
-  assert.notEqual(run(noRoute.url).status,0);
+  assert.notEqual((await run(noRoute.url)).status,0);
   const farSnap = await serverFor((req,res) => {res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify({code:'Ok',routes:[{distance:1000,duration:300,legs:[{steps:[{}]}]}],waypoints:[{distance:10},{distance:900}]}));});
   t.after(()=>farSnap.server.close());
-  assert.notEqual(run(farSnap.url).status,0);
+  assert.notEqual((await run(farSnap.url)).status,0);
 });
