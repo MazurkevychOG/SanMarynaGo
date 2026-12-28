@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sanmarynago.example/schemas/routing-registry.schema.json",
+  "title": "SanMarynaGO routing backend registry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "regions"
+  ],
+  "properties": {
+    "regions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/backend"
+      }
+    },
+    "crossRegion": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/backend"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "backend": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "baseUrl",
+        "bounds"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+        },
+        "baseUrl": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "bounds": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            },
+            {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            }
+          ],
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "dataSource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dataRegionPath": {
+          "type": "string",
+          "minLength": 1
+        },
+        "osmDataTimestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "graphVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "graphBuiltAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "coverageStatus": {
+          "enum": [
+            "unverified",
+            "validated"
+          ]
+        },
+        "smokeTest": {
+          "type": "object",
+          "required": [
+            "status",
+            "checkedAt",
+            "coordinate"
+          ],
+          "properties": {
+            "status": {
+              "const": "passed"
+            },
+            "checkedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "coordinate": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "additionalProperties": false
+        },
+        "healthCheckCoordinate": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      }
+    }
+  }
+}
