@@ -32,4 +32,4 @@ jobs:
       - name: Test route progress calculations
         run: node routing/test-route-progress.mjs
       - name: Check OSRM shell scripts
-        run: bash -n routing/osrm/build-albania.sh routing/osrm/test-route.sh
+        run: bash -n routing/osrm/build-region.sh routing/osrm/build-albania.sh routing/osrm/test-route.sh
