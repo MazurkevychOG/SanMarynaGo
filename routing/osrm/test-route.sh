@@ -3,7 +3,13 @@ set -euo pipefail
 
 BASE_URL="${OSRM_BASE_URL:-http://127.0.0.1:5000}"
 BASE_URL="${BASE_URL%/}"
-ROUTE_URL="${BASE_URL}/route/v1/driving/19.8187,41.3275;19.489,40.466?overview=false&steps=true"
+ROUTE_COORDINATES="${OSRM_TEST_COORDINATES:-}"
+if [[ ! "$ROUTE_COORDINATES" =~ ^-?[0-9]+([.][0-9]+)?,-?[0-9]+([.][0-9]+)?\;-?[0-9]+([.][0-9]+)?,-?[0-9]+([.][0-9]+)?$ ]]; then
+  echo "Set OSRM_TEST_COORDINATES as 'originLon,originLat;destinationLon,destinationLat'." >&2
+  echo "Example: OSRM_TEST_COORDINATES='-0.1278,51.5074;0.0,51.5' ./test-route.sh" >&2
+  exit 2
+fi
+ROUTE_URL="${BASE_URL}/route/v1/driving/${ROUTE_COORDINATES}?overview=false&steps=true"
 
 for command in curl jq; do
   if ! command -v "$command" >/dev/null 2>&1; then
