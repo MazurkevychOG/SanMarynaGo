@@ -264,6 +264,7 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
     }
 
     // Avoid repeatedly waiting for a backend that recently failed at the transport layer.
+    let circuitRerouted = false;
     if (circuitOpen(backend.id)) {
       const coverage = backend.selection === 'regional' ? analyzeRouteCoverage(coordinates, registry) : null;
       const fallback = coverage?.crossRegionCandidate ? registry.crossRegion : null;
@@ -273,6 +274,7 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
         return;
       }
       backend = { ...fallback, id: fallback.id || 'cross-region', selection: 'cross-region' };
+      circuitRerouted = true;
     }
 
     let activeBackend = backend;
@@ -294,7 +296,7 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
     let activeFailureRecorded = false;
     try {
       let upstream;
-      let failedOver = false;
+      let failedOver = circuitRerouted;
       try {
         upstream = await requestBackend(activeBackend);
       } catch (primaryError) {
