@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promoteRegion } from './promote-region.mjs';
+
+const oldRegion = {
+  id: 'region-a', baseUrl: 'https://old-router.example.net', bounds: [10, 40, 20, 50], enabled: true,
+  dataSource: 'geofabrik', dataRegionPath: 'europe/region-a',
+  osmDataTimestamp: '2026-12-01T00:00:00Z', graphVersion: 'old-graph', graphBuiltAt: '2026-12-02T00:00:00Z',
+  coverageStatus: 'validated', healthCheckCoordinate: [13, 43],
+  smokeTest: { status: 'passed', checkedAt: '2026-12-02T00:00:00Z', coordinate: [13, 43] }
+};
+const candidate = { ...oldRegion, baseUrl: 'https://new-router.example.net', graphVersion: 'new-graph' };
+const fakeFetch = async url => {
+  const path = new URL(url).pathname;
+  if (path.startsWith('/nearest/')) return new Response(JSON.stringify({ code: 'Ok', waypoints: [{ location: [13, 43] }] }));
+  if (path.startsWith('/route/')) return new Response(JSON.stringify({
+    code: 'Ok', routes: [{ distance: 1000, duration: 100, legs: [{ steps: [{ name: 'Test road' }] }] }]
+  }));
+  return new Response('{}', { status: 404 });
+};
+
+test('promotes a candidate only after health and route tests, preserving a rollback copy', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'smg-promote-'));
+  const registryPath = join(dir, 'regions.json');
+  try {
+    await writeFile(registryPath, JSON.stringify({ regions: [oldRegion], crossRegion: null }));
+    const result = await promoteRegion({ registryPath, candidate, routeCoordinates: '13,43;13.5,43.5', fetchImpl: fakeFetch });
+    const saved = JSON.parse(await readFile(registryPath, 'utf8'));
+    assert.equal(saved.regions[0].baseUrl, candidate.baseUrl);
+    assert.equal(saved.regions[0].graphVersion, 'new-graph');
+    assert.equal(saved.regions[0].smokeTest.status, 'passed');
+    const backup = JSON.parse(await readFile(result.backupPath, 'utf8'));
+    assert.equal(backup.regions[0].baseUrl, oldRegion.baseUrl);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('does not change registry when candidate route test fails', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'smg-promote-fail-'));
+  const registryPath = join(dir, 'regions.json');
+  try {
+    const initial = { regions: [oldRegion], crossRegion: null };
+    await writeFile(registryPath, JSON.stringify(initial));
+    await assert.rejects(promoteRegion({
+      registryPath, candidate, routeCoordinates: '13,43;13.5,43.5',
+      fetchImpl: async url => new URL(url).pathname.startsWith('/nearest/')
+        ? new Response(JSON.stringify({ code: 'Ok', waypoints: [{}] }))
+        : new Response(JSON.stringify({ code: 'NoRoute', routes: [] }))
+    }), /valid driving route/);
+    assert.deepEqual(JSON.parse(await readFile(registryPath, 'utf8')), initial);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
