@@ -1,0 +1,156 @@
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+
+const DEFAULT_CONFIG_URL = new URL('./regions.json', import.meta.url);
+const ALLOWED_QUERY = new Set(['alternatives','overview','geometries','steps','annotations','continue_straight','exclude','radiuses','bearings','approaches','hints','waypoints','generate_hints','skip_waypoints','snapping','number']);
+
+export function parseRoutePath(pathname) {
+  const match = pathname.match(/^\/route\/v1\/driving\/([^/]+)$/);
+  if (!match) return null;
+  const pairs = match[1].split(';');
+  if (pairs.length < 2 || pairs.length > 100) return null;
+  const coordinates = pairs.map(pair => {
+    const parts = pair.split(',');
+    if (parts.length !== 2) return null;
+    const lon = Number(parts[0]), lat = Number(parts[1]);
+    if (!Number.isFinite(lon) || !Number.isFinite(lat) || lon < -180 || lon > 180 || lat < -90 || lat > 90) return null;
+    return [lon, lat];
+  });
+  return coordinates.some(point => !point) ? null : coordinates;
+}
+
+function contains(bounds, point) {
+  const [west, south, east, north] = bounds;
+  const [lon, lat] = point;
+  // Support antimeridian-crossing bounding boxes.
+  const insideLongitude = west <= east ? lon >= west && lon <= east : lon >= west || lon <= east;
+  return insideLongitude && lat >= south && lat <= north;
+}
+
+function validBackend(backend) {
+  if (!backend || typeof backend.baseUrl !== 'string' || !/^https:\/\//i.test(backend.baseUrl)) return false;
+  if (!Array.isArray(backend.bounds) || backend.bounds.length !== 4 || !backend.bounds.every(Number.isFinite)) return false;
+  const [west, south, east, north] = backend.bounds;
+  return west >= -180 && west <= 180 && east >= -180 && east <= 180 &&
+    south >= -90 && south <= 90 && north >= -90 && north <= 90 && south <= north;
+}
+
+export function selectRoutingBackend(coordinates, registry) {
+  if (!Array.isArray(coordinates) || coordinates.length < 2) return null;
+  const candidates = (registry.regions || []).filter(region =>
+    region.enabled !== false && validBackend(region) &&
+    coordinates.every(point => contains(region.bounds, point))
+  );
+  candidates.sort((a, b) => {
+    const areaA = Math.abs(a.bounds[2] - a.bounds[0]) * Math.abs(a.bounds[3] - a.bounds[1]);
+    const areaB = Math.abs(b.bounds[2] - b.bounds[0]) * Math.abs(b.bounds[3] - b.bounds[1]);
+    return areaA - areaB;
+  });
+  if (candidates.length) return { ...candidates[0], selection: 'regional' };
+
+  const crossRegion = registry.crossRegion;
+  if (crossRegion && crossRegion.enabled !== false && validBackend(crossRegion) &&
+      coordinates.every(point => contains(crossRegion.bounds, point))) {
+    return { ...crossRegion, id: crossRegion.id || 'cross-region', selection: 'cross-region' };
+  }
+  return null;
+}
+
+function json(res, status, payload) {
+  const body = JSON.stringify(payload);
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(body);
+}
+
+function createRateLimiter({ windowMs = 60_000, max = 60 } = {}) {
+  const clients = new Map();
+  return key => {
+    const now = Date.now();
+    let entry = clients.get(key);
+    if (!entry || now - entry.startedAt >= windowMs) entry = { startedAt: now, count: 0 };
+    entry.count += 1;
+    clients.set(key, entry);
+    if (clients.size > 5000) {
+      for (const [client, value] of clients) if (now - value.startedAt >= windowMs) clients.delete(client);
+    }
+    return entry.count <= max;
+  };
+}
+
+export function createGatewayServer({ registry, allowedOrigins = [], rateLimit = 60, requestTimeoutMs = 12_000 } = {}) {
+  if (!registry || !Array.isArray(registry.regions)) throw new Error('A routing region registry is required.');
+  const allow = new Set(allowedOrigins);
+  const limit = createRateLimiter({ max: rateLimit });
+
+  return http.createServer(async (req, res) => {
+    const origin = req.headers.origin;
+    if (origin && (allow.has('*') || allow.has(origin))) {
+      res.setHeader('Access-Control-Allow-Origin', allow.has('*') ? '*' : origin);
+      res.setHeader('Vary', 'Origin');
+    } else if (origin) {
+      json(res, 403, { code: 'OriginNotAllowed', message: 'This origin is not allowed.' });
+      return;
+    }
+    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Accept, Content-Type');
+    res.setHeader('Access-Control-Max-Age', '600');
+    if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
+    if (req.method !== 'GET') { json(res, 405, { code: 'MethodNotAllowed', message: 'Only GET is supported.' }); return; }
+
+    const url = new URL(req.url, 'http://gateway.local');
+    if (url.pathname === '/health') { json(res, 200, { status: 'ok' }); return; }
+    if (url.pathname === '/v1/regions') {
+      json(res, 200, { regions: registry.regions.filter(region => region.enabled !== false).map(({ id, bounds }) => ({ id, bounds })), crossRegionAvailable: Boolean(registry.crossRegion && registry.crossRegion.enabled !== false) });
+      return;
+    }
+    if (!limit(req.socket.remoteAddress || 'unknown')) {
+      json(res, 429, { code: 'RateLimited', message: 'Too many routing requests. Try again shortly.' });
+      return;
+    }
+
+    const coordinates = parseRoutePath(url.pathname);
+    if (!coordinates) { json(res, 400, { code: 'InvalidRouteRequest', message: 'Expected /route/v1/driving/lon,lat;lon,lat with valid global coordinates.' }); return; }
+    const backend = selectRoutingBackend(coordinates, registry);
+    if (!backend) {
+      json(res, 422, { code: 'NoRoutingCoverage', message: 'No single connected routing graph covers every requested coordinate.' });
+      return;
+    }
+
+    const upstreamUrl = new URL(backend.baseUrl.replace(/\/$/, '') + url.pathname);
+    for (const [key, value] of url.searchParams) if (ALLOWED_QUERY.has(key)) upstreamUrl.searchParams.append(key, value);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), requestTimeoutMs);
+    try {
+      const upstream = await fetch(upstreamUrl, { headers: { Accept: 'application/json' }, signal: controller.signal });
+      const body = await upstream.text();
+      if (body.length > 5_000_000) { json(res, 502, { code: 'UpstreamResponseTooLarge', message: 'The routing provider returned an oversized response.' }); return; }
+      res.writeHead(upstream.status, {
+        'Content-Type': upstream.headers.get('content-type') || 'application/json',
+        'Cache-Control': 'no-store',
+        'X-Routing-Backend': backend.id || 'regional',
+        'X-Routing-Selection': backend.selection
+      });
+      res.end(body);
+    } catch (error) {
+      json(res, 502, { code: 'RoutingBackendUnavailable', message: controller.signal.aborted ? 'The routing backend timed out.' : 'The routing backend could not be reached.' });
+    } finally {
+      clearTimeout(timeout);
+    }
+  });
+}
+
+async function main() {
+  const registryPath = process.env.ROUTING_REGISTRY_PATH;
+  const configUrl = registryPath ? new URL('file://' + (registryPath.startsWith('/') ? '' : process.cwd() + '/') + registryPath) : DEFAULT_CONFIG_URL;
+  const registry = JSON.parse(await readFile(configUrl, 'utf8'));
+  const allowedOrigins = String(process.env.ROUTING_ALLOWED_ORIGINS || '').split(',').map(value => value.trim()).filter(Boolean);
+  const port = Number(process.env.PORT || 8080);
+  const host = process.env.HOST || '127.0.0.1';
+  const server = createGatewayServer({ registry, allowedOrigins, rateLimit: Number(process.env.ROUTING_RATE_LIMIT || 60) });
+  server.listen(port, host, () => process.stdout.write('Routing gateway listening on ' + host + ':' + port + '\n'));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch(error => { process.stderr.write(error.message + '\n'); process.exitCode = 1; });
+}
