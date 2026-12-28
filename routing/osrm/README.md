@@ -1,93 +1,72 @@
 # SanMarynaGO — regional OSRM routing
 
-This folder contains a reusable deployment package for self-hosted OSRM car-routing graphs. It is region-agnostic: choose any region published by Geofabrik, build its graph, then run the same service configuration. The initial Albania deployment is only one configuration, not a limit of the architecture.
-
-## What it does
-
-- Downloads a selected OpenStreetMap PBF extract from Geofabrik.
-- Verifies the downloaded file using the published MD5 checksum.
-- Builds an OSRM road graph with the built-in car profile and MLD pipeline.
-- Starts the selected graph through the same Docker Compose service.
-- Provides a smoke test with caller-supplied coordinates.
+This package builds immutable, versioned OSRM car-routing graphs from any Geofabrik region. The architecture is global: each region is a deployable data unit, not a country-specific code path.
 
 ## Requirements
 
-- Linux server or development machine with Docker Engine and Docker Compose plugin.
-- `curl` and `md5sum` for graph building.
-- `jq` for route smoke tests.
-- Sufficient disk, RAM and CPU for the chosen region and OSRM preprocessing.
-- Internet access to download the selected Geofabrik extract and OSRM image.
+Linux host, Docker Engine/Compose, curl, md5sum, sha256sum, jq (for route smoke tests), and enough CPU/RAM/disk for the selected OSM extract. The repository does not provision servers or hosting.
 
-No OSRM server is deployed by this repository. These files are deployment instructions and configuration only.
+## Build a new graph version without touching the live graph
 
-## Build any Geofabrik region
-
-Find the required extract path in the Geofabrik download index, then pass its relative path. The dataset name defaults to the final path component but can be overridden.
-
-Example — initial Albania region:
-
-```bash
+~~~bash
 cd routing/osrm
-OSM_REGION_PATH=europe/albania ./build-region.sh
-OSRM_DATASET_NAME=albania docker compose up -d
-```
+OSM_REGION_PATH=europe/albania \
+OSRM_TEST_COORDINATES='19.4900,40.4600;19.5000,40.4700' \
+./build-region.sh
+~~~
 
-Example — another region:
+Any Geofabrik extract path can be used, for example north-america/us/california. The script downloads the PBF and matching MD5 file, verifies the checksum, records a SHA-256 digest and source Last-Modified timestamp, then builds an MLD graph in a new immutable folder:
 
-```bash
-cd routing/osrm
-OSM_REGION_PATH=north-america/us/california ./build-region.sh
-OSRM_DATASET_NAME=california docker compose up -d
-```
+data/versions/{dataset}/{UTC-build-version}/
 
-The generic builder downloads `<dataset>-latest.osm.pbf`, verifies its checksum, then runs `osrm-extract`, `osrm-partition` and `osrm-customize`. Override `OSRM_IMAGE` to select the OSRM backend image. The current default is `latest` for development; pin a tested version or immutable digest before production.
+The output includes manifest.json with source, data timestamp, graph version, build time, image tag, checksum and smoke-test status. If OSRM_TEST_COORDINATES is supplied, the script starts a temporary isolated OSRM container and verifies a real route before marking the graph validated. Without it, the manifest marks coverage unverified. Failed builds remain in a staging folder for diagnosis. Existing graph files are never overwritten or switched automatically.
 
-`build-albania.sh` remains as a backward-compatible shortcut for the first region. New regions should use `build-region.sh`.
+Optional settings: OSM_DATASET_NAME, OSM_DATA_VERSION, OSRM_DATA_DIR, OSRM_IMAGE and KEEP_PBF=true. Pin OSRM_IMAGE to a tested version/digest in production rather than relying on latest.
 
-## Test the service
+## Run a versioned graph
 
-The smoke test is geography-neutral and requires two coordinates in longitude,latitude order:
+The Compose service accepts a path relative to data/ without the .osrm suffix:
 
-```bash
-OSRM_DATASET_NAME=california docker compose up -d
-OSRM_BASE_URL=http://127.0.0.1:5000 \
-OSRM_TEST_COORDINATES='-122.4194,37.7749;-122.2711,37.8044' \
+~~~bash
+OSRM_GRAPH_NAME='versions/albania/20261228T120000Z/albania-20261228T120000Z' \
+OSRM_PORT=5001 docker compose up -d
+~~~
+
+The service remains bound to loopback by default. Use a distinct deployment/project and port for a candidate graph; do not stop the active router until the candidate has passed its health and route tests.
+
+## Health and route tests
+
+A region health check is a real OSRM nearest request using a configured healthCheckCoordinate: [lon, lat]. A route smoke test must use two known routable coordinates:
+
+~~~bash
+OSRM_BASE_URL=http://127.0.0.1:5001 \
+OSRM_TEST_COORDINATES='19.4900,40.4600;19.5000,40.4700' \
 ./test-route.sh
-```
+~~~
 
-The test fails unless OSRM returns a non-empty route, positive distance and duration, and turn-by-turn steps. It prints distance, estimated duration and step count on success.
+The gateway exposes GET /ready. It checks every enabled backend's configured nearest-point coordinate and returns HTTP 200 only when all enabled backends respond correctly. GET /health remains a process-only check.
 
-## Multi-region deployment strategy
+## Safe rollout and rollback
 
-- A single graph can cover a country, state/province or larger Geofabrik region, subject to memory, disk and preprocessing capacity.
-- Start with one independently versioned graph per deployment/region. Do not assume a single regional graph can serve the whole world economically.
-- Add a routing gateway that resolves a route request to the correct regional backend using origin/destination coverage metadata. Keep this region selection out of the client.
-- For cross-region routes, use a deliberately built larger parent extract or a routing backend designed for connected multi-region datasets; do not simply route each half independently.
-- Keep region metadata (coverage bounds, dataset ID, source timestamp, graph version, routing profile) in a registry so data refresh and rollback are explicit.
-- Reuse the same API contract and client configuration regardless of which regional backend handles a request.
+1. Build the new graph in a fresh version directory. Never modify the graph currently used by a running OSRM process.
+2. Start it as a separate candidate service on a different local port (blue/green deployment).
+3. Add the candidate backend to the private gateway registry with enabled=true, a conservative bounds box and a health-check coordinate. Run strict registry validation and a two-point route smoke test.
+4. Atomically replace routing/gateway/config/regions.json with the validated registry. The gateway watches the containing directory and applies valid replacements in memory; invalid files are rejected and the previous registry remains active. Existing requests already routed to the previous backend can finish.
+5. Keep the previous backend running during the observation period. To roll back, atomically restore the previous registry. Stop the old service only after the new service is stable.
 
-## Network and security
+Do not reuse the same region ID for a new graph version if both old and new backends need to coexist during rollout. Use a versioned backend ID or a temporary candidate ID, then update the production region entry after verification. The registry is routing metadata; the gateway does not download OSM data or build graphs itself.
 
-- Compose binds the service to localhost by default. Do not publish the raw OSRM port directly.
-- Put an HTTPS reverse proxy or routing gateway in front of OSRM for web/iOS/Android clients.
-- Enforce allowed origins, rate limits, request-size/time limits and only expose required OSRM endpoints.
-- Add monitoring, disk-space alerts, backup of deployment configuration and documented update/rollback before production.
-- OSRM itself does not provide user accounts, API keys, billing or application-level abuse protection; those controls belong in the gateway/proxy.
+## Multi-region strategy
 
-You can change the bind address and port with `OSRM_BIND_ADDRESS` and `OSRM_PORT`. Keep the default loopback binding unless a secured proxy topology requires otherwise.
+Use a regional graph for trips fully contained by that graph. For cross-region journeys, configure a connected parent graph that contains the entire trip. Never concatenate separately routed regional results. Bounding boxes are a coarse selection index, not proof of complete road coverage.
 
-## Updating map data
+## Security, cost and licensing
 
-Build a new graph in a separate versioned directory, test it, then switch the active backend. Do not overwrite a graph while OSRM is using it. Keep the previous graph until the new one passes route smoke tests. Record the source extract timestamp and graph version.
-
-## Licensing and attribution
-
-The road data comes from OpenStreetMap contributors and is available under the Open Database License (ODbL). Provide appropriate attribution, for example `© OpenStreetMap contributors`, and comply with ODbL when distributing derived databases. Geofabrik publishes regional extracts and their data details.
+Keep raw OSRM ports private behind the gateway/reverse proxy. Set exact CORS origins, rate limits, firewall rules and TLS. OSM road data is © OpenStreetMap contributors and available under ODbL; provide attribution and comply with its terms when distributing derived databases.
 
 ## Current limitations
 
-- This package builds the car profile only.
-- Pedestrian and bicycle routing need separate profiles/graphs and client-side mode support.
-- OSRM routes are based on OSM road data, not live traffic. ETA is an estimate.
-- No public production server, domain, TLS certificate, reverse proxy, monitoring or guaranteed uptime is provisioned here.
-- Public OSRM Demo remains a development dependency until a self-hosted service is deployed and verified.
+- Car profile only; pedestrian/bicycle profiles require separate graphs and client work.
+- OSRM uses OSM road data, not live traffic.
+- No public production host, domain, TLS certificate, graph or monitoring is provisioned by these scripts.
+- The first deployment still requires a Linux host with Docker and enough resources for the chosen extract.
