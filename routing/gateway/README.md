@@ -46,6 +46,33 @@ The command validates the full registry, checks the candidate nearest-point endp
 
 Use a distinct ID while old and new backend instances coexist. Keep old graph files and the previous registry until rollback is no longer needed.
 
+## Recovering after an interrupted registry update
+
+Promotions write a unique backup before atomically switching the registry. If the host restarts during a promotion, the active registry is not automatically replaced from a backup: inspect the state first. Backups are intentionally never deleted by the recovery utility.
+
+From the gateway directory, run a dry-run:
+
+~~~bash
+node recover-registry.mjs config/regions.json
+~~~
+
+The utility validates the active registry, checks the promotion lock against the host boot ID and process state, and lists only verified stale lock/temp files. It refuses to proceed if a promotion is live or lock metadata is malformed. If the report is correct, apply the cleanup:
+
+~~~bash
+node recover-registry.mjs config/regions.json --apply
+~~~
+
+Only a stale `.lock` and abandoned `.next-PID` temporary files are eligible for removal. Timestamped `.backup-*` files and the active registry are preserved. The utility takes an exclusive recovery lock; new promotions refuse to start while recovery is running. A stale `.recovery.lock` is deliberately not removed automatically and requires operator inspection.
+
+After cleanup, validate the registry and inspect available backups before deciding whether a rollback is needed:
+
+~~~bash
+node validate-registry.mjs config/regions.json --strict
+ls -l config/regions.json.backup-*
+~~~
+
+Do not restore a backup blindly: use the normal health-checked rollback/promotion flow with a real route smoke test.
+
 ## Endpoints
 
 - GET /health — gateway process health only.
