@@ -4,7 +4,7 @@ set -euo pipefail
 # Estimate host resources from the remote compressed OSM PBF size before downloading it.
 # This is a conservative planning heuristic, not a guarantee for every OSM region/profile.
 PBF_URL="${1:?Usage: estimate-region-resources.sh HTTPS_PBF_URL [DATA_DIRECTORY]}"
-DATA_DIR="${2:-${OSRM_DATA_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/data}"
+DATA_DIR="${2:-${OSRM_DATA_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/data}}"
 MIN_DISK_GB="${OSRM_MIN_DISK_GB:-30}"
 MIN_RAM_GB="${OSRM_MIN_RAM_GB:-8}"
 DISK_MULTIPLIER="${OSRM_DISK_MULTIPLIER:-5}"
@@ -17,7 +17,7 @@ GIB=$((1024 * 1024 * 1024))
 if [[ ! "$PBF_URL" =~ ^https://[^[:space:]]+\.osm\.pbf$ ]]; then
   echo "Provide an HTTPS URL ending in .osm.pbf." >&2; exit 2
 fi
-for value in "$MIN_DISK_GB" "$MIN_RAM_GB" "$DISK_MULTIPLIER" "$RAM_MULTIPLIER" "$DISK_OVERHEAD_GB"; do
+for value in "$MIN_DISK_GB" "$MIN_RAM_GB" "$DISK_MULTIPLIER" "$RAM_MULTIPLIER" "$DISK_OVERHEAD_GB" "$RAM_OVERHEAD_GB"; do
   [[ "$value" =~ ^[0-9]+([.][0-9]+)?$ ]] || { echo "Resource settings must be non-negative numbers." >&2; exit 2; }
 done
 command -v curl >/dev/null 2>&1 || { echo "curl is required." >&2; exit 2; }
@@ -33,12 +33,6 @@ PBF_BYTES="$(printf '%s\n' "$HEADERS" | awk 'BEGIN{IGNORECASE=1} /^content-lengt
   exit 2
 }
 
-DISK_ESTIMATE=$(( PBF_BYTES * 5 + DISK_OVERHEAD_GB * GIB ))
-RAM_ESTIMATE=$(( PBF_BYTES * 2 + RAM_OVERHEAD_GB * GIB ))
-MIN_DISK_BYTES=$(( MIN_DISK_GB * GIB ))
-MIN_RAM_BYTES=$(( MIN_RAM_GB * GIB ))
-(( DISK_ESTIMATE < MIN_DISK_BYTES )) && DISK_ESTIMATE=$MIN_DISK_BYTES
-(( RAM_ESTIMATE < MIN_RAM_BYTES )) && RAM_ESTIMATE=$MIN_RAM_BYTES
 # Multipliers are configurable; use awk for decimal multipliers without requiring bc.
 DISK_ESTIMATE="$(awk -v b="$PBF_BYTES" -v m="$DISK_MULTIPLIER" -v o="$DISK_OVERHEAD_GB" -v g="$GIB" -v min="$MIN_DISK_GB" 'BEGIN{x=b*m+o*g; y=min*g; printf "%.0f", (x>y?x:y)}')"
 RAM_ESTIMATE="$(awk -v b="$PBF_BYTES" -v m="$RAM_MULTIPLIER" -v o="$RAM_OVERHEAD_GB" -v g="$GIB" -v min="$MIN_RAM_GB" 'BEGIN{x=b*m+o*g; y=min*g; printf "%.0f", (x>y?x:y)}')"
