@@ -285,7 +285,7 @@ button,select{background:var(--button);color:var(--text);border:1px solid var(--
    if(type==='surface'&&allowedSurface.includes(value))label='Rough or unpaved surface';
    else if(type==='smoothness'&&allowedSmoothness.includes(value))label='Poor road surface condition';
    else if(type==='incline'){
-    const match=value.match(/^([+-]?\\d+(?:\\.\\d+)?)%$/);
+    const match=value.match(/^([+-]?\d+(?:\.\d+)?)%$/);
     if(match&&Math.abs(Number(match[1]))>=8)label='Steep road grade';
    }
    if(!label)return;
