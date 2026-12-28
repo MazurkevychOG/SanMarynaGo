@@ -29,6 +29,13 @@ export async function promoteRegion({ registryPath, candidate, routeCoordinates,
   const nearest = await probeRoutingBackend(replacement, fetchImpl, 5000);
   if (nearest.status !== 'passed') throw new Error('Candidate backend health check failed: ' + nearest.reason);
 
+  const [west, south, east, north] = replacement.bounds;
+  for (const [lon, lat] of coordinates) {
+    const inLongitude = west <= east ? lon >= west && lon <= east : lon >= west || lon <= east;
+    if (!inLongitude || lat < south || lat > north) {
+      throw new Error('Both route smoke-test coordinates must be inside the candidate backend bounds.');
+    }
+  }
   const [origin, destination] = coordinates;
   const routeUrl = new URL('/route/v1/driving/' + origin.join(',') + ';' + destination.join(',') + '?overview=false&steps=true', replacement.baseUrl);
   const controller = new AbortController();
