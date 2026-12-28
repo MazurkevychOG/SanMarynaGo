@@ -40,25 +40,68 @@ function validBackend(backend) {
     south >= -90 && south <= 90 && north >= -90 && north <= 90 && south <= north;
 }
 
-export function selectRoutingBackend(coordinates, registry) {
-  if (!Array.isArray(coordinates) || coordinates.length < 2) return null;
-  const candidates = (registry.regions || []).filter(region =>
+function geographicBoundsArea(bounds) {
+  const [west, south, east, north] = bounds;
+  const longitudeWidth = west <= east ? east - west : 360 - west + east;
+  const latitudeHeight = Math.sin(north * Math.PI / 180) - Math.sin(south * Math.PI / 180);
+  return longitudeWidth * Math.max(0, latitudeHeight);
+}
+
+export function analyzeRouteCoverage(coordinates, registry) {
+  if (!Array.isArray(coordinates) || coordinates.length < 2 ||
+      coordinates.some(point => !Array.isArray(point) || point.length !== 2 ||
+        !point.every(Number.isFinite) || point[0] < -180 || point[0] > 180 || point[1] < -90 || point[1] > 90)) {
+    return { covered: false, selection: null, reason: 'invalid_coordinates', regionalCandidates: [], crossRegionCandidate: null };
+  }
+  const regions = Array.isArray(registry?.regions) ? registry.regions : [];
+  const regionalCandidates = regions.filter(region =>
     region.enabled !== false && validBackend(region) &&
     coordinates.every(point => contains(region.bounds, point))
   );
-  candidates.sort((a, b) => {
-    const areaA = Math.abs(a.bounds[2] - a.bounds[0]) * Math.abs(a.bounds[3] - a.bounds[1]);
-    const areaB = Math.abs(b.bounds[2] - b.bounds[0]) * Math.abs(b.bounds[3] - b.bounds[1]);
-    return areaA - areaB;
-  });
-  if (candidates.length) return { ...candidates[0], selection: 'regional' };
+  regionalCandidates.sort((a, b) => geographicBoundsArea(a.bounds) - geographicBoundsArea(b.bounds));
+  const crossRegion = registry?.crossRegion;
+  const crossRegionCandidate = crossRegion && crossRegion.enabled !== false && validBackend(crossRegion) &&
+    coordinates.every(point => contains(crossRegion.bounds, point)) ? crossRegion : null;
 
-  const crossRegion = registry.crossRegion;
-  if (crossRegion && crossRegion.enabled !== false && validBackend(crossRegion) &&
-      coordinates.every(point => contains(crossRegion.bounds, point))) {
-    return { ...crossRegion, id: crossRegion.id || 'cross-region', selection: 'cross-region' };
+  if (regionalCandidates.length) {
+    const selected = { ...regionalCandidates[0], selection: 'regional' };
+    return {
+      covered: true,
+      selection: 'regional',
+      reason: 'single_regional_graph_covers_all_coordinates',
+      selectedBackend: selected.id,
+      regionalCandidates: regionalCandidates.map(region => region.id),
+      crossRegionCandidate: crossRegionCandidate?.id || null
+    };
   }
-  return null;
+  if (crossRegionCandidate) {
+    return {
+      covered: true,
+      selection: 'cross-region',
+      reason: 'trip_spans_regional_graphs_or_lies_outside_them',
+      selectedBackend: crossRegionCandidate.id || 'cross-region',
+      regionalCandidates: [],
+      crossRegionCandidate: crossRegionCandidate.id || 'cross-region'
+    };
+  }
+  return {
+    covered: false,
+    selection: null,
+    reason: 'no_single_connected_graph_covers_all_coordinates',
+    regionalCandidates: [],
+    crossRegionCandidate: null
+  };
+}
+
+export function selectRoutingBackend(coordinates, registry) {
+  const analysis = analyzeRouteCoverage(coordinates, registry);
+  if (!analysis.covered) return null;
+  if (analysis.selection === 'regional') {
+    const selected = (registry.regions || []).find(region => region.id === analysis.selectedBackend);
+    return selected ? { ...selected, selection: 'regional' } : null;
+  }
+  const selected = registry.crossRegion;
+  return selected ? { ...selected, id: selected.id || 'cross-region', selection: 'cross-region' } : null;
 }
 
 function json(res, status, payload) {
@@ -167,6 +210,22 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
     }
     if (url.pathname === '/v1/regions') {
       json(res, 200, { regions: registry.regions.filter(region => region.enabled !== false).map(({ id, bounds }) => ({ id, bounds })), crossRegionAvailable: Boolean(registry.crossRegion && registry.crossRegion.enabled !== false) });
+      return;
+    }
+    if (url.pathname === '/v1/coverage') {
+      const raw = url.searchParams.get('coordinates') || '';
+      const pairs = raw.split(';');
+      const coordinates = pairs.length >= 2 && pairs.length <= 100 ? pairs.map(pair => {
+        const parts = pair.split(',');
+        if (parts.length !== 2 || parts.some(part => part.trim() === '')) return null;
+        const point = parts.map(Number);
+        return point.every(Number.isFinite) && point[0] >= -180 && point[0] <= 180 && point[1] >= -90 && point[1] <= 90 ? point : null;
+      }) : [];
+      if (coordinates.length < 2 || coordinates.some(point => !point)) {
+        json(res, 400, { code: 'InvalidCoverageRequest', message: 'Provide 2-100 coordinates as lon,lat;lon,lat.' });
+        return;
+      }
+      json(res, 200, analyzeRouteCoverage(coordinates, registry));
       return;
     }
     if (!limit(req.socket.remoteAddress || 'unknown')) {
