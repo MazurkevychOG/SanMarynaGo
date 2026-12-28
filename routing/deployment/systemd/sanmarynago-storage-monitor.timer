@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily SanMarynaGO routing storage capacity check
+
+[Timer]
+OnBootSec=5min
+OnCalendar=*-*-* 05:30:00
+Persistent=true
+AccuracySec=5min
+Unit=sanmarynago-storage-monitor.service
+
+[Install]
+WantedBy=timers.target
