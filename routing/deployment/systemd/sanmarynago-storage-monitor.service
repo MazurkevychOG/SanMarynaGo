@@ -1,0 +1,11 @@
+[Unit]
+Description=Monitor SanMarynaGO routing storage capacity and growth
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=root
+StateDirectory=sanmarynago-storage-monitor
+Environment=OSRM_DATA_DIR=/opt/sanmarynago/routing/osrm/data
+EnvironmentFile=-/etc/sanmarynago/routing-storage-monitor.env
+ExecStart=/opt/sanmarynago/routing/deployment/monitor-storage-capacity.sh
