@@ -79,3 +79,8 @@ Voice guidance remains optional and can be switched off at any time. The first s
 ## GPS signal quality handling
 
 During active navigation, route progress, maneuver advancement, off-route detection and camera following use GPS fixes only when reported horizontal accuracy is greater than 0 m and no worse than 75 m. Less accurate or unknown fixes do not advance guidance or trigger rerouting; the map marker may still reflect the latest reported position. The status indicates when guidance is waiting for a better fix. When GPS callbacks report a signal error, guidance pauses and the status explains that it will resume when signal returns. This is a browser foreground behavior, not a guarantee of background GPS on iOS/Android.
+
+
+## GPS position jump protection
+
+During active navigation, each usable GPS fix is checked against the previous usable fix using the elapsed timestamp, reported speed and horizontal accuracy. A fix that implies implausibly fast movement is ignored for route progress, maneuver advancement, off-route detection, camera following and heading smoothing. Its marker may still show the latest reported coordinates, and the rejected position becomes the new comparison baseline so navigation can recover on the next stable fix instead of remaining stuck. The elapsed-time contribution is capped after long gaps, and duplicate or out-of-order timestamps are rejected. The status explains when a jump is ignored and clears after a stable fix. Automated tests cover first fixes, ordinary and highway movement, sudden jumps and stale timestamps; physical GPS behavior still requires device testing.
