@@ -112,7 +112,7 @@ while IFS= read -r version_dir; do
   fi
 done < <(find "$VERSION_ROOT" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' | sort -nr | cut -d' ' -f2-)
 
-echo "Summary: $removed candidate(s) ${APPLY:+processed}; $skipped protected/incomplete version(s)."
+echo "Summary: $removed candidate(s) listed; $skipped protected/incomplete version(s)."
 if [[ "$APPLY" != true ]]; then
   echo "No files were deleted. Re-run with --apply to perform the listed cleanup."
 fi
