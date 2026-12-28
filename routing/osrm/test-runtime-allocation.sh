@@ -13,7 +13,7 @@ MOCK
 cat > "$TMP/bin/docker" <<'MOCK'
 #!/usr/bin/env bash
 if [[ "$1" == "ps" ]]; then
-  printf '%s\n' ${MOCK_CONTAINERS:-}
+  if [[ -n "${MOCK_CONTAINERS:-}" ]]; then printf '%s\n' "$MOCK_CONTAINERS"; fi
 elif [[ "$1" == "inspect" ]]; then
   case "$4" in
     c1) echo "${MOCK_LABELS_C1:-2|2|4294967296|albania}" ;;
