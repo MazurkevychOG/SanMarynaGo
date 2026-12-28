@@ -7,6 +7,13 @@ PORT="${ROAD_ENRICHMENT_PORT:-8082}"
 [[ "$DATASET" =~ ^[a-zA-Z0-9_-]+$ ]] || { echo "Invalid OSM_DATASET_NAME." >&2; exit 2; }
 [[ "$PORT" =~ ^[0-9]+$ ]] && (( PORT >= 1024 && PORT <= 65535 )) || { echo "ROAD_ENRICHMENT_PORT must be between 1024 and 65535." >&2; exit 2; }
 [[ -n "${ALLOWED_ORIGINS:-}" ]] || { echo "Set ALLOWED_ORIGINS to the exact HTTPS origin(s) of the SanMarynaGO site." >&2; exit 2; }
+IFS=',' read -r -a ORIGINS <<< "$ALLOWED_ORIGINS"
+for origin in "${ORIGINS[@]}"; do
+  [[ "$origin" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ && "$origin" != *YOUR-* ]] || {
+    echo "Invalid ALLOWED_ORIGINS entry: $origin (use an exact HTTPS origin without a path)." >&2
+    exit 2
+  }
+done
 for command in docker curl osmium md5sum sha256sum; do
   command -v "$command" >/dev/null 2>&1 || { echo "Missing required command: $command" >&2; exit 2; }
 done
