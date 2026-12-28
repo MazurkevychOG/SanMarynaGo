@@ -90,15 +90,17 @@ Create a private JSON file on the Linux routing host (do not commit private test
 
 ```json
 {
+  "requiredTypes": ["urban", "rural", "inter-settlement", "edge"],
   "routes": [
-    {"id": "urban-link", "origin": "10.0000,50.0000", "destination": "10.0100,50.0100"},
-    {"id": "rural-link", "origin": "11.0000,51.0000", "destination": "11.0200,51.0200"},
-    {"id": "intercity-link", "origin": "12.0000,52.0000", "destination": "12.0500,52.0500"}
+    {"id": "urban-link", "type": "urban", "origin": "10.0000,50.0000", "destination": "10.0100,50.0100"},
+    {"id": "rural-link", "type": "rural", "origin": "11.0000,51.0000", "destination": "11.0200,51.0200"},
+    {"id": "intercity-link", "type": "inter-settlement", "origin": "12.0000,52.0000", "destination": "12.0500,52.0500"},
+    {"id": "edge-link", "type": "edge", "origin": "12.1000,52.1000", "destination": "12.1500,52.1500"}
   ]
 }
 ```
 
-Use coordinates that represent important road corridors, edge areas and links between settlements in the selected dataset. Replace the illustrative values above with known routable points in the region. Set `OSRM_COVERAGE_TESTS_FILE=/etc/sanmarynago/coverage-tests.json` for both the build and candidate deployment. The lifecycle command refuses to start without a valid suite; the builder runs every route against the temporary graph, and the candidate script repeats the checks against the parallel candidate. When Caddy public HTTPS verification is enabled, the same suite is run through the public URL as well. The manifest stores each test's ID, coordinates, distance, duration, step count and snap distance.
+Each route must be classified as `urban`, `rural`, `inter-settlement`, `edge` or `cross-region`. By default, every suite must cover urban, rural and inter-settlement corridors; the optional `requiredTypes` list can add `edge` and/or `cross-region` when the dataset and deployment architecture require them. It cannot remove the three baseline classes. Include multiple edge corridors where practical, and use `cross-region` tests for journeys that cross regional dataset boundaries. Replace all illustrative coordinates with known routable points in the selected dataset. Set `OSRM_COVERAGE_TESTS_FILE=/etc/sanmarynago/coverage-tests.json` for both the build and candidate deployment. The lifecycle command refuses to start without a valid suite; the builder runs every route against the temporary graph, and the candidate script repeats the checks against the parallel candidate. When Caddy public HTTPS verification is enabled, the same suite is run through the public URL as well. The manifest stores each test's ID, corridor type, coordinates, distance, duration, step count and snap distance, plus required and covered corridor classes. Baseline comparison also requires the same corridor classes and route classifications across graph versions.
 
 Optional settings: OSM_DATASET_NAME, OSM_DATA_VERSION, OSRM_DATA_DIR, OSRM_IMAGE and KEEP_PBF=true. Repeated scheduled runs skip rebuilding when the PBF SHA-256 and OSRM image match a previously validated graph. The end-to-end lifecycle records the exact reused graph version and can deploy that existing graph as a parallel candidate; it does not assume the caller's newly requested version directory exists. Pin OSRM_IMAGE to a tested version/digest in production rather than relying on latest.
 
