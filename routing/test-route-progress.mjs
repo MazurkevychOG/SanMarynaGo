@@ -25,10 +25,11 @@ vm.runInContext(
   extractFunction('bearingBetween') + '\n' +
   extractFunction('headingDifference') + '\n' +
   extractFunction('measureRoutePosition') +
-  '\nthis.routeMath = { haversine, measureRoutePosition };',
+  '\nthis.headingDifference = headingDifference; this.routeMath = { haversine, measureRoutePosition };',
   context
 );
 const { haversine, measureRoutePosition } = context.routeMath;
+const headingDifference = context.headingDifference;
 
 const coordinates = [[19.8, 41.3], [19.81, 41.3], [19.82, 41.3]];
 const segmentLengths = coordinates.slice(0, -1).map((point, i) => haversine(point, coordinates[i + 1]));
