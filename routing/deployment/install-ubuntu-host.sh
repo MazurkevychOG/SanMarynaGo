@@ -117,6 +117,9 @@ install -d -m 0700 /etc/sanmarynago
 install -m 0644 "$REPO_DIR/routing/backup/routing-backup.env.example" /etc/sanmarynago/routing-backup.env.example
 install -m 0644 "$REPO_DIR"/routing/backup/systemd/*.service /etc/systemd/system/
 install -m 0644 "$REPO_DIR"/routing/backup/systemd/*.timer /etc/systemd/system/
+install -m 0644 "$REPO_DIR/routing/deployment/systemd/sanmarynago-storage-monitor.service" /etc/systemd/system/
+install -m 0644 "$REPO_DIR/routing/deployment/systemd/sanmarynago-storage-monitor.timer" /etc/systemd/system/
+install -m 0644 "$REPO_DIR/routing/deployment/routing-storage-monitor.env.example" /etc/sanmarynago/routing-storage-monitor.env.example
 systemctl daemon-reload
 
 echo "== Install and enable weekly road-data refresh =="
@@ -135,4 +138,5 @@ echo "Caddy package is installed; service activation depends on domain/DNS readi
 echo "Configure and start Caddy after DNS points to this host; allow inbound TCP 80/443 in provider and host firewalls."
 echo "The Gateway has no active route coverage until a validated regional OSRM graph is deployed and registered."
 echo "Encrypted routing backup units are installed but disabled. Configure /etc/sanmarynago/routing-backup.env and the Restic password before enabling them."
+echo "Storage monitoring timer is installed but disabled. Configure /etc/sanmarynago/routing-storage-monitor.env and enable sanmarynago-storage-monitor.timer when ready."
 echo "Review firewall rules; expose only SSH and HTTPS (normally 22/tcp, 80/tcp and 443/tcp)."
