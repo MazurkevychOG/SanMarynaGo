@@ -4,8 +4,9 @@ set -euo pipefail
 # Bring up the shared-host routing control plane and optional road enrichment.
 # Regional OSRM graphs remain independently versioned candidate containers.
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-GATEWAY_DIR="$ROOT/gateway"
-ENRICHMENT_DIR="$ROOT/enrichment"
+ROUTING_ROOT="$(cd "$ROOT/.." && pwd)"
+GATEWAY_DIR="$ROUTING_ROOT/gateway"
+ENRICHMENT_DIR="$ROUTING_ROOT/enrichment"
 
 : "${ROUTING_ALLOWED_ORIGINS:?Set exact HTTPS site origin(s) in ROUTING_ALLOWED_ORIGINS}"
 : "${ALLOWED_ORIGINS:?Set exact HTTPS site origin(s) in ALLOWED_ORIGINS}"
