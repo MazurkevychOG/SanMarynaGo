@@ -47,6 +47,8 @@ jobs:
           node --check routing/gateway/test-promote-region.mjs
           node --check routing/gateway/recover-registry.mjs
           node --check routing/gateway/test-recover-registry.mjs
+          node --check routing/gateway/inspect-registry-backups.mjs
+          node --check routing/gateway/test-inspect-registry-backups.mjs
           node --check routing/gateway/rollback-region.mjs
           node --check routing/gateway/test-rollback-region.mjs
       - name: Test multi-region routing gateway
@@ -61,6 +63,7 @@ jobs:
           node --test routing/gateway/test-promote-region.mjs
           node --test routing/gateway/test-rollback-region.mjs
           node --test routing/gateway/test-recover-registry.mjs
+          node --test routing/gateway/test-inspect-registry-backups.mjs
           node routing/gateway/validate-registry.mjs routing/gateway/regions.example.json --strict
       - name: Check OSRM shell scripts
         run: |
