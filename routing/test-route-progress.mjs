@@ -183,4 +183,36 @@ assert.equal(isPlausibleGpsMovement([19.8, 41.3], [19.8009, 41.3], 3000, 100, 20
 assert.equal(isPlausibleGpsMovement([19.8, 41.3], [19.8001, 41.3], 0, 35, 20), false, 'Reject duplicate or out-of-order GPS timestamps');
 assert.equal(isPlausibleGpsMovement([19.8, 41.3], [19.8005, 41.3], 60000, 35, 20), true, 'Cap stale-fix elapsed time so a long gap does not permit an unlimited jump');
 
-console.log('Route progress, GPS quality and movement, voice guidance, route alternatives and geocoder tests passed');
+
+vm.runInContext(
+  extractFunction('simplifyRouteForEnrichment') + '\\n' +
+  extractFunction('normalizeRoadEnrichment') +
+  '\\nthis.simplifyRouteForEnrichment = simplifyRouteForEnrichment; this.normalizeRoadEnrichment = normalizeRoadEnrichment;',
+  context
+);
+const simplifyRouteForEnrichment = context.simplifyRouteForEnrichment;
+const normalizeRoadEnrichment = context.normalizeRoadEnrichment;
+const denseRoute = Array.from({ length: 1000 }, (_, i) => [19 + i / 10000, 41 + i / 10000]);
+const simplifiedRoute = simplifyRouteForEnrichment(denseRoute);
+assert.ok(simplifiedRoute.length <= 180, 'Road enrichment requests must cap route geometry size');
+assert.deepEqual(simplifiedRoute[0], denseRoute[0], 'Keep the route start when simplifying');
+assert.deepEqual(simplifiedRoute.at(-1), denseRoute.at(-1), 'Keep the route destination when simplifying');
+assert.deepEqual(simplifyRouteForEnrichment([[19.8, 41.3]]), [], 'Reject route geometry without a segment');
+const verifiedWarnings = normalizeRoadEnrichment({ warnings: [
+  { type: 'surface', value: 'gravel', fromMeters: 100, toMeters: 450 },
+  { type: 'smoothness', value: 'very_bad' },
+  { type: 'incline', value: '9%' },
+  { type: 'incline', value: '-8.5%' },
+  { type: 'incline', value: '7%' },
+  { type: 'surface', value: 'asphalt' },
+  { type: 'hazard', value: 'unknown-danger' },
+  { type: 'surface', value: '<img src=x onerror=alert(1)>' }
+] });
+assert.equal(verifiedWarnings.length, 4, 'Only explicitly recognized rough surfaces and steep grades should become warnings');
+assert.equal(verifiedWarnings[0].label, 'Rough or unpaved surface');
+assert.equal(verifiedWarnings[1].label, 'Poor road surface condition');
+assert.equal(verifiedWarnings[2].label, 'Steep road grade');
+assert.equal(verifiedWarnings[3].value, '-8.5%');
+assert.deepEqual(JSON.parse(JSON.stringify(normalizeRoadEnrichment({ warnings: 'invalid' }))), [], 'Malformed enrichment payloads should be ignored');
+
+console.log('Route progress, GPS quality and movement, voice guidance, route alternatives, geocoder and road enrichment tests passed');
