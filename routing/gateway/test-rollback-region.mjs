@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { rollbackRegion } from './rollback-region.mjs';
@@ -60,5 +60,31 @@ test('rejects a backup without the requested region', async () => {
     await writeFile(registryPath, JSON.stringify({ regions: [current], crossRegion: null }));
     await writeFile(backupPath, JSON.stringify({ regions: [] }));
     await assert.rejects(rollbackRegion({ registryPath, backupPath, regionId: 'region-a', routeCoordinates: '13,43;13.5,43.5', fetchImpl: healthyFetch }), /does not contain region/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('refuses a rollback backup symbolic link', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'smg-rollback-symlink-'));
+  const registryPath = join(dir, 'regions.json');
+  const backupPath = join(dir, 'regions.backup.json');
+  const targetPath = join(dir, 'external.json');
+  try {
+    await writeFile(registryPath, JSON.stringify({ regions: [current], crossRegion: null }));
+    await writeFile(targetPath, JSON.stringify({ regions: [previous], crossRegion: null }));
+    await symlink(targetPath, backupPath);
+    await assert.rejects(rollbackRegion({ registryPath, backupPath, regionId: 'region-a', routeCoordinates: '13,43;13.5,43.5', fetchImpl: healthyFetch }), /not a symbolic link/);
+    assert.equal(JSON.parse(await readFile(registryPath, 'utf8')).regions[0].baseUrl, current.baseUrl);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('rejects a structurally incomplete rollback snapshot', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'smg-rollback-invalid-'));
+  const registryPath = join(dir, 'regions.json');
+  const backupPath = join(dir, 'regions.backup.json');
+  try {
+    await writeFile(registryPath, JSON.stringify({ regions: [current], crossRegion: null }));
+    await writeFile(backupPath, JSON.stringify({ regions: [{ ...previous, coverageStatus: 'unverified' }] }));
+    await assert.rejects(rollbackRegion({ registryPath, backupPath, regionId: 'region-a', routeCoordinates: '13,43;13.5,43.5', fetchImpl: healthyFetch }), /strict registry validation/);
+    assert.equal(JSON.parse(await readFile(registryPath, 'utf8')).regions[0].baseUrl, current.baseUrl);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
