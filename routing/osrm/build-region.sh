@@ -18,6 +18,11 @@ if [[ ! "$OSM_REGION_PATH" =~ ^[a-zA-Z0-9_/-]+$ || "$OSM_REGION_PATH" == /* || "
 fi
 if [[ ! "$OSM_DATASET_NAME" =~ ^[a-zA-Z0-9_-]+$ ]]; then echo "Invalid OSM_DATASET_NAME." >&2; exit 2; fi
 
+# Validate route coordinates before acquiring locks, reserving host capacity or downloading data.
+if [[ -n "${OSRM_TEST_COORDINATES:-}" ]]; then
+  node "$ROOT/validate-route-coordinates.mjs" "$OSRM_TEST_COORDINATES"
+fi
+
 # Queue all graph builds host-wide, then take the dataset lock used by
 # retention/deployment. The queue slot is held until this entire build exits.
 source "$ROOT/build-queue.sh"
@@ -33,9 +38,6 @@ RUNTIME_LOCK_DIR="${OSRM_RUNTIME_LOCK_DIR:-/run/lock}"
 mkdir -p "$RUNTIME_LOCK_DIR"
 exec 8>"$RUNTIME_LOCK_DIR/sanmarynago-osrm-runtime-allocation.lock"
 flock -x 8
-if [[ -n "${OSRM_TEST_COORDINATES:-}" && ! "$OSRM_TEST_COORDINATES" =~ ^-?[0-9]+([.][0-9]+)?,-?[0-9]+([.][0-9]+)?\;-?[0-9]+([.][0-9]+)?,-?[0-9]+([.][0-9]+)?$ ]]; then
-  echo "OSRM_TEST_COORDINATES must be 'originLon,originLat;destinationLon,destinationLat'." >&2; exit 2
-fi
 
 VERSION="${OSM_DATA_VERSION:-$(date -u +%Y%m%dT%H%M%SZ)}"
 if [[ ! "$VERSION" =~ ^[A-Za-z0-9._-]+$ ]]; then echo "Invalid OSM_DATA_VERSION." >&2; exit 2; fi
