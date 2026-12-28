@@ -1,6 +1,7 @@
 FROM node:22-alpine
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080
 WORKDIR /app
+RUN mkdir -p /app/config && chown node:node /app/config
 COPY server.mjs ./server.mjs
 COPY regions.example.json ./regions.json
 USER node
