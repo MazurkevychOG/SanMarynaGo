@@ -52,6 +52,7 @@ Use a distinct ID while old and new backend instances coexist. Keep old graph fi
 - GET /ready — probes all enabled OSRM backends via /nearest; HTTP 200 only when every enabled backend passes, otherwise HTTP 503.
 - GET /v1/regions — enabled region IDs/bounds and cross-region availability.
 - GET /route/v1/driving/{lon,lat;lon,lat} — OSRM-compatible driving route proxy.
+- GET /internal/metrics — Prometheus text metrics; available only when ROUTING_METRICS_TOKEN is configured and a matching Bearer token is supplied.
 
 The gateway never stitches separate route results. A route must be covered by one connected graph.
 
@@ -63,6 +64,22 @@ The gateway never stitches separate route results. A route must be covered by on
 - HOST / PORT — bind address/port.
 
 The gateway uses Node's built-in HTTP/fetch APIs and has no third-party runtime dependencies. The in-memory rate limiter is not distributed protection; keep infrastructure-level limits at the proxy/firewall.
+
+## Operational observability
+
+Every completed HTTP request emits one JSON log record to stdout (Docker captures it). Records include a generated request ID, method, route category, status, duration, selected backend and route outcome. Full URLs and route coordinates are deliberately excluded because they can reveal users' movements. The response includes the matching X-Request-Id header so support reports can be correlated without collecting location history.
+
+The in-memory /internal/metrics endpoint exports low-cardinality Prometheus counters for HTTP status, route outcomes per backend, and aggregate route latency. It is disabled (404) unless a strong ROUTING_METRICS_TOKEN is configured. Set the token in the host's private Compose .env file (never commit it), recreate the gateway, then scrape the endpoint with an Authorization Bearer header. Do not publish this internal endpoint through Caddy or expose the token to browser clients. Metrics reset when the gateway container restarts; durable history belongs in the host's log/metrics collector.
+
+Useful host commands:
+
+~~~bash
+docker compose logs --since=1h routing-gateway
+docker compose logs --since=1h routing-gateway | grep '"route":"route"'
+curl -H "Authorization: Bearer $ROUTING_METRICS_TOKEN" http://127.0.0.1:8080/internal/metrics
+~~~
+
+The systemd OSRM monitor separately records regional health transitions, recovery actions and optional administrator webhook notifications. Together these sources distinguish client routing errors, upstream failures, regional outages and recovery. No user coordinates are written to gateway request logs.
 
 ## Current status
 
