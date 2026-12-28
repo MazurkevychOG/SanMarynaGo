@@ -86,3 +86,34 @@ test('add mode refuses duplicate IDs without modifying registry', async () => {
     assert.deepEqual(JSON.parse(await readFile(registryPath, 'utf8')), initial);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test('serializes concurrent promotions for the same registry', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'smg-promote-lock-'));
+  const registryPath = join(dir, 'regions.json');
+  let releaseNearest;
+  const nearestGate = new Promise(resolve => { releaseNearest = resolve; });
+  let nearestStarted;
+  const started = new Promise(resolve => { nearestStarted = resolve; });
+  const slowFetch = async url => {
+    if (new URL(url).pathname.startsWith('/nearest/')) {
+      nearestStarted();
+      await nearestGate;
+      return new Response(JSON.stringify({ code: 'Ok', waypoints: [{}] }));
+    }
+    return new Response(JSON.stringify({ code: 'Ok', routes: [{ distance: 100, duration: 10, legs: [{ steps: [{}] }] }] }));
+  };
+  try {
+    await writeFile(registryPath, JSON.stringify({ regions: [oldRegion], crossRegion: null }));
+    const first = promoteRegion({ registryPath, candidate, routeCoordinates: '13,43;13.5,43.5', fetchImpl: slowFetch });
+    await started;
+    await assert.rejects(promoteRegion({
+      registryPath, candidate, routeCoordinates: '13,43;13.5,43.5', fetchImpl: fakeFetch
+    }), /Another registry promotion\/rollback is active/);
+    releaseNearest();
+    await first;
+    assert.equal(JSON.parse(await readFile(registryPath, 'utf8')).regions[0].baseUrl, candidate.baseUrl);
+  } finally {
+    releaseNearest?.();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
