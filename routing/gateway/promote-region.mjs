@@ -15,7 +15,7 @@ function parseCoordinates(value) {
   return points;
 }
 
-export async function promoteRegion({ registryPath, candidate, routeCoordinates, mode = 'replace', fetchImpl = fetch, renameImpl = rename }) {
+export async function promoteRegion({ registryPath, candidate, routeCoordinates, mode = 'replace', target = 'region', fetchImpl = fetch, renameImpl = rename }) {
   // Serialize promotions and rollbacks per registry. A stale lock fails closed for manual recovery.
   const lockPath = registryPath + '.lock';
   let lockHandle;
@@ -37,14 +37,20 @@ export async function promoteRegion({ registryPath, candidate, routeCoordinates,
   try {
     const coordinates = Array.isArray(routeCoordinates) ? routeCoordinates : parseCoordinates(routeCoordinates);
     const current = JSON.parse(await readFile(registryPath, 'utf8'));
-    if (!candidate || typeof candidate.id !== 'string') throw new Error('Candidate backend must include a region id.');
+    if (!candidate || typeof candidate.id !== 'string') throw new Error('Candidate backend must include a backend id.');
     if (!['add', 'replace'].includes(mode)) throw new Error('Mode must be add or replace.');
-    const index = current.regions.findIndex(region => region.id === candidate.id);
-    if (mode === 'add' && index >= 0) throw new Error('Region id already exists; use replace mode to update it.');
-    if (mode === 'replace' && index < 0) throw new Error('Region id does not exist; use add mode to register a new region.');
+    if (!['region', 'crossRegion'].includes(target)) throw new Error('Target must be region or crossRegion.');
+    const index = target === 'region' ? current.regions.findIndex(region => region.id === candidate.id) : (current.crossRegion?.id === candidate.id ? 0 : -1);
+    if (target === 'region' && mode === 'add' && index >= 0) throw new Error('Region id already exists; use replace mode to update it.');
+    if (target === 'region' && mode === 'replace' && index < 0) throw new Error('Region id does not exist; use add mode to register a new region.');
+    if (target === 'crossRegion' && mode === 'add' && current.crossRegion) throw new Error('A cross-region backend already exists; use replace mode to update it.');
+    if (target === 'crossRegion' && mode === 'replace' && !current.crossRegion) throw new Error('No cross-region backend exists; use add mode to register one.');
     const next = { ...current, regions: [...current.regions] };
     const replacement = { ...candidate, enabled: true };
-    const validation = validateRegistry({ ...next, regions: next.regions.map((region, i) => i === index ? replacement : region) }, { strict: true });
+    const proposed = target === 'region'
+      ? { ...next, regions: mode === 'add' ? [...next.regions, replacement] : next.regions.map((region, i) => i === index ? replacement : region) }
+      : { ...next, crossRegion: replacement };
+    const validation = validateRegistry(proposed, { strict: true });
     if (validation.errors.length) throw new Error('Candidate registry validation failed: ' + validation.errors.join(' '));
   
     const nearest = await probeRoutingBackend(replacement, fetchImpl, 5000);
@@ -79,8 +85,10 @@ export async function promoteRegion({ registryPath, candidate, routeCoordinates,
       checkedAt: new Date().toISOString(),
       coordinate: coordinates[0]
     };
-    if (mode === 'add') next.regions.push(replacement);
-    else next.regions[index] = replacement;
+    if (target === 'region') {
+      if (mode === 'add') next.regions.push(replacement);
+      else next.regions[index] = replacement;
+    } else next.crossRegion = replacement;
     const finalValidation = validateRegistry(next, { strict: true });
     if (finalValidation.errors.length) throw new Error('Final registry validation failed: ' + finalValidation.errors.join(' '));
   
@@ -117,11 +125,15 @@ export async function promoteRegion({ registryPath, candidate, routeCoordinates,
       await import('node:fs/promises').then(fs => fs.rm(tempPath, { force: true }));
       throw error;
     }
-    return { id: replacement.id, backupPath, switchedAt: new Date().toISOString() };
+    return { id: replacement.id, target, backupPath, switchedAt: new Date().toISOString() };
   } finally {
     await lockHandle.close().catch(() => {});
     await unlink(lockPath).catch(() => {});
   }
+}
+
+export async function promoteCrossRegion(options) {
+  return promoteRegion({ ...options, target: 'crossRegion' });
 }
 
 async function main() {
