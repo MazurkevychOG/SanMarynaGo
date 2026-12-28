@@ -167,3 +167,18 @@ test('keeps the old registry and a usable backup when atomic switch fails', asyn
     assert.equal(files.includes('regions.json.lock'), false);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test('promotion refuses to start while crash recovery owns the registry', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'smg-promote-recovery-lock-'));
+  const registryPath = join(dir, 'regions.json');
+  try {
+    await writeFile(registryPath, JSON.stringify({ regions: [oldRegion], crossRegion: null }));
+    await writeFile(registryPath + '.recovery.lock', JSON.stringify({ pid: process.pid }));
+    await assert.rejects(promoteRegion({
+      registryPath, candidate, routeCoordinates: '13,43;13.5,43.5', fetchImpl: fakeFetch
+    }), /Registry recovery is active/);
+    assert.deepEqual(JSON.parse(await readFile(registryPath, 'utf8')).regions[0], oldRegion);
+    assert.ok((await readdir(dir)).includes('regions.json.recovery.lock'));
+    assert.ok(!(await readdir(dir)).includes('regions.json.lock'));
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
