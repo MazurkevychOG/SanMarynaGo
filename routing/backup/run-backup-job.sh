@@ -4,8 +4,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 STATE_DIR="${ROUTING_BACKUP_STATE_DIR:-/var/lib/sanmarynago-routing-backup}"
 JOB="${1:-}"
 case "$JOB" in
-  backup) SCRIPT="${ROUTING_BACKUP_SCRIPT_OVERRIDE:-$SCRIPT_DIR/backup-routing.sh}"; STATUS_FILE="$STATE_DIR.backup-status"; SUCCESS_EVENT=backup_succeeded; FAILURE_EVENT=backup_failed ;;
-  verify) SCRIPT="${ROUTING_BACKUP_SCRIPT_OVERRIDE:-$SCRIPT_DIR/verify-routing-backup.sh}"; STATUS_FILE="$STATE_DIR.verify-status"; SUCCESS_EVENT=restore_verification_succeeded; FAILURE_EVENT=restore_verification_failed ;;
+  backup) SCRIPT="${ROUTING_BACKUP_SCRIPT_OVERRIDE:-$SCRIPT_DIR/backup-routing.sh}"; STATUS_FILE="$STATE_DIR/backup-status"; SUCCESS_EVENT=backup_succeeded; FAILURE_EVENT=backup_failed ;;
+  verify) SCRIPT="${ROUTING_BACKUP_SCRIPT_OVERRIDE:-$SCRIPT_DIR/verify-routing-backup.sh}"; STATUS_FILE="$STATE_DIR/verify-status"; SUCCESS_EVENT=restore_verification_succeeded; FAILURE_EVENT=restore_verification_failed ;;
   *) echo "Usage: $0 backup|verify" >&2; exit 2 ;;
 esac
 mkdir -p "$STATE_DIR"
