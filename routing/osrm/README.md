@@ -31,10 +31,10 @@ The Compose service accepts a path relative to data/ without the .osrm suffix:
 
 ~~~bash
 OSRM_GRAPH_NAME='versions/albania/20261228T120000Z/albania-20261228T120000Z' \
-OSRM_PORT=5001 docker compose up -d
+OSRM_PORT=5001 docker compose -p region-candidate up -d
 ~~~
 
-The service remains bound to loopback by default. Use a distinct deployment/project and port for a candidate graph; do not stop the active router until the candidate has passed its health and route tests.
+The service remains bound to loopback by default. Use a distinct Compose project name and port for a candidate graph; the Compose file supports parallel instances. Do not stop the active router until the candidate has passed its health and route tests.
 
 ## Health and route tests
 
