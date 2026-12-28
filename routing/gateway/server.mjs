@@ -78,7 +78,25 @@ function createRateLimiter({ windowMs = 60_000, max = 60 } = {}) {
   };
 }
 
-export function createGatewayServer({ registry, allowedOrigins = [], rateLimit = 60, requestTimeoutMs = 12_000 } = {}) {
+export async function probeRoutingBackend(backend, fetchImpl = fetch, timeoutMs = 4000) {
+  if (!Array.isArray(backend.healthCheckCoordinate) || backend.healthCheckCoordinate.length !== 2) {
+    return { id: backend.id, status: 'skipped', reason: 'healthCheckCoordinate is not configured' };
+  }
+  const [lon, lat] = backend.healthCheckCoordinate;
+  const url = new URL('/nearest/v1/driving/' + lon + ',' + lat + '?number=1', backend.baseUrl);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetchImpl(url, { headers: { Accept: 'application/json' }, signal: controller.signal });
+    if (!response.ok) return { id: backend.id, status: 'failed', reason: 'HTTP ' + response.status };
+    const payload = await response.json();
+    if (payload.code !== 'Ok' || !Array.isArray(payload.waypoints) || payload.waypoints.length < 1) return { id: backend.id, status: 'failed', reason: 'Invalid OSRM nearest response' };
+    return { id: backend.id, status: 'passed', checkedAt: new Date().toISOString() };
+  } catch {
+    return { id: backend.id, status: 'failed', reason: controller.signal.aborted ? 'timeout' : 'connection or response error' };
+  } finally { clearTimeout(timer); }
+}
+export function createGatewayServer({ registry, allowedOrigins = [], rateLimit = 60, requestTimeoutMs = 12_000, fetchImpl = fetch } = {}) {
   if (!registry || !Array.isArray(registry.regions)) throw new Error('A routing region registry is required.');
   const allow = new Set(allowedOrigins);
   const limit = createRateLimiter({ max: rateLimit });
@@ -100,6 +118,13 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
 
     const url = new URL(req.url, 'http://gateway.local');
     if (url.pathname === '/health') { json(res, 200, { status: 'ok' }); return; }
+    if (url.pathname === '/ready') {
+      const backends = [...registry.regions.filter(region => region.enabled !== false), ...(registry.crossRegion && registry.crossRegion.enabled !== false ? [registry.crossRegion] : [])];
+      const results = await Promise.all(backends.map(backend => probeRoutingBackend(backend, fetchImpl, 4000)));
+      const ready = results.length > 0 && results.every(result => result.status === 'passed');
+      json(res, ready ? 200 : 503, { status: ready ? 'ready' : 'not_ready', backends: results });
+      return;
+    }
     if (url.pathname === '/v1/regions') {
       json(res, 200, { regions: registry.regions.filter(region => region.enabled !== false).map(({ id, bounds }) => ({ id, bounds })), crossRegionAvailable: Boolean(registry.crossRegion && registry.crossRegion.enabled !== false) });
       return;
@@ -122,7 +147,7 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), requestTimeoutMs);
     try {
-      const upstream = await fetch(upstreamUrl, { headers: { Accept: 'application/json' }, signal: controller.signal });
+      const upstream = await fetchImpl(upstreamUrl, { headers: { Accept: 'application/json' }, signal: controller.signal });
       const body = await upstream.text();
       if (body.length > 5_000_000) { json(res, 502, { code: 'UpstreamResponseTooLarge', message: 'The routing provider returned an oversized response.' }); return; }
       res.writeHead(upstream.status, {
