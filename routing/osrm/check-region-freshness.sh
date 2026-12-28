@@ -34,11 +34,11 @@ for backend in "${BACKENDS[@]}"; do
     if [[ -d "$dataset_dir" && ! -L "$dataset_dir" ]]; then
       while IFS= read -r candidate; do
         [[ ! -L "$candidate" ]] || continue
-        if jq -e --arg graph "$graph_version" '.graphVersion == $graph' "$candidate" >/dev/null 2>&1; then manifest="$candidate"; break; fi
+        if jq -e --arg graph "$graph_version" --arg timestamp "$timestamp" '.graphVersion == $graph and .coverageStatus == "validated" and .osmDataTimestamp == $timestamp' "$candidate" >/dev/null 2>&1; then manifest="$candidate"; break; fi
       done < <(find "$dataset_dir" -mindepth 2 -maxdepth 2 -type f -name manifest.json -print 2>/dev/null)
     fi
     if [[ -z "$manifest" ]]; then
-      status="missing-manifest"; detail="Active graph manifest not found"; OVERALL=2
+      status="missing-manifest"; detail="Validated active graph manifest or matching source timestamp not found"; OVERALL=2
     elif [[ -z "$timestamp" || "$timestamp" == "null" ]]; then
       status="unknown"; detail="OSM source timestamp is missing"; OVERALL=2
     else
