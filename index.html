@@ -9016,7 +9016,11 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     }
     // Keep an open Navigation tab in sync with the app theme on this same device.
     window.addEventListener('storage', function (e) {
-        if (e.key === 'theme' && (e.newValue === 'dark' || e.newValue === 'light')) applyTheme(e.newValue);
+        if (e.key === 'theme' && (e.newValue === 'dark' || e.newValue === 'light')) {
+            // Navigation changes the shared device theme; persist it through the same user-settings path.
+            if ((curRec().settings || {}).theme !== e.newValue) setTheme(e.newValue);
+            else applyTheme(e.newValue);
+        }
     });
     function setTheme(t) {                                  // вибір користувача: застосувати, запам'ятати на пристрої та в його налаштуваннях
         const previousTheme = (curRec().settings || {}).theme || '';
