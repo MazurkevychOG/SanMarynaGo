@@ -49,7 +49,7 @@ button,select{background:var(--button);color:var(--text);border:1px solid var(--
 <body>
 <div id="map" aria-label="Navigation map"></div>
 <div class="top"><section class="panel">
-<div class="brand"><span>SanMarynaGO <small> / Navigation</small></span><div style="display:flex;align-items:center;gap:8px"><small>ALBANIA</small><button id="themeToggle" type="button" aria-label="Switch to light theme" title="Switch theme">☀</button></div></div>
+<div class="brand"><span>SanMarynaGO <small> / Navigation</small></span><div style="display:flex;align-items:center;gap:8px"><small>GLOBAL</small><button id="themeToggle" type="button" aria-label="Switch to light theme" title="Switch theme">☀</button></div></div>
 <div class="searchrow"><input id="search" type="search" placeholder="Search place or address…" autocomplete="off"><button id="clear" aria-label="Clear search">×</button></div>
 <div id="results" class="results"></div>
 <div id="catalogResults" class="results"></div>
@@ -83,7 +83,7 @@ button,select{background:var(--button);color:var(--text);border:1px solid var(--
  let themeChannel=null;
  try{if('BroadcastChannel'in window){themeChannel=new BroadcastChannel('sanmarynago-theme');themeChannel.onmessage=e=>{if(e.data&&['dark','light'].includes(e.data.theme))applyTheme(e.data.theme,false);};}}catch(e){}
  window.addEventListener('storage',e=>{if(e.key==='theme')applyTheme(e.newValue==='light'?'light':'dark',false);});
- const map=new maplibregl.Map({container:'map',style:{version:8,sources:{osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}},layers:[{id:'osm',type:'raster',source:'osm'}]},center:[19.8,41.2],zoom:7.2, maxBounds:[[18.2,39.4],[21.2,42.8]]});
+ const map=new maplibregl.Map({container:'map',style:{version:8,sources:{osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}},layers:[{id:'osm',type:'raster',source:'osm'}]},center:[0,20],zoom:1.6});
  map.addControl(new maplibregl.NavigationControl({showCompass:true}),'bottom-right');
  let roadEnrichmentController=null,roadEnrichmentRequestId=0;const roadEnrichmentCache=new Map();
  let current=null,destination=null,gpsMarker=null,destMarker=null,watchId=null,searchTimer=null,lastSearch=0,searchController=null,searchRequestId=0,places=[],activeRoute=null,routeCandidates=[],selectedRouteIndex=0,routeProvider='primary',navSteps=[],navStepProgress=[],stepIndex=0,navigating=false,voiceEnabled=true,lastReroute=0,lastSpokenStep=-1,lastSpokenStage=0,currentSpeed=0,lastCameraUpdate=0,cameraFollow=true,smoothedHeading=null,currentHeading=null,routeRequestId=0,routeRequestController=null,lastMatchedAlong=0,currentAccuracy=30,offRouteSamples=0,lastGuidanceGpsPoint=null,lastGuidanceGpsTime=0;
@@ -101,7 +101,7 @@ button,select{background:var(--button);color:var(--text);border:1px solid var(--
       const p=r.payload, coords=String(p.coords||'').split(',');
       const lat=Number(p.lat!=null?p.lat:coords[0]), lng=Number(p.lng!=null?p.lng:coords[1]);
       return {id:String(r.id),name:String(p.name||r.id),lat:lat,lng:lng,near:String(p.near||''),types:Array.isArray(p.types)?p.types:[],source:r.source||'catalog'};
-     }).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.lat>=39.4&&p.lat<=42.8&&p.lng>=18.2&&p.lng<=21.2);
+     }).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.lat>=-90&&p.lat<=90&&p.lng>=-180&&p.lng<=180);
      loadedFrom='Supabase';
     }
    }
@@ -126,19 +126,21 @@ button,select{background:var(--button);color:var(--text);border:1px solid var(--
   box.style.display=hits.length?'block':'none';
  }
  function setDestination(lng,lat,label){offRouteSamples=0;cameraFollow=false;$('locate').classList.remove('active');$('overview').style.display='none';routeRequestId++;if(routeRequestController){routeRequestController.abort();routeRequestController=null;}activeRoute=null;routeCandidates=[];selectedRouteIndex=0;$('routechoices').replaceChildren();$('routechoices').style.display='none';navSteps=[];navStepProgress=[];navigating=false;document.body.classList.remove('nav-active');$('guidance').style.display='none';map.getSource(routeSource)?.setData({type:'FeatureCollection',features:[]});if(destMarker)destMarker.remove();destination=[lng,lat];const el=document.createElement('div');el.style.cssText='width:18px;height:18px;border-radius:50% 50% 50% 0;background:#e05252;border:3px solid white;transform:rotate(-45deg);box-shadow:0 1px 8px #0009';destMarker=new maplibregl.Marker({element:el}).setLngLat(destination).addTo(map);$('route').disabled=false;info.textContent='Destination: '+label;map.flyTo({center:destination,zoom:14});}
- const GEOCODING_CONFIG={provider:'nominatim-compatible',baseUrl:(window.SANMARYNA_GEOCODING_URL||'https://nominatim.openstreetmap.org').replace(/\/$/,'')};
+ const GEOCODING_CONFIG={provider:'nominatim-compatible',baseUrl:(window.SANMARYNA_GEOCODING_URL||'https://nominatim.openstreetmap.org').replace(/\/$/,''),countryCodes:String(window.SANMARYNA_GEOCODING_COUNTRY_CODES||'').trim().toLowerCase(),viewbox:window.SANMARYNA_GEOCODING_VIEWBOX||null,bounded:window.SANMARYNA_GEOCODING_BOUNDED===true};
  function normalizeGeocoderResults(items){
   if(!Array.isArray(items))return [];
   return items.map(item=>{
-   const lat=Number(item&&item.lat),lon=Number(item&&item.lon),label=String(item&& (item.display_name||item.name)||'').trim();
-   if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<39.4||lat>42.8||lon<18.2||lon>21.2||!label)return null;
+   const lat=Number(item&&item.lat),lon=Number(item&&item.lon),label=String(item&&(item.display_name||item.name)||'').trim();
+   if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat< -90||lat>90||lon< -180||lon>180||!label)return null;
    return {lat:lat,lon:lon,display_name:label};
   }).filter(Boolean).slice(0,6);
  }
  async function searchGeocoder(query,signal){
   if(GEOCODING_CONFIG.provider!=='nominatim-compatible')throw Error('The selected geocoding provider is not configured.');
   const url=new URL(GEOCODING_CONFIG.baseUrl+'/search');
-  url.searchParams.set('format','jsonv2');url.searchParams.set('countrycodes','al');url.searchParams.set('limit','6');url.searchParams.set('addressdetails','0');url.searchParams.set('viewbox','18.2,42.8,21.2,39.4');url.searchParams.set('bounded','1');url.searchParams.set('q',query);
+  url.searchParams.set('format','jsonv2');url.searchParams.set('limit','6');url.searchParams.set('addressdetails','0');url.searchParams.set('q',query);
+  if(GEOCODING_CONFIG.countryCodes)url.searchParams.set('countrycodes',GEOCODING_CONFIG.countryCodes);
+  if(GEOCODING_CONFIG.viewbox){url.searchParams.set('viewbox',GEOCODING_CONFIG.viewbox);if(GEOCODING_CONFIG.bounded)url.searchParams.set('bounded','1');}
   const response=await fetch(url.toString(),{headers:{'Accept':'application/json','Accept-Language':'en'},signal:signal});
   if(!response.ok)throw Error('Search service returned HTTP '+response.status);
   return normalizeGeocoderResults(await response.json());
@@ -146,7 +148,7 @@ button,select{background:var(--button);color:var(--text);border:1px solid var(--
  function showResults(items){
   const box=$('results');box.replaceChildren();
   items.forEach(item=>{const b=document.createElement('button');b.className='result';b.textContent=item.display_name;b.onclick=()=>{setDestination(item.lon,item.lat,item.display_name);box.style.display='none';$('catalogResults').style.display='none';$('search').value=item.display_name;if(searchController){searchController.abort();searchController=null;}};box.append(b);});
-  if(!items.length){const empty=document.createElement('div');empty.className='result';empty.textContent='No address results found in Albania.';box.append(empty);}
+  if(!items.length){const empty=document.createElement('div');empty.className='result';empty.textContent='No address results found.';box.append(empty);}
   box.style.display='block';
  }
  $('search').addEventListener('input',()=>{
