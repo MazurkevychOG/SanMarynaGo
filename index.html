@@ -5004,7 +5004,20 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     }
 
     // Visitor audio playback inside the place card. Reads only published points/assets.
-    const _cvAudioState = { placeId: null, points: [], assets: [], language: 'uk', audio: null, currentUrl: null };
+    const _cvAudioLanguageKey = 'sanmaryna-audio-language';
+    let _cvAudioPreferredLanguage = (() => { try { return localStorage.getItem(_cvAudioLanguageKey) || 'uk'; } catch (e) { return 'uk'; } })();
+    function cvResolveAudioLanguage(available) {
+        const langs = [...new Set((available || []).filter(Boolean))];
+        if (langs.includes(_cvAudioPreferredLanguage)) return _cvAudioPreferredLanguage;
+        if (langs.includes('en')) return 'en';
+        if (langs.includes('uk')) return 'uk';
+        return langs[0] || 'uk';
+    }
+    function cvSetPreferredAudioLanguage(language) {
+        _cvAudioPreferredLanguage = String(language || 'uk');
+        try { localStorage.setItem(_cvAudioLanguageKey, _cvAudioPreferredLanguage); } catch (e) {}
+    }
+    const _cvAudioState = { placeId: null, points: [], assets: [], language: _cvAudioPreferredLanguage, audio: null, currentUrl: null };
     async function cvRenderAudioSection(pid) {
         const mount = document.getElementById('cvAudioMount');
         if (!mount) return;
@@ -5070,7 +5083,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         _cvAudioState.assets = assets;
         if (!assets.length) { mount.textContent = 'No audio recordings have been published for these points yet.'; return; }
         const langs = [...new Set(assets.map(x => x.language))];
-        if (!langs.includes(_cvAudioState.language)) _cvAudioState.language = langs.includes('uk') ? 'uk' : langs[0];
+        _cvAudioState.language = cvResolveAudioLanguage(langs);
         const langLabel = x => ({uk:'Українська',en:'English',sq:'Shqip'}[x] || x);
         mount.innerHTML = '<details class="cv-audio-section" open><summary>🎧 Audio points (' + points.length + ')' + (loadedFromOffline ? ' · Offline' : '') + '</summary>' +
             '<div class="cv-audio-tools"><label>Language <select id="cvAudioLanguage" class="cv-in">' +
@@ -5088,7 +5101,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
                     '<div class="cv-audio-player" hidden><div class="cv-audio-now"></div><audio controls preload="none" playsinline></audio></div></div>';
             }).join('') + '</div></details>';
         const select = mount.querySelector('#cvAudioLanguage');
-        if (select) select.onchange = () => { _cvAudioState.language = select.value; cvRenderAudioSection(pid); };
+        if (select) select.onchange = () => { cvSetPreferredAudioLanguage(select.value); _cvAudioState.language = select.value; cvRenderAudioSection(pid); };
         mount.querySelectorAll('[data-audio-id]').forEach(btn => {
             btn.dataset.playLabel = btn.textContent.trim();
             btn.onclick = () => {
@@ -10222,6 +10235,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
  const setButton=(on,disabled=false)=>buttons().forEach(b=>{b.setAttribute('aria-pressed',String(on));b.title=on?'Stop automatic audio guide':'Start automatic audio guide';b.setAttribute('aria-label',b.title);b.disabled=disabled;b.style.setProperty('background-color',on?'#16a34a':'#3a414d','important');b.style.setProperty('color','#fff','important');b.style.setProperty('box-shadow',on?'inset 0 2px 4px rgba(0,0,0,.28)':'0 1px 3px rgba(0,0,0,.18)','important');});
  const notify=msg=>{if(typeof window.toast==='function')window.toast(msg);else console.info('[Audio guide]',msg);};
  const dist=(a,b,c,d)=>{const r=x=>x*Math.PI/180,R=6371000,dl=r(c-a),dn=r(d-b),q=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2;return 2*R*Math.atan2(Math.sqrt(q),Math.sqrt(1-q));};
+ const AUDIO_LANGUAGE_KEY='sanmaryna-audio-language';
+ function preferredAudioLanguage(){try{return localStorage.getItem(AUDIO_LANGUAGE_KEY)||'uk';}catch(e){return 'uk';}}
+ function chooseAudioAsset(candidates){
+  const preferred=preferredAudioLanguage();
+  return candidates.find(a=>a.language===preferred)||candidates.find(a=>a.language==='en')||candidates.find(a=>a.language==='uk')||candidates[0]||null;
+ }
  async function loadOfflineData(){
    const packages=await new Promise((resolve,reject)=>{
     const request=indexedDB.open('sanmaryna-audio-offline-v1',1);
@@ -10301,7 +10320,7 @@ function processQueue(){
    const radius=Math.max(10,Number(p.trigger_radius_m)||30);
    if(dist(latitude,longitude,Number(p.latitude),Number(p.longitude))>radius)continue;
    const candidates=assets.filter(a=>String(a.point_id)===id);
-   const asset=candidates.find(a=>a.language==='uk')||candidates.find(a=>a.language==='en')||candidates[0];
+   const asset=chooseAudioAsset(candidates);
    if(!asset)continue;
    queue.push({point:p,asset});queued.add(id);reachedNewPoint=true;notify('Reached audio point: '+p.name);
   }
