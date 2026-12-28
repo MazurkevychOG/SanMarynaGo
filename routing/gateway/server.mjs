@@ -199,7 +199,7 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
   const healthTimer = setInterval(() => { refreshBackendHealth().catch(error => process.stderr.write('Backend health refresh failed: ' + error.message + '\\n')); }, Math.max(1000, healthCheckIntervalMs));
   healthTimer.unref?.();
 
-  return http.createServer(async (req, res) => {
+  const server = http.createServer(async (req, res) => {
     const requestId = randomUUID();
     const startedAt = Date.now();
     const requestUrl = new URL(req.url, 'http://gateway.local');
