@@ -149,3 +149,52 @@ test('rate limits public coverage diagnostics by client IP', async t => {
   assert.equal(second.status, 429);
   assert.equal((await second.json()).code, 'RateLimited');
 });
+
+
+test('fails over to a covering cross-region backend on regional transport failure', async t => {
+  let calls = 0;
+  const server = createGatewayServer({
+    registry: {
+      regions: [{ id: 'region-a', baseUrl: 'https://regional.example', bounds: [0, 0, 10, 10] }],
+      crossRegion: { id: 'global-graph', baseUrl: 'https://global.example', bounds: [-10, -10, 20, 20] }
+    },
+    fetchImpl: async url => {
+      calls += 1;
+      if (String(url).startsWith('https://regional.example/')) throw new Error('regional backend offline');
+      return new Response(JSON.stringify({ code: 'Ok', routes: [{ distance: 1000, duration: 120 }] }), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const response = await fetch('http://127.0.0.1:' + server.address().port + '/route/v1/driving/1,1;2,2');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-routing-backend'), 'global-graph');
+  assert.equal(response.headers.get('x-routing-selection'), 'cross-region');
+  assert.equal((await response.json()).code, 'Ok');
+  assert.equal(calls, 2);
+});
+
+test('does not fail over when regional OSRM returns an application-level no-route result', async t => {
+  let calls = 0;
+  const server = createGatewayServer({
+    registry: {
+      regions: [{ id: 'region-a', baseUrl: 'https://regional.example', bounds: [0, 0, 10, 10] }],
+      crossRegion: { id: 'global-graph', baseUrl: 'https://global.example', bounds: [-10, -10, 20, 20] }
+    },
+    fetchImpl: async () => {
+      calls += 1;
+      return new Response(JSON.stringify({ code: 'NoRoute', message: 'No route found' }), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const response = await fetch('http://127.0.0.1:' + server.address().port + '/route/v1/driving/1,1;2,2');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-routing-backend'), 'region-a');
+  assert.equal((await response.json()).code, 'NoRoute');
+  assert.equal(calls, 1);
+});
