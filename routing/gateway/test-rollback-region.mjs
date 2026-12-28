@@ -88,3 +88,42 @@ test('rejects a structurally incomplete rollback snapshot', async () => {
     assert.equal(JSON.parse(await readFile(registryPath, 'utf8')).regions[0].baseUrl, current.baseUrl);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test('rolls back cross-region backend after live health and route checks', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'smg-rollback-cross-'));
+  const registryPath = join(dir, 'regions.json');
+  const backupPath = join(dir, 'regions.backup.json');
+  const oldCross = { ...previous, id: 'global-cross', baseUrl: 'https://old-cross.example.net', graphVersion: 'cross-old' };
+  const currentCross = { ...oldCross, baseUrl: 'https://new-cross.example.net', graphVersion: 'cross-new' };
+  try {
+    await writeFile(registryPath, JSON.stringify({ regions: [current], crossRegion: currentCross }));
+    await writeFile(backupPath, JSON.stringify({ regions: [previous], crossRegion: oldCross }));
+    const result = await rollbackRegion({ registryPath, backupPath, regionId: 'global-cross', routeCoordinates: '13,43;13.5,43.5', target: 'crossRegion', fetchImpl: healthyFetch });
+    const saved = JSON.parse(await readFile(registryPath, 'utf8'));
+    assert.equal(saved.crossRegion.baseUrl, oldCross.baseUrl);
+    assert.equal(saved.crossRegion.graphVersion, oldCross.graphVersion);
+    assert.equal(saved.regions[0].baseUrl, current.baseUrl);
+    assert.equal(result.target, 'crossRegion');
+    assert.equal(JSON.parse(await readFile(result.backupPath, 'utf8')).crossRegion.baseUrl, currentCross.baseUrl);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('does not roll back cross-region backend when its route test fails', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'smg-rollback-cross-fail-'));
+  const registryPath = join(dir, 'regions.json');
+  const backupPath = join(dir, 'regions.backup.json');
+  const oldCross = { ...previous, id: 'global-cross', baseUrl: 'https://old-cross.example.net' };
+  const currentCross = { ...oldCross, baseUrl: 'https://new-cross.example.net' };
+  try {
+    const initial = { regions: [current], crossRegion: currentCross };
+    await writeFile(registryPath, JSON.stringify(initial));
+    await writeFile(backupPath, JSON.stringify({ regions: [previous], crossRegion: oldCross }));
+    await assert.rejects(rollbackRegion({
+      registryPath, backupPath, regionId: 'global-cross', routeCoordinates: '13,43;13.5,43.5', target: 'crossRegion',
+      fetchImpl: async url => new URL(url).pathname.startsWith('/nearest/')
+        ? new Response(JSON.stringify({ code: 'Ok', waypoints: [{}] }))
+        : new Response(JSON.stringify({ code: 'NoRoute', routes: [] }))
+    }), /valid driving route/);
+    assert.deepEqual(JSON.parse(await readFile(registryPath, 'utf8')), initial);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
