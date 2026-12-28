@@ -216,3 +216,18 @@ test('leaves cross-region registry unchanged when candidate route test fails', a
     assert.deepEqual(JSON.parse(await readFile(registryPath, 'utf8')), initial);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test('registers the first cross-region backend when explicitly using add mode', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'smg-promote-cross-add-'));
+  const registryPath = join(dir, 'regions.json');
+  const cross = { ...oldRegion, id: 'global-cross', baseUrl: 'https://first-cross.example.net' };
+  try {
+    await writeFile(registryPath, JSON.stringify({ regions: [oldRegion], crossRegion: null }));
+    const { promoteCrossRegion } = await import('./promote-region.mjs');
+    const result = await promoteCrossRegion({ registryPath, candidate: cross, routeCoordinates: '13,43;13.5,43.5', mode: 'add', fetchImpl: fakeFetch });
+    const saved = JSON.parse(await readFile(registryPath, 'utf8'));
+    assert.equal(saved.crossRegion.id, 'global-cross');
+    assert.equal(saved.regions.length, 1);
+    assert.equal(result.target, 'crossRegion');
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
