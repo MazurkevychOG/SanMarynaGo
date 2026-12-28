@@ -13,7 +13,7 @@ chmod +x "$TMP/bin/docker"
 for version in v1 v2 v3; do
   mkdir -p "$TMP/data/versions/sample/$version"
   printf '{"graphVersion":"sample-%s"}\n' "$version" > "$TMP/data/versions/sample/$version/manifest.json"
-  : > "$TMP/data/versions/sample/$version/sample-$version.osrm"
+  printf "test-graph\\n" > "$TMP/data/versions/sample/$version/sample-$version.osrm"
   sleep 1
 done
 export PATH="$TMP/bin:$PATH" OSRM_DATA_DIR="$TMP/data"
