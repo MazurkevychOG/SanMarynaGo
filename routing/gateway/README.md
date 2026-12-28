@@ -50,7 +50,7 @@ The same promotion engine supports the optional `crossRegion` backend. Prepare a
 node --input-type=module -e "import { readFile } from 'node:fs/promises'; import { promoteCrossRegion } from './promote-region.mjs'; const candidate = JSON.parse(await readFile('candidate-cross-region.json','utf8')); const result = await promoteCrossRegion({ registryPath: 'config/regions.json', candidate, routeCoordinates: 'originLon,originLat;destinationLon,destinationLat' }); console.log(result);"
 ~~~
 
-This runs the same strict full-registry validation, candidate nearest-point probe, in-bounds route test, timestamped backup and atomic registry switch. It changes only `crossRegion`; regional entries remain unchanged. To restore the cross-region backend from a prior validated snapshot, use:
+This runs the same strict full-registry validation, candidate nearest-point probe, in-bounds route test, timestamped backup and atomic registry switch. It changes only `crossRegion`; regional entries remain unchanged. For the first registration, when `crossRegion` is currently `null`, pass `mode: 'add'` in the options object; for subsequent graph updates use the default `replace` mode. To restore the cross-region backend from a prior validated snapshot, use:
 
 ~~~bash
 node rollback-region.mjs config/regions.json config/regions.json.backup-TIMESTAMP CROSS_REGION_ID 'originLon,originLat;destinationLon,destinationLat' --cross-region
