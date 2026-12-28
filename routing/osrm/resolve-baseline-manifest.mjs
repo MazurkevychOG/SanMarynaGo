@@ -16,11 +16,11 @@ try {
   const registry = JSON.parse(fs.readFileSync(registryPath,'utf8'));
   if (!registry || !Array.isArray(registry.regions)) fail('Active registry has an invalid regions array.');
   const entries = [...registry.regions, ...(registry.crossRegion && typeof registry.crossRegion === 'object' ? [registry.crossRegion] : [])];
-  const matches = entries.filter(entry => entry && entry.id === backendId && entry.enabled !== false);
+  const matches = entries.filter(entry => entry && entry.dataRegionPath === dataRegionPath && entry.enabled !== false);
   if (matches.length === 0) { console.log(JSON.stringify({status:'no-baseline',reason:'backend-not-active'})); process.exit(3); }
   if (matches.length !== 1) fail('Active registry contains an ambiguous backend ID.');
   const entry = matches[0];
-  if (entry.dataRegionPath !== dataRegionPath || !entry.graphVersion || entry.coverageStatus !== 'validated') {
+  if (!entry.graphVersion || entry.coverageStatus !== 'validated') {
     console.log(JSON.stringify({status:'no-baseline',reason:'active-backend-does-not-match-dataset-or-is-not-validated'}));
     process.exit(3);
   }
@@ -46,7 +46,7 @@ try {
     }
   }
   if (found.length !== 1) fail(found.length ? 'More than one matching active graph manifest was found.' : 'Active graph manifest was not found or failed coverage validation.');
-  console.log(JSON.stringify({status:'found',manifestPath:found[0],graphVersion:entry.graphVersion,backendId}));
+  console.log(JSON.stringify({status:'found',manifestPath:found[0],graphVersion:entry.graphVersion,backendId:entry.id,requestedBackendId:backendId}));
 } catch(error) {
   console.error(error.message || String(error));
   process.exit(2);
