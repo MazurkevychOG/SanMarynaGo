@@ -37,5 +37,10 @@ jobs:
           node --check routing/gateway/test-gateway.mjs
       - name: Test multi-region routing gateway
         run: node --test routing/gateway/test-gateway.mjs
+      - name: Validate routing registry
+        run: |
+          node --check routing/gateway/validate-registry.mjs
+          node --test routing/gateway/test-registry.mjs
+          node routing/gateway/validate-registry.mjs routing/gateway/regions.example.json --strict
       - name: Check OSRM shell scripts
         run: bash -n routing/osrm/build-region.sh routing/osrm/build-albania.sh routing/osrm/test-route.sh
