@@ -8,9 +8,9 @@ async function inspectFile(path) {
   try {
     const registry = JSON.parse(await readFile(path, 'utf8'));
     const validation = validateRegistry(registry, { strict: true });
-    const enabledRegions = Array.isArray(registry?.regions)
+    const enabledRegions = (Array.isArray(registry?.regions)
       ? registry.regions.filter(region => region?.enabled !== false).length
-      : 0;
+      : 0) + (registry?.crossRegion && registry.crossRegion.enabled !== false ? 1 : 0);
     return {
       readable: true,
       valid: validation.errors.length === 0,
