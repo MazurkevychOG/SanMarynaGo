@@ -42,4 +42,18 @@ sudo systemctl start sanmarynago-osrm-monitor.service
 sudo journalctl -u sanmarynago-osrm-monitor.service -n 100 --no-pager
 ~~~
 
-A backend must include `healthCheckCoordinate` in the active registry and be deployed by the labelled candidate script. Existing containers deployed before this feature need a controlled redeployment to receive the labels; the monitor will report them as unmatched rather than guessing which container to restart.
+A backend must include `healthCheckCoordinate` in the active registry and be deployed by the labelled candidate script. Existing containers deployed before this feature need a controlled redeployment to receive the labels; the monitor reports them as unmatched rather than guessing which container to restart.
+
+### Optional administrator notifications
+
+The monitor can POST JSON alerts to an administrator-configured webhook when a region becomes unhealthy, recovers, or remains unavailable for the repeat interval (one hour by default). Without a webhook, alert events remain visible in the systemd journal. Configure it without putting credentials in the repository:
+
+~~~bash
+sudo install -d -m 0750 /etc/sanmarynago
+sudo install -o root -g osrm -m 0640 /opt/sanmarynago/routing/osrm/systemd/osrm-monitor.env.example /etc/sanmarynago/osrm-monitor.env
+sudo nano /etc/sanmarynago/osrm-monitor.env
+sudo systemctl start sanmarynago-osrm-monitor.service
+sudo journalctl -u sanmarynago-osrm-monitor.service -n 100 --no-pager
+~~~
+
+Set `OSRM_ALERT_WEBHOOK_URL` to an HTTPS JSON webhook endpoint and, if required, `OSRM_ALERT_WEBHOOK_BEARER_TOKEN` to its bearer token. Keep the environment file private and never commit real credentials. The webhook receives `source`, `region`, `status`, `detail`, `graphVersion` and `timestamp` fields. Repeated one-minute checks do not spam notifications: an outage transition is sent once, recovery is sent once, and an ongoing outage is repeated only after the configured interval.
