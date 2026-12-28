@@ -82,7 +82,23 @@ Any Geofabrik extract path can be used, for example north-america/us/california.
 
 data/versions/{dataset}/{UTC-build-version}/
 
-The output includes manifest.json with source, data timestamp, graph version, build time, image tag, checksum and smoke-test status. If OSRM_TEST_COORDINATES is supplied, the script starts a temporary isolated OSRM container and verifies a real route before marking the graph validated. Without it, the manifest marks coverage unverified. Failed builds remain in a staging folder for diagnosis. Existing graph files are never overwritten or switched automatically.
+The output includes manifest.json with source, data timestamp, graph version, build time, image tag, checksum and test results. OSRM_TEST_COORDINATES supplies a basic smoke route. A graph is marked `validated` only when OSRM_COVERAGE_TESTS_FILE also supplies at least three distinct representative origin/destination pairs and every route passes against the temporary graph. Each route must return distance, duration and turn-by-turn steps, and both endpoints must snap within OSRM_MAX_SNAP_DISTANCE_METERS (250 m by default). Without the suite, the graph is only `smoke-tested` and candidate deployment is blocked. This sampled suite is a practical regression gate, not mathematical proof that every road in a region is connected or mapped. Failed builds remain in a staging folder for diagnosis. Existing graph files are never overwritten or switched automatically.
+
+### Representative route coverage suite
+
+Create a private JSON file on the Linux routing host (do not commit private test coordinates if they reveal sensitive locations). It must contain at least three unique test IDs and coordinate pairs:
+
+```json
+{
+  "routes": [
+    {"id": "urban-link", "origin": "10.0000,50.0000", "destination": "10.0100,50.0100"},
+    {"id": "rural-link", "origin": "11.0000,51.0000", "destination": "11.0200,51.0200"},
+    {"id": "intercity-link", "origin": "12.0000,52.0000", "destination": "12.0500,52.0500"}
+  ]
+}
+```
+
+Use coordinates that represent important road corridors, edge areas and links between settlements in the selected dataset. Replace the illustrative values above with known routable points in the region. Set `OSRM_COVERAGE_TESTS_FILE=/etc/sanmarynago/coverage-tests.json` for both the build and candidate deployment. The lifecycle command refuses to start without a valid suite; the builder runs every route against the temporary graph, and the candidate script repeats the checks against the parallel candidate. When Caddy public HTTPS verification is enabled, the same suite is run through the public URL as well. The manifest stores each test's ID, coordinates, distance, duration, step count and snap distance.
 
 Optional settings: OSM_DATASET_NAME, OSM_DATA_VERSION, OSRM_DATA_DIR, OSRM_IMAGE and KEEP_PBF=true. Repeated scheduled runs skip rebuilding when the PBF SHA-256 and OSRM image match a previously validated graph. The end-to-end lifecycle records the exact reused graph version and can deploy that existing graph as a parallel candidate; it does not assume the caller's newly requested version directory exists. Pin OSRM_IMAGE to a tested version/digest in production rather than relying on latest.
 
