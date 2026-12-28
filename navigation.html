@@ -243,7 +243,7 @@ button,select{background:var(--button);color:var(--text);border:1px solid var(--
  async function fetchOsrmRoute(base,from,to,signal){
   const url=base.replace(/\/$/,'')+'/route/v1/driving/'+from.join(',')+';'+to.join(',')+'?alternatives=true&overview=full&geometries=geojson&steps=true';
   const response=await fetch(url,{headers:{'Accept':'application/json'},signal:signal});
-  if(!response.ok)throw Error('Routing service returned HTTP '+response.status);
+  if(!response.ok){let errorPayload=null;try{errorPayload=await response.json();}catch{}if(response.status===422&&errorPayload&&errorPayload.code==='NoRoutingCoverage')throw Error('Routing is online, but no road network is configured for this area yet.');throw Error((errorPayload&&errorPayload.message)||('Routing service returned HTTP '+response.status));}
   const payload=await response.json();
   if(payload.code!=='Ok'||!Array.isArray(payload.routes)||!payload.routes.length)throw Error(payload.message||'No route found');
   const routes=payload.routes.map(route=>{
