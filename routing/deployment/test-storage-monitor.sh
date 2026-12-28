@@ -23,7 +23,7 @@ export STORAGE_MIN_FREE_GIB=20
 export STORAGE_WARNING_FREE_PERCENT=20
 export STORAGE_CRITICAL_FREE_PERCENT=10
 export STORAGE_NOW_EPOCH=1798488000
-run_monitor(){ "$ROOT/monitor-storage-capacity.sh"; }
+run_monitor(){ bash "$ROOT/monitor-storage-capacity.sh"; }
 
 # Healthy filesystem is measured and sampled.
 run_monitor > "$TMP/healthy.log"
