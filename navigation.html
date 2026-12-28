@@ -85,7 +85,7 @@ button,select{background:var(--button);color:var(--text);border:1px solid var(--
  window.addEventListener('storage',e=>{if(e.key==='theme')applyTheme(e.newValue==='light'?'light':'dark',false);});
  const map=new maplibregl.Map({container:'map',style:{version:8,sources:{osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}},layers:[{id:'osm',type:'raster',source:'osm'}]},center:[19.8,41.2],zoom:7.2, maxBounds:[[18.2,39.4],[21.2,42.8]]});
  map.addControl(new maplibregl.NavigationControl({showCompass:true}),'bottom-right');
- let current=null,destination=null,gpsMarker=null,destMarker=null,watchId=null,searchTimer=null,lastSearch=0,places=[],activeRoute=null,routeCandidates=[],selectedRouteIndex=0,routeProvider='primary',navSteps=[],navStepProgress=[],stepIndex=0,navigating=false,voiceEnabled=true,lastReroute=0,lastSpokenStep=-1,lastSpokenStage=0,currentSpeed=0,lastCameraUpdate=0,cameraFollow=true,smoothedHeading=null,routeRequestId=0,routeRequestController=null,lastMatchedAlong=0,currentAccuracy=30,offRouteSamples=0;
+ let current=null,destination=null,gpsMarker=null,destMarker=null,watchId=null,searchTimer=null,lastSearch=0,searchController=null,searchRequestId=0,places=[],activeRoute=null,routeCandidates=[],selectedRouteIndex=0,routeProvider='primary',navSteps=[],navStepProgress=[],stepIndex=0,navigating=false,voiceEnabled=true,lastReroute=0,lastSpokenStep=-1,lastSpokenStage=0,currentSpeed=0,lastCameraUpdate=0,cameraFollow=true,smoothedHeading=null,routeRequestId=0,routeRequestController=null,lastMatchedAlong=0,currentAccuracy=30,offRouteSamples=0;
  const routeSource='route-line';
  map.on('load',()=>{map.addSource(routeSource,{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'route-line',type:'line',source:routeSource,paint:{'line-color':['case',['==',['get','selected'],true],'#20c878','#4b91d1'],'line-width':['case',['==',['get','selected'],true],6,4],'line-opacity':['case',['==',['get','selected'],true],.95,.62]}});map.addSource('smg-places',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'smg-place-dots',type:'circle',source:'smg-places',paint:{'circle-radius':6,'circle-color':'#20b56b','circle-stroke-color':'#fff','circle-stroke-width':1.5}});map.on('click','smg-place-dots',e=>{const p=e.features&&e.features[0]&&e.features[0].properties;if(p)setDestination(Number(p.lng),Number(p.lat),p.name);});map.on('mouseenter','smg-place-dots',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','smg-place-dots',()=>map.getCanvas().style.cursor='');status.textContent='Map ready · loading SanMarynaGO places…';loadSanMarynaPlaces();});
  async function loadSanMarynaPlaces(){
@@ -125,9 +125,50 @@ button,select{background:var(--button);color:var(--text);border:1px solid var(--
   box.style.display=hits.length?'block':'none';
  }
  function setDestination(lng,lat,label){offRouteSamples=0;cameraFollow=false;$('locate').classList.remove('active');$('overview').style.display='none';routeRequestId++;if(routeRequestController){routeRequestController.abort();routeRequestController=null;}activeRoute=null;routeCandidates=[];selectedRouteIndex=0;$('routechoices').replaceChildren();$('routechoices').style.display='none';navSteps=[];navStepProgress=[];navigating=false;document.body.classList.remove('nav-active');$('guidance').style.display='none';map.getSource(routeSource)?.setData({type:'FeatureCollection',features:[]});if(destMarker)destMarker.remove();destination=[lng,lat];const el=document.createElement('div');el.style.cssText='width:18px;height:18px;border-radius:50% 50% 50% 0;background:#e05252;border:3px solid white;transform:rotate(-45deg);box-shadow:0 1px 8px #0009';destMarker=new maplibregl.Marker({element:el}).setLngLat(destination).addTo(map);$('route').disabled=false;info.textContent='Destination: '+label;map.flyTo({center:destination,zoom:14});}
- function showResults(items){const box=$('results');box.replaceChildren();items.forEach(item=>{const b=document.createElement('button');b.className='result';b.textContent=item.display_name;b.onclick=()=>{setDestination(+item.lon,+item.lat,item.display_name);box.style.display='none';$('search').value=item.display_name;};box.append(b);});box.style.display=items.length?'block':'none';}
- $('search').addEventListener('input',()=>{clearTimeout(searchTimer);const q=$('search').value.trim();searchLocalPlaces(q);if(q.length<3){$('results').style.display='none';return;}searchTimer=setTimeout(async()=>{const wait=Math.max(0,1100-(Date.now()-lastSearch));if(wait)await new Promise(r=>setTimeout(r,wait));lastSearch=Date.now();try{const u='https://nominatim.openstreetmap.org/search?format=jsonv2&country=Albania&limit=6&q='+encodeURIComponent(q);const res=await fetch(u,{headers:{'Accept-Language':'en'}});if(!res.ok)throw Error('Search service unavailable');showResults(await res.json());}catch(e){info.textContent='Search is temporarily unavailable. Try again.';}},650);});
- $('clear').onclick=()=>{$('search').value='';$('results').style.display='none';$('catalogResults').style.display='none';};
+ const GEOCODING_CONFIG={provider:'nominatim-compatible',baseUrl:(window.SANMARYNA_GEOCODING_URL||'https://nominatim.openstreetmap.org').replace(/\/$/,'')};
+ function normalizeGeocoderResults(items){
+  if(!Array.isArray(items))return [];
+  return items.map(item=>{
+   const lat=Number(item&&item.lat),lon=Number(item&&item.lon),label=String(item&& (item.display_name||item.name)||'').trim();
+   if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<39.4||lat>42.8||lon<18.2||lon>21.2||!label)return null;
+   return {lat:lat,lon:lon,display_name:label};
+  }).filter(Boolean).slice(0,6);
+ }
+ async function searchGeocoder(query,signal){
+  if(GEOCODING_CONFIG.provider!=='nominatim-compatible')throw Error('The selected geocoding provider is not configured.');
+  const url=new URL(GEOCODING_CONFIG.baseUrl+'/search');
+  url.searchParams.set('format','jsonv2');url.searchParams.set('countrycodes','al');url.searchParams.set('limit','6');url.searchParams.set('addressdetails','0');url.searchParams.set('viewbox','18.2,42.8,21.2,39.4');url.searchParams.set('bounded','1');url.searchParams.set('q',query);
+  const response=await fetch(url.toString(),{headers:{'Accept':'application/json','Accept-Language':'en'},signal:signal});
+  if(!response.ok)throw Error('Search service returned HTTP '+response.status);
+  return normalizeGeocoderResults(await response.json());
+ }
+ function showResults(items){
+  const box=$('results');box.replaceChildren();
+  items.forEach(item=>{const b=document.createElement('button');b.className='result';b.textContent=item.display_name;b.onclick=()=>{setDestination(item.lon,item.lat,item.display_name);box.style.display='none';$('catalogResults').style.display='none';$('search').value=item.display_name;if(searchController){searchController.abort();searchController=null;}};box.append(b);});
+  if(!items.length){const empty=document.createElement('div');empty.className='result';empty.textContent='No address results found in Albania.';box.append(empty);}
+  box.style.display='block';
+ }
+ $('search').addEventListener('input',()=>{
+  clearTimeout(searchTimer);const q=$('search').value.trim();searchRequestId++;
+  if(searchController){searchController.abort();searchController=null;}
+  searchLocalPlaces(q);
+  if(q.length<3){$('results').style.display='none';return;}
+  const requestId=searchRequestId;
+  searchTimer=setTimeout(async()=>{
+   const wait=Math.max(0,1100-(Date.now()-lastSearch));if(wait)await new Promise(r=>setTimeout(r,wait));
+   if(requestId!==searchRequestId)return;
+   const controller=new AbortController();searchController=controller;lastSearch=Date.now();
+   try{
+    const results=await searchGeocoder(q,controller.signal);
+    if(requestId!==searchRequestId||controller.signal.aborted)return;
+    showResults(results);
+   }catch(e){
+    if(e.name==='AbortError'||requestId!==searchRequestId)return;
+    $('results').replaceChildren();const message=document.createElement('div');message.className='result';message.textContent='Address search is temporarily unavailable. SanMarynaGO place search is still available.';$('results').append(message);$('results').style.display='block';
+   }finally{if(searchController===controller)searchController=null;}
+  },500);
+ });
+ $('clear').onclick=()=>{clearTimeout(searchTimer);searchRequestId++;if(searchController){searchController.abort();searchController=null;}$('search').value='';$('results').style.display='none';$('catalogResults').style.display='none';};
  function ensureGpsWatch(){if(watchId||!navigator.geolocation)return;watchId=navigator.geolocation.watchPosition(pos=>{current=[pos.coords.longitude,pos.coords.latitude];currentAccuracy=Number.isFinite(pos.coords.accuracy)?pos.coords.accuracy:30;currentSpeed=Number.isFinite(pos.coords.speed)&&pos.coords.speed>=0?pos.coords.speed*3.6:0;const heading=usableHeading(pos.coords.heading,pos.coords.speed);if(heading!==null)smoothedHeading=smoothHeading(smoothedHeading,heading);if(gpsMarker)gpsMarker.setLngLat(current);if(navigating){if(cameraFollow&&Date.now()-lastCameraUpdate>900){const camera={center:current,zoom:Math.max(map.getZoom(),15.5),duration:650};if(smoothedHeading!==null)camera.bearing=smoothedHeading;map.easeTo(camera);lastCameraUpdate=Date.now();}updateGuidance();}},()=>{status.textContent='GPS signal temporarily unavailable';},{enableHighAccuracy:true,maximumAge:3000,timeout:15000});}
  $('locate').onclick=()=>{if(!navigator.geolocation){status.textContent='GPS is not supported by this browser';return;}status.textContent='Getting GPS position…';navigator.geolocation.getCurrentPosition(p=>{current=[p.coords.longitude,p.coords.latitude];currentAccuracy=Number.isFinite(p.coords.accuracy)?p.coords.accuracy:30;const heading=usableHeading(p.coords.heading,p.coords.speed);if(heading!==null)smoothedHeading=smoothHeading(smoothedHeading,heading);if(!gpsMarker){const el=document.createElement('div');el.className='marker';gpsMarker=new maplibregl.Marker({element:el});}gpsMarker.setLngLat(current).addTo(map);if(navigating){cameraFollow=true;$('locate').classList.add('active');const camera={center:current,zoom:Math.max(map.getZoom(),16),duration:650};if(smoothedHeading!==null)camera.bearing=smoothedHeading;map.easeTo(camera);}else map.flyTo({center:current,zoom:15});status.textContent='GPS accuracy ±'+Math.round(p.coords.accuracy)+' m';ensureGpsWatch();},e=>{status.textContent=e.code===1?'Location permission denied':'Could not get GPS position';},{enableHighAccuracy:true,timeout:15000,maximumAge:5000});};
  function haversine(a,b){const R=6371000,rad=x=>x*Math.PI/180,dLat=rad(b[1]-a[1]),dLon=rad(b[0]-a[0]),v=Math.sin(dLat/2)**2+Math.cos(rad(a[1]))*Math.cos(rad(b[1]))*Math.sin(dLon/2)**2;return 2*R*Math.atan2(Math.sqrt(v),Math.sqrt(1-v));}
