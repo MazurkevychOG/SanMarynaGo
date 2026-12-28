@@ -18,6 +18,7 @@ for version in v1 v2 v3; do
 done
 export PATH="$TMP/bin:$PATH" OSRM_DATA_DIR="$TMP/data"
 DRY_RUN="$(bash "$SCRIPT_DIR/manage-region-versions.sh" sample --keep 2)"
+printf '%s\\n' "$DRY_RUN"
 grep -q 'WOULD REMOVE v1' <<< "$DRY_RUN"
 [[ -d "$TMP/data/versions/sample/v1" ]]
 bash "$SCRIPT_DIR/manage-region-versions.sh" sample --keep 2 --apply >/dev/null
