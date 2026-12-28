@@ -93,3 +93,23 @@ Keep raw OSRM ports private behind the gateway/reverse proxy. Set exact CORS ori
 - OSRM uses OSM road data, not live traffic.
 - No public production host, domain, TLS certificate, graph or monitoring is provisioned by these scripts.
 - The first deployment still requires a Linux host with Docker and enough resources for the chosen extract.
+
+
+## End-to-end regional lifecycle command
+
+For a new region version, one command can run the build and candidate stages in order:
+
+~~~bash
+./run-region-lifecycle.sh REGION_ID DATASET OSM_REGION_PATH VERSION PORT HTTPS_BASE_URL \
+  WEST,SOUTH,EAST,NORTH HEALTH_LON,HEALTH_LAT ORIGIN_LON,ORIGIN_LAT DEST_LON,DEST_LAT
+~~~
+
+Example (illustrative values only):
+
+~~~bash
+./run-region-lifecycle.sh albania albania europe/albania 20261228T183000Z 5101 \
+  https://routing.example.com/osrm/albania \
+  18.0,39.5,21.2,42.8 19.4900,40.4600 19.4900,40.4600 19.5000,40.4700
+~~~
+
+The command downloads and verifies the Geofabrik extract, builds an immutable MLD graph, performs a real local route smoke test, starts a parallel candidate container, and writes a candidate Gateway JSON entry after strict validation. It stops before production promotion by design. Configure and externally verify the TLS reverse proxy, then use the Gateway rollout procedure. A failed stage exits immediately; the active Gateway registry is never changed by this command. Use a unique VERSION for each build and pin OSRM_IMAGE to a tested tag or digest for production.
