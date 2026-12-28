@@ -31,6 +31,10 @@ jobs:
           node --check /tmp/navigation-inline.js
       - name: Test route progress calculations
         run: node routing/test-route-progress.mjs
+      - name: Check road enrichment service syntax
+        run: node --check routing/enrichment/server.mjs
+      - name: Test road enrichment API and matching
+        run: node --test routing/enrichment/test-road-enrichment.mjs
       - name: Check routing gateway JavaScript syntax
         run: |
           node --check routing/gateway/server.mjs
@@ -49,4 +53,4 @@ jobs:
           node --test routing/gateway/test-promote-region.mjs
           node routing/gateway/validate-registry.mjs routing/gateway/regions.example.json --strict
       - name: Check OSRM shell scripts
-        run: bash -n routing/osrm/build-region.sh routing/osrm/build-albania.sh routing/osrm/test-route.sh routing/osrm/deploy-region-candidate.sh routing/osrm/run-region-lifecycle.sh
+        run: bash -n routing/osrm/build-region.sh routing/osrm/build-albania.sh routing/osrm/test-route.sh routing/osrm/deploy-region-candidate.sh routing/osrm/run-region-lifecycle.sh routing/enrichment/build-road-data.sh
