@@ -134,6 +134,7 @@ class RoadAudit:
         db.execute("DROP TABLE IF EXISTS component_members")
         db.execute("""CREATE TABLE component_members(
             way_id TEXT PRIMARY KEY, root_id TEXT NOT NULL)""")
+        db.execute("CREATE INDEX component_members_by_root ON component_members(root_id)")
         batch = []
         for (way_id,) in db.execute("SELECT id FROM ways ORDER BY id"):
             batch.append((way_id, self._find_component_root(way_id)))
@@ -165,6 +166,11 @@ class RoadAudit:
             ORDER BY way_count DESC, root_id LIMIT 1
         """).fetchone()
         largest_ways = largest[1] if largest else 0
+        largest_representative = None
+        if largest:
+            largest_representative = db.execute(
+                "SELECT MIN(way_id) FROM component_members WHERE root_id=?", (largest[0],)
+            ).fetchone()[0]
         largest_classes = []
         if largest:
             largest_classes = [
@@ -185,12 +191,9 @@ class RoadAudit:
         """, (TOP_COMPONENT_LIMIT,)).fetchall()
         for root_id, way_count, node_count in rows:
             # root_id in component_stats is the internal union-find root.
-            actual_root = db.execute(
-                "SELECT root_id FROM component_stats WHERE root_id IN "
-                "(SELECT root_id FROM component_members WHERE way_id=?) LIMIT 1",
-                (root_id,)
-            ).fetchone()
-            component_root = actual_root[0] if actual_root else root_id
+            component_root = db.execute(
+                "SELECT root_id FROM component_members WHERE way_id=?", (root_id,)
+            ).fetchone()[0]
             classes = [
                 {"highway": row[0], "wayCount": row[1]}
                 for row in db.execute("""
@@ -247,7 +250,7 @@ class RoadAudit:
             "method": "disk-backed union-find over shared OSM nodes; vertices are routable ways",
             "componentCount": component_count,
             "largestComponent": ({
-                "representativeWayId": largest[0],
+                "representativeWayId": largest_representative,
                 "wayCount": largest[1],
                 "nodeCount": largest[2],
                 "shareOfRoadWaysPercent": round(largest_ways * 100 / self.ways, 2) if self.ways else 0,
