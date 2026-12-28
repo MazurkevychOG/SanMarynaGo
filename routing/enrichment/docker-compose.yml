@@ -10,7 +10,7 @@ services:
       ROAD_DATA_FILE: /data/roads.geojsonseq
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
     volumes:
-      - ./data/albania:/data:ro
+      - ./data/${ROAD_DATASET:-albania}:/data:ro
     ports:
       - "127.0.0.1:${ROAD_ENRICHMENT_PORT:-8082}:8080"
     read_only: true
