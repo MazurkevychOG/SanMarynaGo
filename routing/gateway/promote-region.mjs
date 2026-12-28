@@ -15,7 +15,7 @@ function parseCoordinates(value) {
   return points;
 }
 
-export async function promoteRegion({ registryPath, candidate, routeCoordinates, mode = 'replace', fetchImpl = fetch }) {
+export async function promoteRegion({ registryPath, candidate, routeCoordinates, mode = 'replace', fetchImpl = fetch, renameImpl = rename }) {
   // Serialize promotions and rollbacks per registry. A stale lock fails closed for manual recovery.
   const lockPath = registryPath + '.lock';
   let lockHandle;
@@ -110,7 +110,7 @@ export async function promoteRegion({ registryPath, candidate, routeCoordinates,
     await backupHandle.close();
     try {
       await writeFile(tempPath, JSON.stringify(next, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
-      await rename(tempPath, registryPath);
+      await renameImpl(tempPath, registryPath);
     } catch (error) {
       await import('node:fs/promises').then(fs => fs.rm(tempPath, { force: true }));
       throw error;
