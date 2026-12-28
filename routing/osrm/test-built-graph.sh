@@ -28,7 +28,7 @@ fi
 # rather than leaving the lifecycle with a nonexistent requested version.
 mkdir -p "$TMP/data/versions/sample/old-version"
 cat > "$TMP/data/versions/sample/old-version/manifest.json" <<'EOF'
-{"graphVersion":"sample-old-version","coverageStatus":"validated"}
+{"graphVersion":"sample-old-version","coverageStatus":"validated","coverageTest":{"status":"passed","testCount":3}}
 EOF
 jq -n --arg status "unchanged" --arg version "old-version" --arg graphVersion "sample-old-version" \
   '{status:$status,version:$version,graphVersion:$graphVersion}' > "$TMP/unchanged-result.json"
