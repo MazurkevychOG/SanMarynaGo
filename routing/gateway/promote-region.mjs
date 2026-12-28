@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFile, writeFile, copyFile, rename } from 'node:fs/promises';
+import { readFile, writeFile, copyFile, rename, open, unlink } from 'node:fs/promises';
 import { dirname, basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { validateRegistry } from './validate-registry.mjs';
@@ -16,69 +16,85 @@ function parseCoordinates(value) {
 }
 
 export async function promoteRegion({ registryPath, candidate, routeCoordinates, mode = 'replace', fetchImpl = fetch }) {
-  const coordinates = Array.isArray(routeCoordinates) ? routeCoordinates : parseCoordinates(routeCoordinates);
-  const current = JSON.parse(await readFile(registryPath, 'utf8'));
-  if (!candidate || typeof candidate.id !== 'string') throw new Error('Candidate backend must include a region id.');
-  if (!['add', 'replace'].includes(mode)) throw new Error('Mode must be add or replace.');
-  const index = current.regions.findIndex(region => region.id === candidate.id);
-  if (mode === 'add' && index >= 0) throw new Error('Region id already exists; use replace mode to update it.');
-  if (mode === 'replace' && index < 0) throw new Error('Region id does not exist; use add mode to register a new region.');
-  const next = { ...current, regions: [...current.regions] };
-  const replacement = { ...candidate, enabled: true };
-  const validation = validateRegistry({ ...next, regions: next.regions.map((region, i) => i === index ? replacement : region) }, { strict: true });
-  if (validation.errors.length) throw new Error('Candidate registry validation failed: ' + validation.errors.join(' '));
-
-  const nearest = await probeRoutingBackend(replacement, fetchImpl, 5000);
-  if (nearest.status !== 'passed') throw new Error('Candidate backend health check failed: ' + nearest.reason);
-
-  const [west, south, east, north] = replacement.bounds;
-  for (const [lon, lat] of coordinates) {
-    const inLongitude = west <= east ? lon >= west && lon <= east : lon >= west || lon <= east;
-    if (!inLongitude || lat < south || lat > north) {
-      throw new Error('Both route smoke-test coordinates must be inside the candidate backend bounds.');
-    }
-  }
-  const [origin, destination] = coordinates;
-  const routeUrl = new URL('/route/v1/driving/' + origin.join(',') + ';' + destination.join(',') + '?overview=false&steps=true', replacement.baseUrl);
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
+  // Serialize promotions and rollbacks per registry. A stale lock fails closed for manual recovery.
+  const lockPath = registryPath + '.lock';
+  let lockHandle;
   try {
-    const response = await fetchImpl(routeUrl, { headers: { Accept: 'application/json' }, signal: controller.signal });
-    if (!response.ok) throw new Error('Candidate route smoke test returned HTTP ' + response.status);
-    const payload = await response.json();
-    const route = payload.routes?.[0];
-    const steps = route?.legs?.flatMap(leg => leg.steps || []) || [];
-    if (payload.code !== 'Ok' || !route || !(route.distance > 0) || !(route.duration > 0) || steps.length === 0) {
-      throw new Error('Candidate did not return a valid driving route with turn-by-turn steps.');
-    }
-  } finally {
-    clearTimeout(timeout);
-  }
-
-  replacement.smokeTest = {
-    status: 'passed',
-    checkedAt: new Date().toISOString(),
-    coordinate: coordinates[0]
-  };
-  if (mode === 'add') next.regions.push(replacement);
-  else next.regions[index] = replacement;
-  const finalValidation = validateRegistry(next, { strict: true });
-  if (finalValidation.errors.length) throw new Error('Final registry validation failed: ' + finalValidation.errors.join(' '));
-
-  const directory = dirname(registryPath);
-  const fileName = basename(registryPath);
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const backupPath = join(directory, fileName + '.backup-' + stamp);
-  const tempPath = join(directory, fileName + '.next-' + process.pid);
-  await copyFile(registryPath, backupPath);
-  try {
-    await writeFile(tempPath, JSON.stringify(next, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
-    await rename(tempPath, registryPath);
+    lockHandle = await open(lockPath, 'wx', 0o600);
+    await lockHandle.writeFile(JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }) + '\n');
   } catch (error) {
-    await import('node:fs/promises').then(fs => fs.rm(tempPath, { force: true }));
+    if (lockHandle) await lockHandle.close().catch(() => {});
+    if (error.code === 'EEXIST') throw new Error('Another registry promotion/rollback is active, or a stale lock needs manual review: ' + lockPath);
     throw error;
   }
-  return { id: replacement.id, backupPath, switchedAt: new Date().toISOString() };
+  try {
+    const coordinates = Array.isArray(routeCoordinates) ? routeCoordinates : parseCoordinates(routeCoordinates);
+    const current = JSON.parse(await readFile(registryPath, 'utf8'));
+    if (!candidate || typeof candidate.id !== 'string') throw new Error('Candidate backend must include a region id.');
+    if (!['add', 'replace'].includes(mode)) throw new Error('Mode must be add or replace.');
+    const index = current.regions.findIndex(region => region.id === candidate.id);
+    if (mode === 'add' && index >= 0) throw new Error('Region id already exists; use replace mode to update it.');
+    if (mode === 'replace' && index < 0) throw new Error('Region id does not exist; use add mode to register a new region.');
+    const next = { ...current, regions: [...current.regions] };
+    const replacement = { ...candidate, enabled: true };
+    const validation = validateRegistry({ ...next, regions: next.regions.map((region, i) => i === index ? replacement : region) }, { strict: true });
+    if (validation.errors.length) throw new Error('Candidate registry validation failed: ' + validation.errors.join(' '));
+  
+    const nearest = await probeRoutingBackend(replacement, fetchImpl, 5000);
+    if (nearest.status !== 'passed') throw new Error('Candidate backend health check failed: ' + nearest.reason);
+  
+    const [west, south, east, north] = replacement.bounds;
+    for (const [lon, lat] of coordinates) {
+      const inLongitude = west <= east ? lon >= west && lon <= east : lon >= west || lon <= east;
+      if (!inLongitude || lat < south || lat > north) {
+        throw new Error('Both route smoke-test coordinates must be inside the candidate backend bounds.');
+      }
+    }
+    const [origin, destination] = coordinates;
+    const routeUrl = new URL('/route/v1/driving/' + origin.join(',') + ';' + destination.join(',') + '?overview=false&steps=true', replacement.baseUrl);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetchImpl(routeUrl, { headers: { Accept: 'application/json' }, signal: controller.signal });
+      if (!response.ok) throw new Error('Candidate route smoke test returned HTTP ' + response.status);
+      const payload = await response.json();
+      const route = payload.routes?.[0];
+      const steps = route?.legs?.flatMap(leg => leg.steps || []) || [];
+      if (payload.code !== 'Ok' || !route || !(route.distance > 0) || !(route.duration > 0) || steps.length === 0) {
+        throw new Error('Candidate did not return a valid driving route with turn-by-turn steps.');
+      }
+    } finally {
+      clearTimeout(timeout);
+    }
+  
+    replacement.smokeTest = {
+      status: 'passed',
+      checkedAt: new Date().toISOString(),
+      coordinate: coordinates[0]
+    };
+    if (mode === 'add') next.regions.push(replacement);
+    else next.regions[index] = replacement;
+    const finalValidation = validateRegistry(next, { strict: true });
+    if (finalValidation.errors.length) throw new Error('Final registry validation failed: ' + finalValidation.errors.join(' '));
+  
+    const directory = dirname(registryPath);
+    const fileName = basename(registryPath);
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const backupPath = join(directory, fileName + '.backup-' + stamp);
+    const tempPath = join(directory, fileName + '.next-' + process.pid);
+    await copyFile(registryPath, backupPath);
+    try {
+      await writeFile(tempPath, JSON.stringify(next, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+      await rename(tempPath, registryPath);
+    } catch (error) {
+      await import('node:fs/promises').then(fs => fs.rm(tempPath, { force: true }));
+      throw error;
+    }
+    return { id: replacement.id, backupPath, switchedAt: new Date().toISOString() };
+  } finally {
+    await lockHandle.close().catch(() => {});
+    await unlink(lockPath).catch(() => {});
+  }
 }
 
 async function main() {
