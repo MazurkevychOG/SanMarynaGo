@@ -77,6 +77,7 @@ mkdir -p "$VERSION_ROOT"
 if [[ -e "$BUILD_DIR" ]]; then echo "Version already exists: $BUILD_DIR (refusing to overwrite)." >&2; exit 2; fi
 mkdir -p "$BUILD_DIR"
 printf 'null\n' > "$BUILD_DIR/coverage-test.json"
+printf 'null\n' > "$BUILD_DIR/osm-connectivity-report.json"
 printf 'null\n' > "$BUILD_DIR/baseline-comparison.json"
 cleanup() { if [[ "${BUILD_OK:-false}" != true ]]; then echo "Build failed; incomplete staging directory retained for diagnosis: $BUILD_DIR" >&2; fi; }
 trap cleanup EXIT
@@ -86,6 +87,9 @@ curl -fL --retry 3 "$BASE_URL/$OSM_DATASET_NAME-latest.osm.pbf" -o "$PBF_FILE"
 curl -fL --retry 3 "$BASE_URL/$OSM_DATASET_NAME-latest.osm.pbf.md5" -o "$PBF_FILE.md5"
 (cd "$BUILD_DIR" && md5sum -c "$OSM_DATASET_NAME-latest.osm.pbf.md5")
 PBF_SHA256="$(sha256sum "$PBF_FILE" | awk '{print $1}')"
+
+echo "Auditing OSM road endpoint connectivity (read-only)…"
+python3 "$ROOT/audit-osm-connectivity.py" "$PBF_FILE" "$BUILD_DIR/osm-connectivity-report.json"
 
 # Avoid rebuilding unchanged extracts with the same OSRM image after a validated build.
 for manifest in "$VERSION_ROOT"/*/manifest.json; do
@@ -178,7 +182,8 @@ jq -n \
   --argjson buildThreads "$OSRM_BUILD_THREADS" \
   --argjson buildCpus "$OSRM_BUILD_CPUS" \
   --argjson buildMemory "$OSRM_BUILD_MEMORY_BYTES" \
-  --slurpfile coverageTest "$BUILD_DIR/coverage-test.json" \
+  --slurpfile coverageTest "$BUILD_DIR/coverage-test.json" \\
+  --slurpfile osmConnectivity "$BUILD_DIR/osm-connectivity-report.json" \
   --slurpfile baselineComparison "$BUILD_DIR/baseline-comparison.json" \
   '{
     dataset:$dataset, dataSource:"geofabrik", dataRegionPath:$dataRegionPath,
@@ -187,9 +192,10 @@ jq -n \
     buildResources:{threads:$buildThreads,cpus:$buildCpus,memoryBytes:$buildMemory},
     coverageStatus:$coverageStatus, smokeTestStatus:$smokeTestStatus,
     coverageTest:(if ($coverageTest|length)>0 and $coverageTest[0] != null then $coverageTest[0] else null end),
+    osmConnectivity:(if ($osmConnectivity|length)>0 and $osmConnectivity[0] != null then $osmConnectivity[0] else null end),
     baselineComparison:(if ($baselineComparison|length)>0 and $baselineComparison[0] != null then $baselineComparison[0] else null end)
   }' > "$BUILD_DIR/manifest.json"
-rm -f "$BUILD_DIR/coverage-test.json" "$BUILD_DIR/baseline-comparison.json"
+rm -f "$BUILD_DIR/coverage-test.json" "$BUILD_DIR/baseline-comparison.json" "$BUILD_DIR/osm-connectivity-report.json"
 BUILD_OK=true
 if [[ -n "${OSRM_BUILD_RESULT_FILE:-}" ]]; then
   RESULT_TEMP="${OSRM_BUILD_RESULT_FILE}.tmp"
