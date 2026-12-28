@@ -8,6 +8,7 @@ services:
       ROUTING_REGISTRY_PATH: /app/config/regions.json
       ROUTING_ALLOWED_ORIGINS: ${ROUTING_ALLOWED_ORIGINS:-}
       ROUTING_RATE_LIMIT: ${ROUTING_RATE_LIMIT:-60}
+      ROUTING_METRICS_TOKEN: ${ROUTING_METRICS_TOKEN:-}
     volumes:
       - ./config:/app/config:ro
     ports:
