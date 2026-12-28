@@ -25,12 +25,14 @@ MOCK
 chmod +x "$TMP/bin/"*
 export PATH="$TMP/bin:$PATH" OSRM_HOST_CPU_OVERRIDE=8 OSRM_HOST_MEMORY_BYTES_OVERRIDE=$((16*1024*1024*1024))
 MOCK_CONTAINERS=""
+export MOCK_CONTAINERS
 RESULT="$(bash "$TMP/root/allocate-runtime-resources.sh" croatia 2>/dev/null)"
 grep -q 'OSRM_ALLOCATED_THREADS="6"' <<< "$RESULT"
 MOCK_CONTAINERS=$'c1\nc2'
 RESULT="$(bash "$TMP/root/allocate-runtime-resources.sh" croatia 2>/dev/null)"
 grep -q 'OSRM_ALLOCATED_THREADS="2"' <<< "$RESULT"
 MOCK_LABELS_C2="|2|4294967296|greece"
+export MOCK_LABELS_C2
 if bash "$TMP/root/allocate-runtime-resources.sh" croatia >/dev/null 2>&1; then
   echo "Expected fail-closed behavior for an unlabeled allocation." >&2; exit 1
 fi
