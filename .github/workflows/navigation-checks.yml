@@ -39,7 +39,6 @@ jobs:
           node --check routing/gateway/test-readiness.mjs
           node --check routing/gateway/promote-region.mjs
           node --check routing/gateway/test-promote-region.mjs
-          node --check routing/gateway/promote-region.mjs
       - name: Test multi-region routing gateway
         run: node --test routing/gateway/test-gateway.mjs
       - name: Validate routing registry
