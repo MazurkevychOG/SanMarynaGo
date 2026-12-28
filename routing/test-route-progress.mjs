@@ -190,7 +190,7 @@ assert.equal(isPlausibleGpsMovement([19.8, 41.3], [19.8005, 41.3], 60000, 35, 20
 vm.runInContext(
   extractFunction('simplifyRouteForEnrichment') + '\n' +
   extractFunction('normalizeRoadEnrichment') +
-  '\\nthis.simplifyRouteForEnrichment = simplifyRouteForEnrichment; this.normalizeRoadEnrichment = normalizeRoadEnrichment;',
+  '\nthis.simplifyRouteForEnrichment = simplifyRouteForEnrichment; this.normalizeRoadEnrichment = normalizeRoadEnrichment;',
   context
 );
 const simplifyRouteForEnrichment = context.simplifyRouteForEnrichment;
