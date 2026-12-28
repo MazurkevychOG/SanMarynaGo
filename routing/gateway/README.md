@@ -42,7 +42,7 @@ For a tested one-step switch, prepare a complete candidate backend JSON object w
 node promote-region.mjs config/regions.json candidate-region.json 'originLon,originLat;destinationLon,destinationLat'
 ~~~
 
-The command validates the full registry, checks the candidate nearest-point endpoint, verifies a real route with turn-by-turn steps, saves a timestamped backup, then atomically replaces the registry. The gateway applies the replacement without restarting. If any check fails, the active registry is left unchanged. The candidate must be a real HTTPS backend and both smoke-test coordinates must be inside its bounds.
+The command validates the full registry, checks the candidate nearest-point endpoint, verifies a real route with turn-by-turn steps, saves a timestamped backup, then atomically replaces the registry. Rollback also rejects symbolic-link snapshots and requires strict production metadata validation before using a previous region entry. The gateway applies the replacement without restarting. If any check fails, the active registry is left unchanged. The candidate must be a real HTTPS backend and both smoke-test coordinates must be inside its bounds.
 
 Use a distinct ID while old and new backend instances coexist. Keep old graph files and the previous registry until rollback is no longer needed.
 
