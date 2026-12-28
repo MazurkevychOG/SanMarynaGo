@@ -69,8 +69,9 @@ if docker container inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
   exit 2
 fi
 docker run -d --name "$CONTAINER_NAME" --restart unless-stopped \
+  --cpus="$OSRM_RUNTIME_CPUS" --memory="$OSRM_RUNTIME_MEMORY_BYTES" \
   -p "127.0.0.1:$PORT:5000" -v "$BUILD_DIR:/data:ro" "$GRAPH_IMAGE" \
-  osrm-routed --algorithm mld "/data/$GRAPH_NAME.osrm" >/dev/null
+  osrm-routed --threads "$OSRM_RUNTIME_THREADS" --algorithm mld "/data/$GRAPH_NAME.osrm" >/dev/null
 
 cleanup_on_failure() {
   if [[ "${CANDIDATE_READY:-false}" != true ]]; then
