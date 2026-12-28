@@ -39,6 +39,20 @@ bash detect-host-profile.sh
 
 It prints shell export statements and a human-readable profile. The build/deploy scripts load it automatically; no manual tuning is required. For deterministic testing only, `OSRM_HOST_CPU_OVERRIDE` and `OSRM_HOST_MEMORY_BYTES_OVERRIDE` can override detected values. These are not recommended for production.
 
+### Global graph-build queue and shared resource reservation
+
+Every regional graph build first enters one host-wide lock queue stored at `$OSRM_DATA_DIR/.locks/global-build.lock`. Only one build can download, extract, partition, customize and smoke-test a graph at a time, even when the requested datasets are different. Other build jobs wait up to 24 hours by default; if the wait limit expires, the job exits without starting. Set `OSRM_BUILD_QUEUE_WAIT_SECONDS` to change the limit. The underlying Linux file-lock scheduler serializes waiters, but does not promise strict FIFO ordering when several jobs arrive at exactly the same time.
+
+The builder also takes the same runtime-allocation lock used by candidate deployment and holds it for the full build lifecycle. It calculates the available build CPU/RAM/thread allowance after accounting for all managed regional router containers. The resulting Docker limits and OSRM thread count are applied to the build and temporary smoke-test router. A candidate deployment waits for the build to release this lock, so it cannot consume the resources reserved for the build. Existing navigation containers continue serving routes; the queue never stops or resizes them.
+
+If existing managed containers have missing or invalid allocation labels, or no safe capacity remains, the build fails closed before downloading the PBF. The pre-download disk/RAM estimate remains an additional capacity gate. This queue applies to builds that use `build-region.sh`; do not launch OSRM graph-building Docker commands manually outside it.
+
+Test the queue behavior (uncontended acquisition, waiting, and timeout) with:
+
+~~~bash
+bash test-build-queue.sh
+~~~
+
 ### Global runtime admission control for multiple regions
 
 Candidate deployment uses `allocate-runtime-resources.sh` to calculate the remaining OSRM runtime budget across all managed regional containers on the host. Each candidate receives only the remaining thread, CPU and memory allowance; Docker enforces the CPU/RAM limits and OSRM receives the allocated `--threads` value. The allocation is recorded in Docker labels so the next deployment can account for it. A host-wide lock covers the capacity check and container start, preventing two simultaneous candidate deployments from claiming the same capacity.
@@ -51,7 +65,7 @@ Run the deterministic allocation test with:
 bash test-runtime-allocation.sh
 ~~~
 
-This is admission control for candidate OSRM runtime containers; it does not yet dynamically rebalance live regions or constrain parallel graph-build jobs. Existing services are deliberately left untouched.
+This is admission control for candidate OSRM runtime containers; it does not dynamically rebalance live regions. Graph builds are separately serialized by the global build queue described above. Existing services are deliberately left untouched.
 
 The profile is intentionally conservative, not a promise that every extract will fit. The pre-download resource estimator remains the first gate; actual build logs and host monitoring should guide later tuning. OSRM documents `--threads` as a common option accepted by its command-line tools. See the [official OSRM command-line tools reference](https://project-osrm.org/docs/v26.4.0/tools).
 
