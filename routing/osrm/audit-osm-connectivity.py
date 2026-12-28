@@ -84,19 +84,35 @@ class RoadAudit:
         right_root = self._find_component_root(right)
         if left_root == right_root:
             return
-        # Lexicographically stable roots make reports deterministic.
-        parent, child = sorted((left_root, right_root))
+        left_size = self.db.execute(
+            "SELECT component_size FROM component_parent WHERE way_id=?", (left_root,)
+        ).fetchone()[0]
+        right_size = self.db.execute(
+            "SELECT component_size FROM component_parent WHERE way_id=?", (right_root,)
+        ).fetchone()[0]
+        # Union by size bounds tree depth; the reported representative is
+        # calculated independently as MIN(way_id), so root choice is internal.
+        if left_size < right_size:
+            parent, child = right_root, left_root
+            parent_size = right_size
+        else:
+            parent, child = left_root, right_root
+            parent_size = left_size
         self.db.execute(
             "UPDATE component_parent SET parent_id=? WHERE way_id=?",
             (parent, child)
+        )
+        self.db.execute(
+            "UPDATE component_parent SET component_size=? WHERE way_id=?",
+            (parent_size + (left_size if child == left_root else right_size), parent)
         )
 
     def _component_report(self):
         db = self.db
         db.execute("DROP TABLE IF EXISTS component_parent")
         db.execute("""CREATE TABLE component_parent(
-            way_id TEXT PRIMARY KEY, parent_id TEXT NOT NULL)""")
-        db.execute("INSERT INTO component_parent SELECT id,id FROM ways")
+            way_id TEXT PRIMARY KEY, parent_id TEXT NOT NULL, component_size INTEGER NOT NULL)""")
+        db.execute("INSERT INTO component_parent SELECT id,id,1 FROM ways")
         db.commit()
 
         # Stream node incidence from disk; each shared node unions all ways
@@ -106,11 +122,13 @@ class RoadAudit:
             ORDER BY node_id, way_id
         """)
         for node_id, rows in groupby(cursor, key=lambda row: row[0]):
-            way_ids = [row[1] for row in rows]
-            if len(way_ids) > 1:
-                anchor = way_ids[0]
-                for way_id in way_ids[1:]:
-                    self._union_components(anchor, way_id)
+            row_iter = iter(rows)
+            first = next(row_iter, None)
+            if first is None:
+                continue
+            anchor = first[1]
+            for row in row_iter:
+                self._union_components(anchor, row[1])
         db.commit()
 
         db.execute("DROP TABLE IF EXISTS component_members")
@@ -160,23 +178,68 @@ class RoadAudit:
 
         top = []
         rows = db.execute("""
-            SELECT root_id,way_count,node_count FROM component_stats
-            ORDER BY way_count DESC, root_id LIMIT ?
+            SELECT MIN(m.way_id),s.way_count,s.node_count
+            FROM component_stats s JOIN component_members m ON m.root_id=s.root_id
+            GROUP BY s.root_id,s.way_count,s.node_count
+            ORDER BY s.way_count DESC, MIN(m.way_id) LIMIT ?
         """, (TOP_COMPONENT_LIMIT,)).fetchall()
         for root_id, way_count, node_count in rows:
+            # root_id in component_stats is the internal union-find root.
+            actual_root = db.execute(
+                "SELECT root_id FROM component_stats WHERE root_id IN "
+                "(SELECT root_id FROM component_members WHERE way_id=?) LIMIT 1",
+                (root_id,)
+            ).fetchone()
+            component_root = actual_root[0] if actual_root else root_id
             classes = [
                 {"highway": row[0], "wayCount": row[1]}
                 for row in db.execute("""
                     SELECT w.highway,COUNT(*) FROM component_members m
                     JOIN ways w ON w.id=m.way_id
                     WHERE m.root_id=? GROUP BY w.highway ORDER BY w.highway
-                """, (root_id,))
+                """, (component_root,))
             ]
+            isolated_count = db.execute("""
+                SELECT COUNT(*) FROM (
+                    SELECT e.way_id
+                    FROM endpoints e JOIN way_nodes n ON n.node_id=e.node_id
+                    JOIN component_members m ON m.way_id=e.way_id
+                    WHERE m.root_id=?
+                    GROUP BY e.way_id
+                    HAVING SUM(CASE WHEN (
+                        SELECT COUNT(*) FROM way_nodes incidence
+                        WHERE incidence.node_id=e.node_id
+                    )=1 THEN 1 ELSE 0 END)=2
+                )
+            """, (component_root,)).fetchone()[0]
+            major_count = sum(
+                item["wayCount"] for item in classes
+                if item["highway"] in {"motorway", "motorway_link", "trunk",
+                                       "trunk_link", "primary", "primary_link",
+                                       "secondary", "secondary_link"}
+            )
+            notable_count = major_count + sum(
+                item["wayCount"] for item in classes
+                if item["highway"] in {"tertiary", "tertiary_link"}
+            )
+            if way_count <= 2 and major_count and isolated_count:
+                priority = "high"
+                reasons = ["small component contains a major road class",
+                           "at least one way has two unshared endpoints"]
+            elif way_count <= 5 and (major_count or notable_count or way_count == 1):
+                priority = "medium"
+                reasons = ["small component contains a major/tertiary road or is a singleton"]
+            else:
+                priority = "low"
+                reasons = ["no strong small-component road-class/endpoint combination"]
             top.append({
                 "representativeWayId": root_id,
                 "wayCount": way_count,
                 "nodeCount": node_count,
-                "byHighwayClass": classes
+                "byHighwayClass": classes,
+                "reviewPriority": priority,
+                "reviewSignals": reasons,
+                "waysWithBothEndpointsUnshared": isolated_count
             })
 
         return {
@@ -194,6 +257,18 @@ class RoadAudit:
             "smallComponentsUpToFiveWays": small_count,
             "topComponents": top,
             "topComponentsTruncated": component_count > len(top),
+            "topComponentsReviewPriorityCounts": {
+                level: sum(1 for item in top if item["reviewPriority"] == level)
+                for level in ("high", "medium", "low")
+            },
+            "reviewScoring": {
+                "status": "advisory-heuristic",
+                "scope": "topComponents only",
+                "high": "At most two ways, a motorway/trunk/primary/secondary class, and at least one way with both endpoints unshared.",
+                "medium": "At most five ways and a major/tertiary class, or a singleton component.",
+                "low": "No stronger combination of size, road class and endpoint signals.",
+                "warning": "Priority is not a defect verdict. Extract boundaries, islands, ramps, access restrictions and legitimate disconnected roads can trigger signals."
+            },
             "interpretation": "Small or disconnected components are review signals, not automatic defects. Islands, private roads, tracks, ferries, bridges, tunnels, access restrictions and extract boundaries can create legitimate separate components."
         }
 
