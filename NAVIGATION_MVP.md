@@ -40,12 +40,13 @@ Voice guidance announces meaningful turns in two stages. The first warning adapt
 
 The OSRM adapter rejects incomplete geometries, non-positive distance/duration and responses without maneuver steps. `routing/test-route-progress.mjs` tests on-route progress, lateral GPS offset and off-route detection. GitHub Actions runs JavaScript syntax checks, route-progress tests and shell syntax checks on navigation changes. Automated geometry tests do not replace real-device GPS and route testing.
 
-## Self-hosted Albania routing package
+## Self-hosted regional routing package
 
-A first OSRM deployment package is available under `routing/osrm/`:
-- `build-albania.sh` downloads the public Geofabrik Albania PBF, checks its MD5, then runs OSRM car-profile extraction, MLD partition and customization.
-- `docker-compose.yml` runs `osrm-routed` with the generated MLD graph and binds the service to localhost only.
-- `routing/osrm/README.md` documents requirements, build, local route smoke test, network security, data updates and attribution.
+A reusable regional OSRM deployment package is available under `routing/osrm/`:
+- `build-region.sh` downloads any selected Geofabrik extract using `OSM_REGION_PATH`, verifies its MD5, then runs OSRM car-profile extraction, MLD partition and customization.
+- `docker-compose.yml` selects the graph using `OSRM_DATASET_NAME` and binds the service to localhost by default.
+- `build-albania.sh` remains only as a backward-compatible shortcut for the first region; new deployments use the generic builder.
+- `routing/osrm/README.md` documents multi-region deployment, routing gateway/region registry, smoke tests, network security, data updates and attribution.
 - `routing/osrm/.gitignore` keeps downloaded PBF and generated graph files out of Git.
 
 The navigation client accepts an optional `window.SANMARYNA_ROUTING_BASE_URL` value set before the navigation script loads. If absent, it continues using the public OSRM demo endpoint for development. An optional `window.SANMARYNA_ALLOW_PUBLIC_ROUTING_FALLBACK = true` enables a fallback to the public demo only when a custom primary endpoint fails; fallback use is explicitly displayed in the route status and is disabled by default. Do not switch production clients until the self-hosted service is deployed behind HTTPS, CORS is verified, rate limits and monitoring are configured, and real-device tests pass.
@@ -68,7 +69,7 @@ The route request asks OSRM for alternatives. Each returned candidate is indepen
 
 ## Search and geocoding
 
-SanMarynaGO catalogue search runs locally against the loaded place list and remains available even when external geocoding is unavailable. Address search is isolated in `searchGeocoder()` and uses a Nominatim-compatible endpoint configured by `window.SANMARYNA_GEOCODING_URL` (default: public Nominatim). Requests are debounced, prior requests are aborted, and sequence guards prevent older responses from replacing newer search results. Queries are constrained to Albania with country code and geographic viewbox; returned coordinates are validated against the Albania operating bounds before display. This adapter makes it possible to switch to a self-hosted geocoder without changing search UI. Public Nominatim remains a low-volume development dependency until a compliant production geocoder is deployed.
+SanMarynaGO catalogue search runs locally against the loaded place list and remains available even when external geocoding is unavailable. Address search is isolated in `searchGeocoder()` and uses a Nominatim-compatible endpoint configured by `window.SANMARYNA_GEOCODING_URL` (default: public Nominatim). Requests are debounced, prior requests are aborted, and sequence guards prevent older responses from replacing newer search results. Queries are constrained to Albania with country code and geographic viewbox; returned coordinates are validated against global latitude/longitude bounds before display. This adapter makes it possible to switch to a self-hosted geocoder without changing search UI. Public Nominatim remains a low-volume development dependency until a compliant production geocoder is deployed.
 
 
 ## Speed-aware voice guidance
@@ -98,14 +99,14 @@ The first voice warning adapts to vehicle speed: 350 m below 40 km/h, 500 m from
 
 ## Road caution warnings — first data-backed stage
 
-The navigation UI now displays a caution line for OSRM maneuver modifiers explicitly marked `sharp left`, `sharp right` or `uturn`. This is a maneuver advisory, not a measured road-safety assessment. The current OSRM route response does not provide a complete per-segment set of OSM `incline`, `surface`, `smoothness` or `hazard` tags, and those tags are not consistently mapped for every road. Therefore the MVP does not infer that an untagged road is safe, does not invent steep-slope alerts, and does not label a road mountainous based only on visual assumptions. A future enrichment service can add those warnings only after route-correlated OSM metadata coverage and data freshness are validated for Albania.
+The navigation UI now displays a caution line for OSRM maneuver modifiers explicitly marked `sharp left`, `sharp right` or `uturn`. This is a maneuver advisory, not a measured road-safety assessment. The current OSRM route response does not provide a complete per-segment set of OSM `incline`, `surface`, `smoothness` or `hazard` tags, and those tags are not consistently mapped for every road. Therefore the MVP does not infer that an untagged road is safe, does not invent steep-slope alerts, and does not label a road mountainous based only on visual assumptions. A future enrichment service can add those warnings only after route-correlated OSM metadata coverage, data freshness and matching accuracy are validated for each supported region.
 
 
 ## OSM road-characteristic enrichment — next design gate
 
 Do not query public Overpass from every GPS update. If road-condition warnings are added, request enrichment only after a route is accepted (and again after rerouting), using a simplified route geometry and a bounded corridor. The enrichment adapter must be optional, time out quickly, cache by route/corridor and data version, and never block route display or turn guidance. A server-side proxy is preferred so query rate, caching, response size and provider fallback can be controlled; the browser must not depend directly on a public Overpass instance for continuous navigation.
 
-The response contract should return route-correlated segments with source OSM element IDs, normalized tags, confidence/coverage metadata and retrieval timestamp. Only explicit, validated tags may produce a warning: for example, `surface`/`smoothness` for rough or poor surfaces and `incline` for a steep grade when its value can be parsed safely. Missing tags mean unknown, not safe. Do not infer a mountain road from terrain appearance or classify a curve as dangerous from sparse route geometry alone. Any warning must identify its basis and be dismissible/non-blocking. Before enabling it for Albania, measure tag coverage on representative urban, coastal, rural and mountain routes, verify matching accuracy against the routed geometry, and set conservative thresholds. Public Overpass availability and usage policy must be reviewed; no paid service or always-on server is introduced without approval.
+The response contract should return route-correlated segments with source OSM element IDs, normalized tags, confidence/coverage metadata and retrieval timestamp. Only explicit, validated tags may produce a warning: for example, `surface`/`smoothness` for rough or poor surfaces and `incline` for a steep grade when its value can be parsed safely. Missing tags mean unknown, not safe. Do not infer a mountain road from terrain appearance or classify a curve as dangerous from sparse route geometry alone. Any warning must identify its basis and be dismissible/non-blocking. Before enabling it in a region, measure tag coverage across representative road classes and terrain, verify matching accuracy against routed geometry, and set conservative thresholds. Store coverage and freshness per region; do not treat one country's validation as proof for another. Public Overpass availability and usage policy must be reviewed; no paid service or always-on server is introduced without approval.
 
 
 ## Optional route road-enrichment adapter
@@ -131,3 +132,12 @@ Response JSON:
 ```
 
 The client currently recognizes only a conservative allowlist: explicitly rough/unpaved OSM `surface` values, poor `smoothness` values, and numeric incline percentages with absolute grade of at least 8%. It ignores unknown tags, unknown values, malformed payloads and all unrecognized hazard labels. Warning text is created with DOM text nodes, not HTML. The endpoint must itself perform route-to-road matching, return only verified tags from identifiable OSM road elements, and avoid extrapolating across missing tags. Missing data means unknown, never safe. The endpoint is not yet deployed, and no steep-grade or surface warnings will appear until a validated service is configured. Public Overpass is not called directly by the browser.
+
+
+## Global geography and regional data architecture
+
+The navigation client is country-agnostic. The map has no country boundary clamp; address search accepts valid coordinates anywhere on Earth. Optional search scoping is configuration-driven: `SANMARYNA_GEOCODING_COUNTRY_CODES`, `SANMARYNA_GEOCODING_VIEWBOX` and `SANMARYNA_GEOCODING_BOUNDED`. With these unset, geocoding is global. Place-catalogue coordinates are validated against global latitude/longitude limits rather than a country rectangle.
+
+Routing and enrichment providers remain behind stable client adapters. Regional data coverage belongs in server-side configuration/metadata, not hardcoded client coordinates. For self-hosted OSRM, the generic builder accepts any Geofabrik region path and the same Compose service can load a named regional graph. A future routing gateway should select the regional backend using origin/destination coverage metadata, source-data timestamp and graph version. Cross-region trips need a connected larger graph or a routing engine/data build that explicitly supports cross-region connectivity; do not stitch independent route responses together as if they were continuous.
+
+The first configured region may be Albania, but every new region must be onboarded through data/configuration, coverage validation and deployment—not a country-specific rewrite of navigation UI or geocoding logic.
