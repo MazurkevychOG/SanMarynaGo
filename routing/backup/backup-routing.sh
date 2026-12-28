@@ -13,12 +13,14 @@ for command in restic jq node find; do command -v "$command" >/dev/null 2>&1 || 
 [[ -d "$OSRM_DATA_DIR/versions" ]] || die "OSRM version directory not found: $OSRM_DATA_DIR/versions"
 node "$APP_DIR/routing/gateway/validate-registry.mjs" "$REGISTRY_PATH" >/dev/null || die "Routing registry validation failed."
 BACKUP_PATHS=("$REGISTRY_PATH")
+GRAPH_COUNT=0
 while IFS= read -r -d '' manifest; do
   graph="$(jq -r '.graphVersion // empty' "$manifest" 2>/dev/null || true)"
   [[ "$graph" =~ ^[A-Za-z0-9._-]+$ ]] || continue
   graph_dir="$(dirname "$manifest")"
   [[ -s "$graph_dir/$graph.osrm" ]] || continue
   BACKUP_PATHS+=("$graph_dir")
+  GRAPH_COUNT=$((GRAPH_COUNT + 1))
 done < <(find "$OSRM_DATA_DIR/versions" -mindepth 3 -maxdepth 3 -type f -name manifest.json -print0)
 while IFS= read -r graph; do
   [[ -n "$graph" ]] || continue
@@ -33,7 +35,7 @@ for path in "${CONFIG_FILES[@]}"; do [[ -e "$path" ]] && BACKUP_PATHS+=("$path")
 export RESTIC_CACHE_DIR="${RESTIC_CACHE_DIR:-/var/cache/restic/sanmarynago}"
 echo "Creating encrypted SanMarynaGO routing backup."
 echo "Repository: configured (credentials are not displayed)"
-echo "Completed graph directories: $(("${#BACKUP_PATHS[@]}" - 1))"
+echo "Completed graph directories: $GRAPH_COUNT"
 restic backup --host "$(hostname -f 2>/dev/null || hostname)" --tag "$RESTIC_TAG" --exclude '*.osm.pbf' --exclude '*.md5' --exclude '.locks' "${BACKUP_PATHS[@]}"
 snapshot_json="$(restic snapshots --json --latest 1 --tag "$RESTIC_TAG")"
 echo "$snapshot_json" | jq -e 'type == "array" and length > 0 and .[0].id' >/dev/null || die "Restic did not report a completed backup snapshot."
