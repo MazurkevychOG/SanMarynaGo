@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+
+const script=new URL('./resolve-baseline-manifest.mjs',import.meta.url).pathname;
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'osrm-baseline-'));
+const registry=path.join(root,'registry.json'), data=path.join(root,'data');
+const manifestPath=path.join(data,'versions','dataset-a','v1','manifest.json');
+const manifest={dataset:'dataset-a',dataRegionPath:'europe/dataset-a',graphVersion:'graph-v1',coverageStatus:'validated',coverageTest:{status:'passed',testCount:3}};
+const entry={id:'region-a',enabled:true,dataRegionPath:'europe/dataset-a',graphVersion:'graph-v1',coverageStatus:'validated'};
+const run=()=>spawnSync(process.execPath,[script,registry,data,'region-a','dataset-a','europe/dataset-a'],{encoding:'utf8'});
+test.before(()=>{fs.mkdirSync(path.dirname(manifestPath),{recursive:true});fs.writeFileSync(manifestPath,JSON.stringify(manifest));fs.writeFileSync(registry,JSON.stringify({regions:[entry],crossRegion:null}));});
+test.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+test('resolves exact active graph manifest',()=>{const r=run();assert.equal(r.status,0,r.stderr);assert.equal(JSON.parse(r.stdout).manifestPath,manifestPath);});
+test('returns no-baseline for a new backend',()=>{fs.writeFileSync(registry,JSON.stringify({regions:[],crossRegion:null}));const r=run();assert.equal(r.status,3);assert.equal(JSON.parse(r.stdout).status,'no-baseline');});
+test('refuses missing or unvalidated active graph manifests',()=>{fs.writeFileSync(registry,JSON.stringify({regions:[entry],crossRegion:null}));fs.writeFileSync(manifestPath,JSON.stringify({...manifest,coverageStatus:'smoke-tested'}));assert.equal(run().status,2);});
+test('rejects ambiguous matching manifests',()=>{fs.writeFileSync(manifestPath,JSON.stringify(manifest));const duplicate=path.join(data,'versions','dataset-b','v2','manifest.json');fs.mkdirSync(path.dirname(duplicate),{recursive:true});fs.writeFileSync(duplicate,JSON.stringify(manifest));assert.equal(run().status,2);});
