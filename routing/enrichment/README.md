@@ -27,6 +27,19 @@ docker compose up -d --build
 curl http://127.0.0.1:8082/health
 ~~~
 
+Example Nginx location (the trailing slash on `proxy_pass` removes the public path prefix):
+
+~~~nginx
+location /road-enrichment/ {
+    proxy_pass http://127.0.0.1:8082/;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+~~~
+
 The API binds privately to loopback port 8082. Route it through the HTTPS reverse proxy on a dedicated path such as /road-enrichment/ and strip that prefix before proxying to the API's /v1/enrich path. Do not expose the container port directly. Set ALLOWED_ORIGINS to exact SanMarynaGO HTTPS origins.
 
 Request: POST /v1/enrich with { "coordinates": [[lon,lat], ...], "corridorMeters": 60, "maxWarnings": 12 }.
