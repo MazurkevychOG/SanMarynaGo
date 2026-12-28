@@ -73,6 +73,16 @@ ls -l config/regions.json.backup-*
 
 Do not restore a backup blindly: use the normal health-checked rollback/promotion flow with a real route smoke test.
 
+## Inspecting backups when the active registry is corrupt
+
+If `regions.json` cannot be parsed or fails strict validation, do not copy a backup over it automatically. First inspect all timestamped backups:
+
+~~~bash
+node inspect-registry-backups.mjs config/regions.json
+~~~
+
+The report checks each regular `.backup-*` file using strict production validation, shows which contain enabled regions, and identifies backups that are eligible for manual review. It never edits the active registry or backup files. A strictly valid backup is only a structurally valid candidate: its backend may be offline or its graph may have changed. Before any explicit restore/promotion, verify the candidate's live health and a real two-point route with turn-by-turn steps. If no backup passes strict validation with an enabled region, do not switch routing. Exit code 2 means the active registry is invalid; exit code 1 means the inspection itself could not complete.
+
 ## Endpoints
 
 - GET /health — gateway process health only.
