@@ -1,0 +1,34 @@
+name: Navigation checks
+
+on:
+  push:
+    branches: [feature/navigation-mvp]
+    paths:
+      - 'navigation.html'
+      - 'routing/**'
+      - '.github/workflows/navigation-checks.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'navigation.html'
+      - 'routing/**'
+      - '.github/workflows/navigation-checks.yml'
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check inline navigation JavaScript syntax
+        run: |
+          node -e "const fs=require('node:fs'); const html=fs.readFileSync('navigation.html','utf8'); const scripts=[...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/g)].map(m=>m[1]).filter(s=>s.trim()); if(!scripts.length) throw new Error('No inline script found'); fs.writeFileSync('/tmp/navigation-inline.js',scripts.at(-1));"
+          node --check /tmp/navigation-inline.js
+      - name: Test route progress calculations
+        run: node routing/test-route-progress.mjs
+      - name: Check OSRM shell scripts
+        run: bash -n routing/osrm/build-albania.sh routing/osrm/test-route.sh
