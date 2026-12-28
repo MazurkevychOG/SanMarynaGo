@@ -62,7 +62,10 @@ transition_alert(){
   local key="$1" status="$2" event="$3" detail="$4"
   local file="$STATE_DIR/$key.state" last="$STATE_DIR/$key.last-alert" previous
   previous="$(cat "$file" 2>/dev/null || true)"
-  if [[ "$status" != "$previous" ]]; then
+  if [[ -z "$previous" ]]; then
+    printf '%s\n' "$status" > "$file"
+    if [[ "$status" != "healthy" ]]; then send_alert "$event" "$detail"; printf '%s\n' "$NOW" > "$last"; fi
+  elif [[ "$status" != "$previous" ]]; then
     printf '%s\n' "$status" > "$file"
     if [[ "$status" == "healthy" ]]; then send_alert "${key}_recovered" "$detail"; else send_alert "$event" "$detail"; fi
     printf '%s\n' "$NOW" > "$last"
