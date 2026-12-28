@@ -28,7 +28,7 @@ button{background:var(--blue);border-color:var(--blue);color:white;cursor:pointe
 #map{height:340px;border:1px solid var(--line);border-radius:12px;z-index:1}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.9fr);gap:12px}
 .point{background:white;border:1px solid var(--line);border-radius:12px;padding:12px;margin:9px 0}
-.point h3{margin:0 0 4px;font-size:16px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.actions button{font-size:14px}
+.point h3{margin:0 0 4px;font-size:16px}.actions{display:flex;gap:8px;flex-wrap:nowrap;margin-top:10px}.actions button{font-size:14px;flex:1 1 0;min-width:0;width:0;display:flex;align-items:center;justify-content:center;text-align:center;white-space:normal;min-height:42px}
 audio{width:100%;margin-top:10px}.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.toolbar select{min-width:180px}
 .back-home{white-space:nowrap;font-weight:600;border-radius:9px;padding:10px 14px;margin-left:auto;flex-shrink:0}
 .gps-toolbar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-top:12px}.gps-toolbar button{min-width:150px}.gps-active{background:#16834a!important;border-color:#16834a!important}
