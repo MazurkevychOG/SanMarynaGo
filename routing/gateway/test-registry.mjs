@@ -47,6 +47,11 @@ test('invalid bounds and out-of-bounds smoke-test coordinates are rejected', () 
   assert.ok(badSmoke.errors.some(value => value.includes('inside backend bounds')));
 });
 
+test('health check coordinate must be inside backend bounds', () => {
+  const result = validateRegistry({ regions: [{ ...productionRegion, healthCheckCoordinate: [30, 43] }] });
+  assert.ok(result.errors.some(value => value.includes('healthCheckCoordinate must be inside backend bounds')));
+});
+
 test('development mode warns on missing production metadata while strict mode fails', () => {
   const minimal = { regions: [{ id: 'region-one', baseUrl: 'https://router.test', bounds: [10, 40, 20, 50] }] };
   assert.equal(validateRegistry(minimal).errors.length, 0);
