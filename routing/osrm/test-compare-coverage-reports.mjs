@@ -6,7 +6,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 const script=new URL('./compare-coverage-reports.mjs',import.meta.url).pathname, dir=fs.mkdtempSync(path.join(os.tmpdir(),'coverage-compare-')), base=path.join(dir,'base.json'), candidate=path.join(dir,'candidate.json');
 const routes=[{id:'urban',type:'urban',origin:'10,50',destination:'10.1,50.1',distanceMeters:10000,durationSeconds:600},{id:'rural',type:'rural',origin:'11,51',destination:'11.1,51.1',distanceMeters:20000,durationSeconds:1200},{id:'intercity',type:'inter-settlement',origin:'12,52',destination:'12.1,52.1',distanceMeters:30000,durationSeconds:1800}];
-const report=results=>({status:'passed',testCount:results.length,results});
+const report=results=>({status:'passed',testCount:results.length,requiredTypes:['urban','rural','inter-settlement'],results});
 const run=(next,env={})=>{fs.writeFileSync(base,JSON.stringify({coverageTest:report(routes)}));fs.writeFileSync(candidate,JSON.stringify(report(next)));return spawnSync(process.execPath,[script,base,candidate],{encoding:'utf8',env:{...process.env,...env}});};
 test.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
 test('accepts equivalent routes and emits comparison evidence',()=>{const r=run(routes);assert.equal(r.status,0,r.stderr);assert.equal(JSON.parse(r.stdout).routeCount,3);});
