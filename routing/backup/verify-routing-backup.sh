@@ -4,14 +4,18 @@ APP_DIR="${SANMARYNAGO_APP_DIR:-/opt/sanmarynago}"
 REGISTRY_PATH="${ROUTING_REGISTRY_PATH:-$APP_DIR/routing/gateway/config/regions.json}"
 OSRM_DATA_DIR="${OSRM_DATA_DIR:-$APP_DIR/routing/osrm/data}"
 RESTIC_TAG="${RESTIC_BACKUP_TAG:-sanmarynago-routing}"
-RESTORE_ROOT="${OSRM_BACKUP_RESTORE_ROOT:-$(mktemp -d /tmp/sanmarynago-restore-check.XXXXXX)}"
+RESTORE_ROOT="${OSRM_BACKUP_RESTORE_ROOT:-}"
 CLEANUP_RESTORE="${OSRM_BACKUP_KEEP_RESTORE:-false}"
 die() { echo "ERROR: $*" >&2; exit 2; }
 for command in restic jq node find; do command -v "$command" >/dev/null 2>&1 || die "Missing required command: $command"; done
 [[ -n "${RESTIC_REPOSITORY:-}" ]] || die "RESTIC_REPOSITORY is not configured."
 [[ -n "${RESTIC_PASSWORD_FILE:-}" && -r "$RESTIC_PASSWORD_FILE" ]] || die "RESTIC_PASSWORD_FILE must point to a readable password file."
-if [[ -e "$RESTORE_ROOT" ]]; then die "Restore target already exists: $RESTORE_ROOT"; fi
-mkdir -p "$RESTORE_ROOT"
+if [[ -n "$RESTORE_ROOT" ]]; then
+  [[ ! -e "$RESTORE_ROOT" ]] || die "Restore target already exists: $RESTORE_ROOT"
+  mkdir -p "$RESTORE_ROOT"
+else
+  RESTORE_ROOT="$(mktemp -d /tmp/sanmarynago-restore-check.XXXXXX)"
+fi
 cleanup() { if [[ "$CLEANUP_RESTORE" != true ]]; then rm -rf -- "$RESTORE_ROOT"; else echo "Restored verification files retained at $RESTORE_ROOT"; fi; }
 trap cleanup EXIT
 snapshots="$(restic snapshots --json --latest 1 --tag "$RESTIC_TAG")"
