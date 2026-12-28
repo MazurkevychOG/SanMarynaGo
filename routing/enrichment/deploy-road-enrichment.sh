@@ -24,7 +24,7 @@ echo "== Step 1/3: build and verify OpenStreetMap road data =="
 bash "$ROOT/build-road-data.sh"
 echo
 echo "== Step 2/3: build and restart the local enrichment API =="
-docker compose up -d --build --force-recreate road-enrichment
+docker compose -p sanmarynago-enrichment up -d --build --force-recreate road-enrichment
 echo
 echo "== Step 3/3: verify local API health =="
 READY=false
@@ -33,7 +33,7 @@ for _ in $(seq 1 30); do
   sleep 2
 done
 if [[ "$READY" != true ]]; then
-  docker compose logs --tail 100 road-enrichment >&2 || true
+  docker compose -p sanmarynago-enrichment logs --tail 100 road-enrichment >&2 || true
   echo "Road enrichment API did not become healthy." >&2
   exit 1
 fi
