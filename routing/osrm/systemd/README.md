@@ -61,6 +61,28 @@ sudo journalctl -u sanmarynago-osrm-monitor.service -n 100 --no-pager
 Set `OSRM_ALERT_WEBHOOK_URL` to an HTTPS JSON webhook endpoint and, if required, `OSRM_ALERT_WEBHOOK_BEARER_TOKEN` to its bearer token. Keep the environment file private and never commit real credentials. The webhook receives `source`, `region`, `status`, `detail`, `graphVersion` and `timestamp` fields. Repeated one-minute checks do not spam notifications: an outage transition is sent once, recovery is sent once, and an ongoing outage is repeated only after the configured interval.
 
 
+## Active graph data freshness checks
+
+A separate read-only checker compares the OSM source timestamp recorded in each enabled active Gateway backend with a configurable freshness window (45 days by default). It verifies that the corresponding immutable graph manifest exists, checks regional and cross-region backends, and reports `fresh`, `stale`, `unknown` or `missing-manifest`. Exit code 1 means at least one active graph is stale; exit code 2 means metadata or its manifest is missing/invalid. It never downloads data, deletes graph files, restarts containers or changes the active registry.
+
+Run it manually:
+
+~~~bash
+OSRM_DATA_DIR=/var/lib/sanmarynago/osrm \
+ROUTING_REGISTRY_PATH=/opt/sanmarynago/routing/gateway/config/regions.json \
+bash /opt/sanmarynago/routing/osrm/check-region-freshness.sh --max-age-days 45
+~~~
+
+For machine-readable output add `--json`. The daily systemd timer is installed by the Ubuntu bootstrap but remains disabled until the dedicated `osrm` account and read permissions for the active registry and graph manifests are configured:
+
+~~~bash
+sudo systemctl enable --now sanmarynago-osrm-freshness.timer
+sudo systemctl start sanmarynago-osrm-freshness.service
+sudo journalctl -u sanmarynago-osrm-freshness.service -n 100 --no-pager
+~~~
+
+A stale result is an operational warning to run the existing scheduled candidate build, then validate and deploy it through the blue/green route-test and promotion workflow. Freshness alone never authorizes automatic promotion.
+
 ## Low-space graph cleanup
 
 A separate daily timer checks the filesystem containing OSRM graphs. If free space is below 20 GiB, it invokes the retention manager to remove only eligible obsolete graph versions until the reserve is met or no more safe candidates remain. The newest three complete versions, active/candidate registry references, and all Docker-mounted versions (including stopped containers) remain protected. Incomplete graph builds and backup repositories are never removed. If protected data prevents reaching the reserve, the service reports the shortfall rather than deleting protected graphs.
