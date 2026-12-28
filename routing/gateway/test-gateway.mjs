@@ -205,7 +205,7 @@ test('sends one outage alert and one recovery alert on backend health transition
     healthAlertFetchImpl: async (url, options) => {
       assert.equal(String(url), 'https://alerts.example/webhook');
       alerts.push(JSON.parse(options.body));
-      return new Response('', { status: 204 });
+      return new Response(null, { status: 204 });
     }
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
