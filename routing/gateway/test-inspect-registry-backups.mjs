@@ -70,3 +70,17 @@ test('ignores directories and unrelated files when enumerating backups', async (
     assert.equal(result.backups[0].file, 'regions.json.backup-one');
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test('counts an enabled cross-region backend as a usable backup', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'smg-backup-cross-region-'));
+  const registryPath = join(dir, 'regions.json');
+  try {
+    const crossRegionRegistry = { regions: [], crossRegion: { ...validRegistry.regions[0], id: 'cross-region' } };
+    await writeFile(registryPath, '{"regions":');
+    await writeFile(registryPath + '.backup-cross', JSON.stringify(crossRegionRegistry));
+    const result = await inspectRegistryBackups({ registryPath });
+    assert.equal(result.backups[0].valid, true);
+    assert.equal(result.backups[0].enabledRegions, 1);
+    assert.equal(result.backups[0].eligibleForManualReview, true);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
