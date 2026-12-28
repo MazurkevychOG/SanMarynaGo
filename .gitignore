@@ -1,2 +1,7 @@
 node_modules/
 .DS_Store
+
+# Local deployment state and potentially private routing endpoints
+routing/gateway/config/regions.json
+routing/gateway/config/regions.next.json
+routing/osrm/data/
