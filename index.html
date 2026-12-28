@@ -9014,6 +9014,10 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
         const sw = document.getElementById('themeDark'); if (sw) sw.checked = dark;
         try { if (map) map.invalidateSize(); } catch (e) { }
     }
+    // Keep an open Navigation tab in sync with the app theme on this same device.
+    window.addEventListener('storage', function (e) {
+        if (e.key === 'theme' && (e.newValue === 'dark' || e.newValue === 'light')) applyTheme(e.newValue);
+    });
     function setTheme(t) {                                  // вибір користувача: застосувати, запам'ятати на пристрої та в його налаштуваннях
         const previousTheme = (curRec().settings || {}).theme || '';
         applyTheme(t);
