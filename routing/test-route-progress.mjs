@@ -81,4 +81,21 @@ assert.equal(smoothHeading(350, 10), 355, 'Smooth heading across north using the
 assert.equal(smoothHeading(10, 350), 5, 'Smooth heading across north in reverse');
 assert.equal(smoothHeading(null, 45), 45, 'Initialize heading from first valid sample');
 
-console.log('Route progress and voice guidance tests passed');
+
+vm.runInContext(
+  extractFunction('getRouteChoiceMetrics') + '\nthis.routeChoiceMetrics = getRouteChoiceMetrics;',
+  context
+);
+const getRouteChoiceMetrics = context.routeChoiceMetrics;
+assert.deepEqual(
+  JSON.parse(JSON.stringify(getRouteChoiceMetrics({ distance: 12500, duration: 900 }, 900))),
+  { distanceKm: 12.5, durationMinutes: 15, deltaSeconds: 0, isFastest: true },
+  'Fastest alternative should be marked and summarized'
+);
+assert.deepEqual(
+  JSON.parse(JSON.stringify(getRouteChoiceMetrics({ distance: 14800, duration: 1025 }, 900))),
+  { distanceKm: 14.8, durationMinutes: 17, deltaSeconds: 125, isFastest: false },
+  'Longer alternative should show its distance, rounded ETA and time difference'
+);
+
+console.log('Route progress, voice guidance and route alternative tests passed');
