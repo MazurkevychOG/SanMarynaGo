@@ -187,11 +187,42 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   await loadPlaces();
   await restorePageState();
  }
+ async function loadAppCardOrder(){
+  // The main app stores its live card order in the same-origin IndexedDB.
+  // This is the same order used for the visible card numbers in SanMarynaGO.
+  try{
+   if(!('indexedDB' in window))return [];
+   const db=await new Promise((resolve,reject)=>{
+    const req=indexedDB.open('my_route_db',1);
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error||new Error('Could not open card order'));
+    req.onblocked=()=>reject(new Error('Card order database is blocked'));
+   });
+   try{
+    if(!db.objectStoreNames.contains('kv'))return [];
+    const state=await new Promise((resolve,reject)=>{
+     const req=db.transaction('kv','readonly').objectStore('kv').get('state');
+     req.onsuccess=()=>resolve(req.result||null);
+     req.onerror=()=>reject(req.error||new Error('Could not read card order'));
+    });
+    return Array.isArray(state?.places)?state.places.map(p=>String(p.id)): [];
+   }finally{db.close();}
+  }catch(e){console.warn('[Audio Guide] Could not read current card order:',e);return [];}
+ }
  async function loadPlaces(){
-  const {data,error}=await client.from('sanmaryna_places').select('id,payload').order('id');
+  const {data,error}=await client.from('sanmaryna_places').select('id,payload');
   if(error)throw error;
-  places=(data||[]).slice().sort((a,b)=>placeName(a).localeCompare(placeName(b),'uk',{sensitivity:'base',numeric:true})||String(a.id).localeCompare(String(b.id),'uk',{numeric:true}));
-  $('placeSelect').innerHTML='<option value="">Select a parent place card…</option>'+places.map(p=>'<option value="'+esc(p.id)+'">'+esc(placeName(p))+' — '+esc(p.id)+'</option>').join('');
+  const rows=(data||[]), appOrder=await loadAppCardOrder(), orderIndex=new Map(appOrder.map((id,i)=>[id,i]));
+  places=rows.slice().sort((a,b)=>{
+   const ai=orderIndex.has(String(a.id))?orderIndex.get(String(a.id)):Number.MAX_SAFE_INTEGER;
+   const bi=orderIndex.has(String(b.id))?orderIndex.get(String(b.id)):Number.MAX_SAFE_INTEGER;
+   return ai-bi||placeName(a).localeCompare(placeName(b),'uk',{sensitivity:'base',numeric:true})||String(a.id).localeCompare(String(b.id),'uk',{numeric:true});
+  });
+  $('placeSelect').innerHTML='<option value="">Select a parent place card…</option>'+places.map(p=>{
+   const index=orderIndex.get(String(p.id));
+   const number=index===undefined?null:index+1;
+   return '<option value="'+esc(p.id)+'">'+(number===null?'':'#'+number+' — ')+esc(placeName(p))+' — '+esc(p.id)+'</option>';
+  }).join('');
   $('newPointBtn').disabled=!$('placeSelect').value;
  }
  function initMap(){
