@@ -44,9 +44,11 @@ while IFS= read -r line; do
   candidate_dir="$VERSION_ROOT/$line"
   candidate_manifest="$candidate_dir/manifest.json"
   # Incomplete folders do not consume the completed-version retention quota.
-  [[ -s "$candidate_manifest" ]] || continue
+  [[ ! -L "$candidate_dir" && ! -L "$candidate_manifest" && -s "$candidate_manifest" ]] || continue
   candidate_graph="$(jq -r '.graphVersion // empty' "$candidate_manifest" 2>/dev/null || true)"
-  [[ -n "$candidate_graph" && -s "$candidate_dir/$candidate_graph.osrm" ]] || continue
+  [[ "$candidate_graph" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && "$candidate_graph" != "." && "$candidate_graph" != ".." ]] || continue
+  candidate_graph_file="$candidate_dir/$candidate_graph.osrm"
+  [[ ! -L "$candidate_graph_file" && -s "$candidate_graph_file" ]] || continue
   count=$((count + 1))
   if (( count <= KEEP )); then
     protected["$line"]=1
