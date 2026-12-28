@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRoutePath, selectRoutingBackend } from './server.mjs';
+import { parseRoutePath, selectRoutingBackend, probeRoutingBackend } from './server.mjs';
 
 const registry = {
   regions: [
@@ -43,4 +43,17 @@ test('does not select disabled or invalid regional entries', () => {
     regions: [{ ...registry.regions[0], enabled: false }, { id: 'bad', baseUrl: 'http://unsafe', bounds: [0,0,1,1] }]
   });
   assert.equal(backend, null);
+});
+
+test('health probe preserves a path prefix in a public OSRM base URL', async () => {
+  let requestedUrl;
+  const result = await probeRoutingBackend(
+    { id: 'albania', baseUrl: 'https://routing.example.net/osrm/albania', healthCheckCoordinate: [19.5, 40.4] },
+    async url => {
+      requestedUrl = new URL(url);
+      return { ok: true, json: async () => ({ code: 'Ok', waypoints: [{}] }) };
+    }
+  );
+  assert.equal(requestedUrl.pathname, '/osrm/albania/nearest/v1/driving/19.5,40.4');
+  assert.equal(result.status, 'passed');
 });
