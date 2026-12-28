@@ -60,6 +60,9 @@ IFS=',' read -r ORIGIN_LON ORIGIN_LAT <<< "$ORIGIN"
 [[ -n "${WEST:-}" && -n "${SOUTH:-}" && -n "${EAST:-}" && -n "${NORTH:-}" && -n "${HEALTH_LON:-}" && -n "${HEALTH_LAT:-}" ]] || usage
 # The strict registry validator performs complete numeric/range and bounds checks.
 
+echo "Detecting adaptive OSRM runtime limits…"
+eval "$(bash "$ROOT/detect-host-profile.sh")"
+
 CONTAINER_NAME="sanmarynago-osrm-${REGION_ID}-candidate"
 if docker container inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
   echo "Candidate container already exists: $CONTAINER_NAME (refusing to replace it)." >&2
