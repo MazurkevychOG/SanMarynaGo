@@ -119,6 +119,7 @@ for file in "$BUILD_DIR"/"$RAW_GRAPH_NAME.osrm"*; do
 done
 
 SMOKE_STATUS="not-run"
+COVERAGE_STATUS="unverified"
 if [[ -n "${OSRM_TEST_COORDINATES:-}" ]]; then
   echo "Starting temporary local OSRM instance for route smoke test…"
   CONTAINER_ID="$(docker run -d --rm --cpus="$OSRM_RUNTIME_CPUS" --memory="$OSRM_RUNTIME_MEMORY_BYTES" -p 127.0.0.1::5000 -v "$BUILD_DIR:/data:ro" "$OSRM_IMAGE" osrm-routed --threads "$OSRM_RUNTIME_THREADS" --algorithm mld "/data/$GRAPH_NAME.osrm")"
@@ -140,6 +141,14 @@ if [[ -n "${OSRM_TEST_COORDINATES:-}" ]]; then
   if [[ "$READY" != true ]]; then echo "Temporary OSRM graph did not become ready for nearest-point checks." >&2; exit 1; fi
   OSRM_BASE_URL="http://127.0.0.1:$HOST_PORT" OSRM_TEST_COORDINATES="$OSRM_TEST_COORDINATES" "$ROOT/test-route.sh"
   SMOKE_STATUS="passed"
+  COVERAGE_STATUS="smoke-tested"
+  if [[ -n "${OSRM_COVERAGE_TESTS_FILE:-}" ]]; then
+    [[ -f "$OSRM_COVERAGE_TESTS_FILE" && ! -L "$OSRM_COVERAGE_TESTS_FILE" ]] || { echo "Coverage suite file must exist and must not be a symlink." >&2; exit 2; }
+    node "$ROOT/validate-coverage-suite.mjs" "http://127.0.0.1:$HOST_PORT" "$OSRM_COVERAGE_TESTS_FILE" > "$BUILD_DIR/coverage-test.json"
+    COVERAGE_STATUS="validated"
+  else
+    echo "WARNING: only the basic smoke route passed. Set OSRM_COVERAGE_TESTS_FILE with at least 3 representative routes before candidate deployment."
+  fi
   stop_router
   trap cleanup EXIT
 else
@@ -147,21 +156,23 @@ else
 fi
 
 if [[ "$KEEP_PBF" != true ]]; then rm -f "$PBF_FILE" "$PBF_FILE.md5"; fi
-cat > "$BUILD_DIR/manifest.json" <<EOF
-{
-  "dataset": "$OSM_DATASET_NAME",
-  "dataSource": "geofabrik",
-  "dataRegionPath": "$OSM_REGION_PATH",
-  "osmDataTimestamp": "$OSM_DATA_TIMESTAMP",
-  "graphVersion": "$GRAPH_NAME",
-  "graphBuiltAt": "$GRAPH_BUILT_AT",
-  "pbfSha256": "$PBF_SHA256",
-  "osrmImage": "$OSRM_IMAGE",
-  "buildResources": {"threads": $OSRM_BUILD_THREADS, "cpus": $OSRM_BUILD_CPUS, "memoryBytes": $OSRM_BUILD_MEMORY_BYTES},
-  "coverageStatus": "$([[ "$SMOKE_STATUS" == passed ]] && echo validated || echo unverified)",
-  "smokeTestStatus": "$SMOKE_STATUS"
-}
-EOF
+jq -n \
+  --arg dataset "$OSM_DATASET_NAME" --arg dataRegionPath "$OSM_REGION_PATH" \
+  --arg osmDataTimestamp "$OSM_DATA_TIMESTAMP" --arg graphVersion "$GRAPH_NAME" \
+  --arg graphBuiltAt "$GRAPH_BUILT_AT" --arg pbfSha256 "$PBF_SHA256" \
+  --arg osrmImage "$OSRM_IMAGE" --arg coverageStatus "$COVERAGE_STATUS" \
+  --arg smokeTestStatus "$SMOKE_STATUS" \
+  --argjson buildResources "{\\"threads\\":$OSRM_BUILD_THREADS,\\"cpus\\":$OSRM_BUILD_CPUS,\\"memoryBytes\\":$OSRM_BUILD_MEMORY_BYTES}" \
+  --slurpfile coverageTest "$BUILD_DIR/coverage-test.json" \
+  '{
+    dataset:$dataset, dataSource:"geofabrik", dataRegionPath:$dataRegionPath,
+    osmDataTimestamp:$osmDataTimestamp, graphVersion:$graphVersion,
+    graphBuiltAt:$graphBuiltAt, pbfSha256:$pbfSha256, osrmImage:$osrmImage,
+    buildResources:$buildResources, coverageStatus:$coverageStatus,
+    smokeTestStatus:$smokeTestStatus,
+    coverageTest:(if ($coverageTest|length)>0 then $coverageTest[0] else null end)
+  }' > "$BUILD_DIR/manifest.json"
+rm -f "$BUILD_DIR/coverage-test.json"
 BUILD_OK=true
 if [[ -n "${OSRM_BUILD_RESULT_FILE:-}" ]]; then
   RESULT_TEMP="${OSRM_BUILD_RESULT_FILE}.tmp"
