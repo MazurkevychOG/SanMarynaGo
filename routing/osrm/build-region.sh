@@ -36,9 +36,9 @@ trap cleanup EXIT
 echo "Downloading Geofabrik extract: $OSM_REGION_PATH"
 curl -fL --retry 3 "$BASE_URL/$OSM_DATASET_NAME-latest.osm.pbf" -o "$PBF_FILE"
 curl -fL --retry 3 "$BASE_URL/$OSM_DATASET_NAME-latest.osm.pbf.md5" -o "$PBF_FILE.md5"
-(cd "$BUILD_DIR" && md5sum -c source.osm.pbf.md5)
+(cd "$BUILD_DIR" && md5sum -c "$OSM_DATASET_NAME-latest.osm.pbf.md5")
 PBF_SHA256="$(sha256sum "$PBF_FILE" | awk '{print $1}')"
-OSM_LAST_MODIFIED="$(curl -fsSI "$BASE_URL/$OSM_DATASET_NAME-latest.osm.pbf" 2>/dev/null | awk 'BEGIN{IGNORECASE=1} /^Last-Modified:/ {sub(/\r$/,""); sub(/^[^:]*:[[:space:]]*/,""); value=$0} END{print value}')"
+OSM_LAST_MODIFIED="$(curl -fsSIL "$BASE_URL/$OSM_DATASET_NAME-latest.osm.pbf" 2>/dev/null | awk 'BEGIN{IGNORECASE=1} /^Last-Modified:/ {sub(/\r$/,""); sub(/^[^:]*:[[:space:]]*/,""); value=$0} END{print value}')"
 OSM_DATA_TIMESTAMP="$(date -u -d "$OSM_LAST_MODIFIED" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || true)"
 GRAPH_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
