@@ -8,6 +8,7 @@ Requires=docker.service
 Type=oneshot
 User=osrm
 Group=docker
+StateDirectory=sanmarynago-osrm-monitor
 Environment=ROUTING_REGISTRY_PATH=/opt/sanmarynago/routing/gateway/config/regions.json
 Environment=OSRM_MONITOR_LOCK_FILE=/run/lock/sanmarynago-osrm-monitor.lock
 ExecStart=/opt/sanmarynago/routing/osrm/monitor-region-backends.sh
