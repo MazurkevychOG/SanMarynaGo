@@ -59,12 +59,20 @@ const allowedLaterLeg = measureRoutePosition([19.8005, 41.3001], loopCoordinates
 assert.ok(allowedLaterLeg.nearestMeters < 1, 'Matching should accept the parallel leg once progress reaches it');
 
 
-vm.runInContext(extractFunction('getAnnouncementStage') + '\nthis.announcementStage = getAnnouncementStage;', context);
+vm.runInContext(extractFunction('getAnnouncementStage') + '\n' + extractFunction('usableHeading') + '\n' + extractFunction('smoothHeading') + '\nthis.announcementStage = getAnnouncementStage; this.headingMath = { usableHeading, smoothHeading };, context);
 const getAnnouncementStage = context.announcementStage;
+const { usableHeading, smoothHeading } = context.headingMath;
 assert.equal(getAnnouncementStage(700, 0), 0, 'Do not announce a maneuver too early');
 assert.equal(getAnnouncementStage(450, 0), 1, 'Announce the first warning at 500 m');
 assert.equal(getAnnouncementStage(400, 1), 0, 'Do not repeat the 500 m warning');
 assert.equal(getAnnouncementStage(120, 1), 2, 'Announce the final warning at 150 m');
 assert.equal(getAnnouncementStage(80, 2), 0, 'Do not repeat the final warning');
+
+assert.equal(usableHeading(90, 3), 90, 'Use GPS heading when moving');
+assert.equal(usableHeading(90, 1), null, 'Ignore heading while nearly stationary');
+assert.equal(usableHeading(null, 5), null, 'Ignore unavailable heading');
+assert.equal(smoothHeading(350, 10), 355, 'Smooth heading across north using the short angular direction');
+assert.equal(smoothHeading(10, 350), 5, 'Smooth heading across north in reverse');
+assert.equal(smoothHeading(null, 45), 45, 'Initialize heading from first valid sample');
 
 console.log('Route progress and voice guidance tests passed');
