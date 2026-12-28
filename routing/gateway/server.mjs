@@ -154,7 +154,7 @@ function metricsResponse(metrics) {
   lines.push('# HELP sanmarynago_gateway_route_duration_ms_sum Sum of route request durations in milliseconds.', '# TYPE sanmarynago_gateway_route_duration_ms_sum counter', 'sanmarynago_gateway_route_duration_ms_sum ' + metrics.durationSum, '# HELP sanmarynago_gateway_route_duration_ms_count Number of completed route proxy requests.', '# TYPE sanmarynago_gateway_route_duration_ms_count counter', 'sanmarynago_gateway_route_duration_ms_count ' + metrics.durationCount);
   return lines.join('\n') + '\n';
 }
-export function createGatewayServer({ registry, allowedOrigins = [], rateLimit = 60, requestTimeoutMs = 12_000, circuitFailureThreshold = 2, circuitCooldownMs = 30_000, healthCheckIntervalMs = 30_000, healthProbeTimeoutMs = 4_000, fetchImpl = fetch, metricsToken = process.env.ROUTING_METRICS_TOKEN || '' } = {}) {
+export function createGatewayServer({ registry, allowedOrigins = [], rateLimit = 60, requestTimeoutMs = 12_000, circuitFailureThreshold = 2, circuitCooldownMs = 30_000, healthCheckIntervalMs = 30_000, healthProbeTimeoutMs = 4_000, fetchImpl = fetch, healthAlertFetchImpl = fetch, metricsToken = process.env.ROUTING_METRICS_TOKEN || '' } = {}) {
   if (!registry || !Array.isArray(registry.regions)) throw new Error('A routing region registry is required.');
   const allow = new Set(allowedOrigins);
   const limit = createRateLimiter({ max: rateLimit });
@@ -196,7 +196,7 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), healthAlertTimeoutMs);
     try {
-      const response = await fetch(target, {
+      const response = await healthAlertFetchImpl(target, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
