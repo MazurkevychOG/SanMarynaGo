@@ -1,0 +1,13 @@
+[Unit]
+Description=Restore-test the latest SanMarynaGO routing backup
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+EnvironmentFile=/etc/sanmarynago/routing-backup.env
+ExecStart=/opt/sanmarynago/routing/backup/verify-routing-backup.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
