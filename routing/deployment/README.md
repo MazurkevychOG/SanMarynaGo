@@ -29,7 +29,7 @@ Install Docker Engine/Compose from the official Docker instructions for the sele
 
 For a new Ubuntu 22.04 or 24.04 server, the repository includes a one-time bootstrap script. It installs Docker Engine/Compose from Docker's official apt repository, Node.js 22, Git and the OSM data tools; clones this branch; creates private configuration under `/etc/sanmaryna/`; deploys Gateway and road enrichment; and enables the weekly enrichment refresh timer.
 
-Run from a fresh server as root (or with sudo):
+First run the read-only readiness check (it does not install or change anything):\n\n~~~bash\nbash preflight-ubuntu-host.sh routing.example.net\n~~~\n\nIt checks Ubuntu version, available RAM/disk, outbound access to required package/data hosts, DNS resolution when a domain is supplied, and local port conflicts. The bootstrap runs this check automatically before installing packages. Default minimums are 4 GiB RAM and 30 GiB free disk under `/opt`; override with `MIN_ROUTING_RAM_GB` and `MIN_ROUTING_DISK_GB` for a small test host. Larger extracts can require substantially more resources. Provider firewall reachability and actual graph capacity still require separate verification.\n\nRun from a fresh server as root (or with sudo):
 
 ~~~bash
 sudo bash install-ubuntu-host.sh https://your-site.example feature/navigation-mvp routing.example.net
