@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { buildRoadIndex, enrichRoute, parseFeatureLine, createServer } from './server.mjs';
 
 const feature = (properties, coordinates = [[19, 40], [19.01, 40]]) => ({
-  type: 'Feature', properties, geometry: { type: 'LineString', coordinates }
+  type: 'Feature', properties: { '@id': properties['@id'] || 'way/42', ...properties }, geometry: { type: 'LineString', coordinates }
 });
 test('parses GeoJSON text sequence records', () => {
   const result = parseFeatureLine('\u001e{"type":"Feature","properties":{"surface":"gravel"},"geometry":{"type":"LineString","coordinates":[]}}');
@@ -15,6 +15,8 @@ test('matches nearby rough road and returns route-relative distance', () => {
   assert.equal(warnings.length, 1);
   assert.equal(warnings[0].type, 'surface');
   assert.equal(warnings[0].value, 'gravel');
+  assert.equal(warnings[0].sourceId, 'way/42');
+  assert.ok(warnings[0].matchDistanceMeters >= 0);
   assert.ok(warnings[0].toMeters >= warnings[0].fromMeters);
 });
 test('does not warn when no tagged road is within corridor', () => {
@@ -23,7 +25,7 @@ test('does not warn when no tagged road is within corridor', () => {
 });
 test('does not borrow tags from a farther parallel road when nearest road is untagged', () => {
   const tagged = feature({ surface: 'gravel' }, [[19, 40], [19.01, 40]]);
-  const nearest = feature({ highway: 'residential' }, [[19, 40.0002], [19.01, 40.0002]]);
+  const nearest = feature({ '@id': 'way/99', highway: 'residential' }, [[19, 40.0002], [19.01, 40.0002]]);
   const index = buildRoadIndex([tagged, nearest]);
   assert.deepEqual(enrichRoute(index.index, [[19.002, 40.0002], [19.004, 40.0002]]), []);
 });
@@ -51,5 +53,8 @@ test('health and enrichment HTTP endpoints work', async t => {
     body: JSON.stringify({ coordinates: [[19.002, 40.0001], [19.004, 40.0001]], corridorMeters: 60 })
   });
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).warnings[0].value, 'gravel');
+  const payload = await response.json();
+  assert.equal(payload.warnings[0].value, 'gravel');
+  assert.equal(payload.warnings[0].sourceId, 'way/42');
+  assert.ok(payload.warnings[0].matchDistanceMeters >= 0);
 });
