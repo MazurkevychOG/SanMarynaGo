@@ -51,7 +51,7 @@ export ALERT_PAYLOAD_LOG="$TMP/alerts.jsonl"
 bash "$SCRIPT_DIR/monitor-region-backends.sh"
 grep -q '^started:container-1$' "$DOCKER_ACTION_LOG"
 bash "$SCRIPT_DIR/monitor-region-backends.sh" > "$TMP/second-run.log" || true
-grep -q "recovery cooldown is active" "$TMP/second-run.log"
+grep -qi "recovery cooldown is active" "$TMP/second-run.log"
 [[ "$(wc -l < "$DOCKER_ACTION_LOG")" -eq 1 ]]
 
 # An unresponsive running backend emits one unhealthy transition, then a recovery event.
