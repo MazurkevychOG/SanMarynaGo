@@ -78,26 +78,38 @@ assert.ok(headingDifference(350, 10) < 21, 'Heading difference must use the shor
 vm.runInContext(
   extractFunction('isGpsFixUsable') + '\n' +
   extractFunction('getAnnouncementLeadDistance') + '\n' +
+  extractFunction('getAnnouncementFinalDistance') + '\n' +
   extractFunction('getAnnouncementStage') + '\n' +
   extractFunction('usableHeading') + '\n' +
   extractFunction('smoothHeading') +
-  '\nthis.announcementStage = getAnnouncementStage; this.announcementLeadDistance = getAnnouncementLeadDistance; this.gpsFixUsable = isGpsFixUsable; this.headingMath = { usableHeading, smoothHeading };',
+  '\nthis.announcementStage = getAnnouncementStage; this.announcementLeadDistance = getAnnouncementLeadDistance; this.announcementFinalDistance = getAnnouncementFinalDistance; this.gpsFixUsable = isGpsFixUsable; this.headingMath = { usableHeading, smoothHeading };',
   context
 );
 const isGpsFixUsable = context.gpsFixUsable;
 const getAnnouncementStage = context.announcementStage;
 const getAnnouncementLeadDistance = context.announcementLeadDistance;
+const getAnnouncementFinalDistance = context.announcementFinalDistance;
 const { usableHeading, smoothHeading } = context.headingMath;
 assert.equal(isGpsFixUsable(5), true, 'Accept a precise GPS fix');
 assert.equal(isGpsFixUsable(75), true, 'Accept a GPS fix at the quality limit');
 assert.equal(isGpsFixUsable(76), false, 'Reject low-quality GPS fixes for guidance');
 assert.equal(isGpsFixUsable(Infinity), false, 'Reject unknown GPS accuracy');
-assert.equal(getAnnouncementLeadDistance(45), 500, 'Use the standard lead distance at normal speeds');
+assert.equal(getAnnouncementLeadDistance(25), 350, 'Use a shorter lead distance at low speed');
+assert.equal(getAnnouncementLeadDistance(45), 500, 'Use the standard lead distance at medium speed');
 assert.equal(getAnnouncementLeadDistance(85), 800, 'Give more advance warning at higher speeds');
 assert.equal(getAnnouncementLeadDistance(70), 800, 'Use the extended warning at the high-speed threshold');
+assert.equal(getAnnouncementLeadDistance(45, 'roundabout'), 700, 'Give complex roundabouts more preparation time');
+assert.equal(getAnnouncementLeadDistance(85, 'fork'), 1100, 'Give high-speed forks the longest preparation time');
+assert.equal(getAnnouncementLeadDistance(45, 'turn', 'sharp right'), 700, 'Treat sharp turns as complex maneuvers');
+assert.equal(getAnnouncementFinalDistance('turn'), 150, 'Keep the standard final warning for ordinary turns');
+assert.equal(getAnnouncementFinalDistance('roundabout'), 220, 'Warn closer to complex maneuvers');
+assert.equal(getAnnouncementStage(800, 0, 70), 0, 'Do not announce before the high-speed lead threshold');
 assert.equal(getAnnouncementStage(500, 0, 70), 1, 'Announce at the exact high-speed lead distance');
-assert.equal(getAnnouncementStage(700, 0, 45), 0, 'Do not announce too early at normal speeds');
+assert.equal(getAnnouncementStage(700, 0, 45), 0, 'Do not announce too early at medium speeds');
 assert.equal(getAnnouncementStage(450, 0, 45), 1, 'Announce the first warning at 500 m');
+assert.equal(getAnnouncementStage(300, 0, 25), 1, 'Announce at the low-speed lead threshold');
+assert.equal(getAnnouncementStage(700, 0, 45, 'roundabout'), 1, 'Use the longer lead for a roundabout');
+assert.equal(getAnnouncementStage(180, 1, 45, 'roundabout'), 2, 'Use the extended final warning for a roundabout');
 assert.equal(getAnnouncementStage(700, 0, 85), 1, 'Announce earlier at high speed');
 assert.equal(getAnnouncementStage(400, 1, 45), 0, 'Do not repeat the first warning');
 assert.equal(getAnnouncementStage(120, 1, 85), 2, 'Announce the final warning at 150 m');
