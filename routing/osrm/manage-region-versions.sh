@@ -92,17 +92,25 @@ while IFS= read -r version_dir; do
   [[ -d "$version_dir" ]] || continue
   version="${version_dir##*/}"
   manifest="$version_dir/manifest.json"
-  # Keep incomplete or malformed directories for diagnosis; never auto-delete staging data.
-  if [[ ! -s "$manifest" ]] || ! jq -e '.graphVersion and (.graphVersion | type == "string")' "$manifest" >/dev/null 2>&1; then
-    echo "KEEP $version (no valid completed manifest)"
+  # Never follow symlinks or trust manifest-controlled paths during retention.
+  if [[ -L "$version_dir" || -L "$manifest" || ! -s "$manifest" ]] ||
+     ! jq -e '.graphVersion and (.graphVersion | type == "string")' "$manifest" >/dev/null 2>&1; then
+    echo "KEEP $version (no safe, valid completed manifest)"
     skipped=$((skipped + 1))
     continue
   fi
   graph="$(jq -r '.graphVersion' "$manifest")"
-  [[ -s "$version_dir/$graph.osrm" ]] || {
-    echo "KEEP $version (manifest graph file is missing; retain for diagnosis)"
-    skipped=$((skipped + 1)); continue;
-  }
+  if [[ ! "$graph" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ || "$graph" == "." || "$graph" == ".." ]]; then
+    echo "KEEP $version (unsafe graphVersion in manifest)"
+    skipped=$((skipped + 1))
+    continue
+  fi
+  graph_file="$version_dir/$graph.osrm"
+  if [[ -L "$graph_file" || ! -s "$graph_file" ]]; then
+    echo "KEEP $version (graph file is missing or a symlink; retain for diagnosis)"
+    skipped=$((skipped + 1))
+    continue
+  fi
   if [[ -n "${protected[$version]+x}" || -n "${protected[graph:$graph]+x}" ]]; then
     echo "KEEP $version (${reason[$version]:-referenced by active registry or candidate})"
     skipped=$((skipped + 1))
