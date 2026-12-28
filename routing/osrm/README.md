@@ -25,6 +25,27 @@ Optional settings: OSM_DATASET_NAME, OSM_DATA_VERSION, OSRM_DATA_DIR, OSRM_IMAGE
 
 A weekly systemd timer template is provided in systemd/. It builds and validates a candidate graph on a Linux Docker host; it does not promote it automatically. See systemd/README.md for installation.
 
+## One-command candidate deployment
+
+After a graph has been built and its manifest reports `coverageStatus: validated`, start it as a parallel candidate and generate a Gateway registry entry:
+
+~~~bash
+./deploy-region-candidate.sh REGION_ID DATASET VERSION PORT HTTPS_BASE_URL \
+  WEST,SOUTH,EAST,NORTH HEALTH_LON,HEALTH_LAT ORIGIN_LON,ORIGIN_LAT DEST_LON,DEST_LAT
+~~~
+
+Example (illustrative coordinates and domain only):
+
+~~~bash
+./deploy-region-candidate.sh albania albania 20261228T120000Z 5101 \
+  https://routing.example.com/osrm/albania \
+  18.0,39.5,21.2,42.8 19.4900,40.4600 19.4900,40.4600 19.5000,40.4700
+~~~
+
+The script verifies the immutable graph and manifest, starts a uniquely named candidate container bound to loopback, waits for a nearest-point response, tests a real route with turn-by-turn steps, writes `routing/gateway/candidate-{id}.json`, and validates the entry in strict mode together with the existing private registry. A failed check removes the candidate container; a successful candidate remains running.
+
+The public HTTPS URL must already be configured on a TLS reverse proxy to forward to the candidate's local port. The script does not create DNS, TLS or firewall rules. It never edits the active Gateway registry or switches traffic. Review the candidate and complete the HTTPS external check and safe registry rollout manually. The old backend should remain available for rollback.
+
 ## Run a versioned graph
 
 The Compose service accepts a path relative to data/ without the .osrm suffix:
