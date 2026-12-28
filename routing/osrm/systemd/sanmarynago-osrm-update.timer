@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly SanMarynaGO OSM data refresh check
+
+[Timer]
+OnCalendar=weekly
+Persistent=true
+RandomizedDelaySec=30m
+Unit=sanmarynago-osrm-update.service
+
+[Install]
+WantedBy=timers.target
