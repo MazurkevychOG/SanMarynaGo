@@ -134,3 +134,18 @@ test('emits request IDs and exposes privacy-safe metrics only with a bearer toke
   assert.match(body, /sanmarynago_gateway_route_duration_ms_count 1/);
   assert.doesNotMatch(body, /1,1;2,2/);
 });
+
+test('rate limits public coverage diagnostics by client IP', async t => {
+  const server = createGatewayServer({
+    registry: { regions: [{ id: 'test-region', baseUrl: 'https://router.example', bounds: [0, 0, 5, 5] }] },
+    rateLimit: 1
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const url = 'http://127.0.0.1:' + server.address().port + '/v1/coverage?coordinates=1,1;2,2';
+  const first = await fetch(url);
+  const second = await fetch(url);
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 429);
+  assert.equal((await second.json()).code, 'RateLimited');
+});
