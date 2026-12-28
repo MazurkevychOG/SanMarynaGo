@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { open, readFile, readdir, rename, unlink, stat } from 'node:fs/promises';
+import { open, readFile, rename, unlink, stat, lstat } from 'node:fs/promises';
 import { dirname, basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { validateRegistry } from './validate-registry.mjs';
@@ -51,8 +51,8 @@ export async function restoreRegistryBackup({ registryPath, backupPath, routeTes
   if (dirname(backupPath) !== directory || !basename(backupPath).startsWith(expectedPrefix)) {
     throw new Error('Backup must be a timestamped backup file beside the active registry.');
   }
-  const backupStat = await stat(backupPath);
-  if (!backupStat.isFile()) throw new Error('Selected backup is not a regular file.');
+  const backupStat = await lstat(backupPath);
+  if (!backupStat.isFile() || backupStat.isSymbolicLink()) throw new Error('Selected backup must be a regular file, not a symbolic link.');
   const backup = JSON.parse(await readFile(backupPath, 'utf8'));
   const validation = validateRegistry(backup, { strict: true });
   if (validation.errors.length) throw new Error('Backup failed strict validation: ' + validation.errors.join(' '));
@@ -87,6 +87,8 @@ export async function restoreRegistryBackup({ registryPath, backupPath, routeTes
   try {
     try { await stat(promotionLockPath); throw new Error('A promotion lock exists. Run registry recovery and retry after manual inspection.'); }
     catch (error) { if (error.code !== 'ENOENT') throw error; }
+    const activeStat = await lstat(registryPath);
+    if (!activeStat.isFile() || activeStat.isSymbolicLink()) throw new Error('Active registry must be a regular file, not a symbolic link.');
     const currentBytes = await readFile(registryPath);
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const corruptPath = join(directory, basename(registryPath) + '.pre-restore-' + stamp + '-' + process.pid);
