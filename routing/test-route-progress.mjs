@@ -98,4 +98,26 @@ assert.deepEqual(
   'Longer alternative should show its distance, rounded ETA and time difference'
 );
 
-console.log('Route progress, voice guidance and route alternative tests passed');
+
+vm.runInContext(
+  extractFunction('normalizeGeocoderResults') + '\nthis.normalizeGeocoderResults = normalizeGeocoderResults;',
+  context
+);
+const normalizeGeocoderResults = context.normalizeGeocoderResults;
+const geocoderResults = normalizeGeocoderResults([
+  { lat: '41.3275', lon: '19.8187', display_name: 'Tirana, Albania' },
+  { lat: '48.8566', lon: '2.3522', display_name: 'Paris, France' },
+  { lat: '41.3', lon: '19.8', display_name: '  ' },
+  { lat: 'not-a-number', lon: '19.8', display_name: 'Invalid coordinates' },
+  { lat: '40.7', lon: '19.9', display_name: 'Vlore, Albania' }
+]);
+assert.equal(geocoderResults.length, 2, 'Only named results with valid coordinates inside Albania should remain');
+assert.equal(geocoderResults[0].display_name, 'Tirana, Albania');
+assert.equal(geocoderResults[1].lon, 19.9);
+assert.deepEqual(
+  JSON.parse(JSON.stringify(normalizeGeocoderResults(null))),
+  [],
+  'Malformed geocoder payloads should safely produce no results'
+);
+
+console.log('Route progress, voice guidance, route alternatives and geocoder tests passed');
