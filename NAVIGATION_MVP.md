@@ -141,3 +141,15 @@ The navigation client is country-agnostic. The map has no country boundary clamp
 Routing and enrichment providers remain behind stable client adapters. Regional data coverage belongs in server-side configuration/metadata, not hardcoded client coordinates. For self-hosted OSRM, the generic builder accepts any Geofabrik region path and the same Compose service can load a named regional graph. A future routing gateway should select the regional backend using origin/destination coverage metadata, source-data timestamp and graph version. Cross-region trips need a connected larger graph or a routing engine/data build that explicitly supports cross-region connectivity; do not stitch independent route responses together as if they were continuous.
 
 The first configured region may be Albania, but every new region must be onboarded through data/configuration, coverage validation and deployment—not a country-specific rewrite of navigation UI or geocoding logic.
+
+
+## Multi-region routing gateway
+
+A Node.js 20+ gateway skeleton is available in `routing/gateway/`. It preserves the existing OSRM-compatible client API, selects one regional graph that contains every requested coordinate, and proxies the request to that graph. If no regional graph contains the whole trip, an explicitly configured connected cross-region graph may handle it. The gateway deliberately refuses to concatenate independent regional routes.
+
+- `server.mjs`: HTTP gateway with health/region endpoints, route coordinate validation, allowlisted OSRM query parameters, CORS allowlist, request timeout and basic per-process rate limiting.
+- `regions.example.json`: empty starter registry; production backends must be configured separately.
+- `test-gateway.mjs`: tests global coordinate parsing, regional graph selection, cross-region coverage and safe rejection when no connected graph exists.
+- `README.md`: configuration, deployment and security requirements.
+
+To use it, deploy the gateway behind HTTPS and set `window.SANMARYNA_ROUTING_BASE_URL` to its base URL before the navigation page loads. The gateway is currently only code: no hosting, active regional graph, DNS, TLS or production registry is provisioned. Bounding boxes are coarse selection indexes; each selected OSRM graph must be validated to contain the actual connected road network. A larger connected graph is required for cross-region journeys.
