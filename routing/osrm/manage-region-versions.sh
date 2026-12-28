@@ -50,7 +50,7 @@ while IFS= read -r line; do
     protected["$line"]=1
     reason["$line"]="within newest $KEEP completed versions"
   fi
-done < <(find "$VERSION_ROOT" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %f\\n' | sort -nr | awk '{print $2}')
+done < <(find "$VERSION_ROOT" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %f\n' | sort -nr | awk '{print $2}')
 
 # Protect graph versions referenced by the live registry or staged candidate files.
 for registry in "$GATEWAY_DIR/config/regions.json" "$GATEWAY_DIR"/candidate-*.json; do
