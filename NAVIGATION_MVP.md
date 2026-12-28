@@ -11,7 +11,8 @@ The first navigation prototype is a standalone page. It does not modify `index.h
 - Current-position request and continuous foreground GPS updates.
 - Place/address search constrained to Albania using Nominatim.
 - Destination selection from search or map click.
-- Driving route preview with distance and estimated duration using the public OSRM demo endpoint.
+- Driving route preview with distance and estimated duration using an isolated routing-provider adapter (currently configured for the public OSRM demo endpoint).
+- Normalized route response shape so a future OSRM/Valhalla/self-hosted provider can be substituted without changing navigation UI or guidance logic.
 - Responsive dark UI for desktop and mobile browsers.
 
 ## Important free-service limitations
@@ -21,12 +22,15 @@ The first navigation prototype is a standalone page. It does not modify `index.h
 - The current prototype is foreground web GPS only. Reliable background navigation while the phone is locked requires native platform work and device testing.
 
 ## Next implementation stages
-1. Validate map rendering, GPS permissions, search and driving route on desktop/iOS/Android.
-2. Add a routing-provider adapter and connect a self-hosted/open routing service for production use.
-3. Add turn-by-turn instructions, rerouting, and speed/ETA display.
-4. Integrate existing SanMarynaGO place cards and Audio Guide without duplicating audio playback logic.
+1. Validate map rendering, GPS permissions, search and driving route on desktop/iOS/Android (manual device testing is still required).
+2. Connect a self-hosted/open routing service for production use; the adapter is now in place, but the public OSRM demo remains the active test provider.
+3. Add walking routes through a provider that supports Albania coverage.
+4. Integrate existing SanMarynaGO Audio Guide playback priority without duplicating audio playback logic.
 5. Design regional offline map packages and local routing with a lawful data distribution strategy.
 6. Add native iOS/Android wrappers or native apps for dependable background GPS and locked-screen behavior.
+
+## Routing adapter
+`navigation.html` calls `requestDrivingRoute(from, to)`, which returns `{ geometry, distance, duration, steps }`. The active adapter is selected by `ROUTING_CONFIG`. Keep provider-specific response parsing inside the adapter; do not couple UI or guidance code to a provider's raw response. The current OSRM demo endpoint is for testing only and has no production SLA.
 
 ## Preview
 Open `navigation.html` from this branch in a static preview environment. GitHub Pages production settings remain unchanged, so this branch is not automatically published at the existing production URL.
