@@ -117,3 +117,19 @@ test('serializes concurrent promotions for the same registry', async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('fails closed on a pre-existing lock and preserves it for manual review', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'smg-promote-stale-lock-'));
+  const registryPath = join(dir, 'regions.json');
+  const lockPath = registryPath + '.lock';
+  const initial = { regions: [oldRegion], crossRegion: null };
+  try {
+    await writeFile(registryPath, JSON.stringify(initial));
+    await writeFile(lockPath, JSON.stringify({ pid: 999999, startedAt: '2026-12-01T00:00:00.000Z' }));
+    await assert.rejects(promoteRegion({
+      registryPath, candidate, routeCoordinates: '13,43;13.5,43.5', fetchImpl: fakeFetch
+    }), /stale lock needs manual review/);
+    assert.deepEqual(JSON.parse(await readFile(registryPath, 'utf8')), initial);
+    assert.match(await readFile(lockPath, 'utf8'), /999999/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
