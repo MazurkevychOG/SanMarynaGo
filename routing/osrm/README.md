@@ -39,6 +39,20 @@ bash detect-host-profile.sh
 
 It prints shell export statements and a human-readable profile. The build/deploy scripts load it automatically; no manual tuning is required. For deterministic testing only, `OSRM_HOST_CPU_OVERRIDE` and `OSRM_HOST_MEMORY_BYTES_OVERRIDE` can override detected values. These are not recommended for production.
 
+### Global runtime admission control for multiple regions
+
+Candidate deployment uses `allocate-runtime-resources.sh` to calculate the remaining OSRM runtime budget across all managed regional containers on the host. Each candidate receives only the remaining thread, CPU and memory allowance; Docker enforces the CPU/RAM limits and OSRM receives the allocated `--threads` value. The allocation is recorded in Docker labels so the next deployment can account for it. A host-wide lock covers the capacity check and container start, preventing two simultaneous candidate deployments from claiming the same capacity.
+
+The allocator includes stopped managed containers because the recovery monitor may start them later. If an existing managed container has no valid allocation labels, the next deployment fails closed rather than guessing its resource use. Review its actual Docker limits and migrate/redeploy it in a controlled maintenance window; this allocator never resizes, stops or restarts existing regions. If no safe capacity remains, deployment is rejected before starting the new container. Add host capacity or schedule the new region for a separate host instead of bypassing the check.
+
+Run the deterministic allocation test with:
+
+~~~bash
+bash test-runtime-allocation.sh
+~~~
+
+This is admission control for candidate OSRM runtime containers; it does not yet dynamically rebalance live regions or constrain parallel graph-build jobs. Existing services are deliberately left untouched.
+
 The profile is intentionally conservative, not a promise that every extract will fit. The pre-download resource estimator remains the first gate; actual build logs and host monitoring should guide later tuning. OSRM documents `--threads` as a common option accepted by its command-line tools. See the [official OSRM command-line tools reference](https://project-osrm.org/docs/v26.4.0/tools).
 
 ## Build a new graph version without touching the live graph
