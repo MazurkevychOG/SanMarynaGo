@@ -1,0 +1,12 @@
+services:
+  osrm-albania:
+    image: ${OSRM_IMAGE:-ghcr.io/project-osrm/osrm-backend:latest}
+    container_name: sanmarynago-osrm-albania
+    command: ["osrm-routed", "--algorithm", "mld", "/data/albania-latest.osrm"]
+    volumes:
+      - ./data:/data:ro
+    ports:
+      # Local-only by default. Put a TLS reverse proxy in front for public access.
+      - "127.0.0.1:5000:5000"
+    restart: unless-stopped
+    init: true
