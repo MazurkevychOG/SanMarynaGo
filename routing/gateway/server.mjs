@@ -1,6 +1,9 @@
 import http from 'node:http';
+import { watch } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { dirname, basename, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { validateRegistry } from './validate-registry.mjs';
 
 const DEFAULT_CONFIG_URL = new URL('./regions.json', import.meta.url);
 const ALLOWED_QUERY = new Set(['alternatives','overview','geometries','steps','annotations','continue_straight','exclude','radiuses','bearings','approaches','hints','waypoints','generate_hints','skip_waypoints','snapping','number']);
@@ -166,16 +169,39 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
 }
 
 async function main() {
-  const registryPath = process.env.ROUTING_REGISTRY_PATH;
-  const configUrl = registryPath ? new URL('file://' + (registryPath.startsWith('/') ? '' : process.cwd() + '/') + registryPath) : DEFAULT_CONFIG_URL;
-  const registry = JSON.parse(await readFile(configUrl, 'utf8'));
+  const registryPath = resolve(process.env.ROUTING_REGISTRY_PATH || new URL('./regions.json', import.meta.url).pathname);
+  const loadRegistry = async () => {
+    const parsed = JSON.parse(await readFile(registryPath, 'utf8'));
+    const validation = validateRegistry(parsed);
+    if (validation.errors.length) throw new Error('Invalid routing registry: ' + validation.errors.join(' '));
+    return parsed;
+  };
+  const registry = await loadRegistry();
   const allowedOrigins = String(process.env.ROUTING_ALLOWED_ORIGINS || '').split(',').map(value => value.trim()).filter(Boolean);
   const port = Number(process.env.PORT || 8080);
   const host = process.env.HOST || '127.0.0.1';
   const server = createGatewayServer({ registry, allowedOrigins, rateLimit: Number(process.env.ROUTING_RATE_LIMIT || 60) });
-  server.listen(port, host, () => process.stdout.write('Routing gateway listening on ' + host + ':' + port + '\n'));
-}
+  server.listen(port, host, () => process.stdout.write('Routing gateway listening on ' + host + ':' + port + '\\n'));
 
+  // Watch the containing directory so atomic rename-based registry deployments are observed.
+  let reloadTimer;
+  const watcher = watch(dirname(registryPath), (_event, filename) => {
+    if (filename && filename.toString() !== basename(registryPath)) return;
+    clearTimeout(reloadTimer);
+    reloadTimer = setTimeout(async () => {
+      try {
+        const next = await loadRegistry();
+        for (const key of Object.keys(registry)) delete registry[key];
+        Object.assign(registry, next);
+        process.stdout.write('Routing registry reloaded successfully.\\n');
+      } catch (error) {
+        process.stderr.write('Routing registry reload rejected; previous configuration remains active: ' + error.message + '\\n');
+      }
+    }, 150);
+    reloadTimer.unref?.();
+  });
+  watcher.on('error', error => process.stderr.write('Registry watcher error: ' + error.message + '\\n'));
+}
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch(error => { process.stderr.write(error.message + '\n'); process.exitCode = 1; });
 }
