@@ -21,4 +21,4 @@ if (lines[end].endsWith('\\')) {
   throw new Error(`Final Docker command line ${end + 1} must not end with a continuation backslash.`);
 }
 
-process.stdout.write('OSRM candidate Docker command continuation test passed.\\n');
+process.stdout.write('OSRM candidate Docker command continuation test passed.\n');
