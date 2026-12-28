@@ -51,6 +51,21 @@ export OSRM_TEST_COORDINATES="$ORIGIN;$DESTINATION"
 echo "== Step 1/2: download, checksum, build and route-test immutable graph =="
 "$ROOT/build-region.sh"
 
+# build-region.sh intentionally exits successfully when the downloaded source
+# and OSRM image match an existing validated graph. In that case it removes
+# the temporary version directory, so there is no candidate to deploy.
+EXPECTED_MANIFEST="${OSRM_DATA_DIR:-$ROOT/data}/versions/$DATASET/$VERSION/manifest.json"
+if "$ROOT/check-built-graph.sh" "$EXPECTED_MANIFEST"; then
+  :
+else
+  BUILD_RESULT=$?
+  if [[ "$BUILD_RESULT" -eq 10 ]]; then
+    echo "No routing update is needed; the active Gateway registry and containers remain untouched."
+    exit 0
+  fi
+  exit "$BUILD_RESULT"
+fi
+
 echo
 echo "== Step 2/2: start parallel candidate and validate its local route =="
 "$ROOT/deploy-region-candidate.sh" "$REGION_ID" "$DATASET" "$VERSION" "$PORT" \
