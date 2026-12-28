@@ -24,26 +24,24 @@ try {
     console.log(JSON.stringify({status:'no-baseline',reason:'active-backend-does-not-match-dataset-or-is-not-validated'}));
     process.exit(3);
   }
-  const versionsRoot = path.resolve(dataDir,'versions');
-  const targetRoot = path.resolve(versionsRoot);
-  if (!targetRoot.startsWith(path.resolve(dataDir)+path.sep)) fail('Invalid data directory.');
-  const datasets = fs.readdirSync(versionsRoot,{withFileTypes:true});
+  const dataRoot = path.resolve(dataDir);
+  if (fs.lstatSync(dataRoot).isSymbolicLink() || !fs.statSync(dataRoot).isDirectory()) fail('OSRM data root must be a real directory.');
+  const versionsRoot = path.join(dataRoot,'versions');
+  if (!fs.existsSync(versionsRoot) || fs.lstatSync(versionsRoot).isSymbolicLink() || !fs.statSync(versionsRoot).isDirectory()) fail('OSRM versions directory is missing or unsafe.');
+  const datasetRoot = path.join(versionsRoot,dataset);
+  if (!fs.existsSync(datasetRoot) || fs.lstatSync(datasetRoot).isSymbolicLink() || !fs.statSync(datasetRoot).isDirectory()) fail('Dataset graph directory is missing or unsafe.');
   const found = [];
-  for (const datasetDir of datasets) {
-    if (!datasetDir.isDirectory() || datasetDir.isSymbolicLink()) continue;
-    const datasetPath = path.join(versionsRoot,datasetDir.name);
-    for (const versionDir of fs.readdirSync(datasetPath,{withFileTypes:true})) {
-      if (!versionDir.isDirectory() || versionDir.isSymbolicLink()) continue;
-      const manifestPath = path.join(datasetPath,versionDir.name,'manifest.json');
-      try {
-        const stat=fs.lstatSync(manifestPath);
-        if (!stat.isFile() || stat.isSymbolicLink()) continue;
-        const manifest=JSON.parse(fs.readFileSync(manifestPath,'utf8'));
-        if (manifest.graphVersion===entry.graphVersion && manifest.dataset===dataset &&
-            manifest.dataRegionPath===dataRegionPath && manifest.coverageStatus==='validated' &&
-            manifest.coverageTest?.status==='passed' && manifest.coverageTest?.testCount>=3) found.push(manifestPath);
-      } catch {}
-    }
+  for (const versionDir of fs.readdirSync(datasetRoot,{withFileTypes:true})) {
+    if (!versionDir.isDirectory() || versionDir.isSymbolicLink()) continue;
+    const manifestPath = path.join(datasetRoot,versionDir.name,'manifest.json');
+    try {
+      const stat=fs.lstatSync(manifestPath);
+      if (!stat.isFile() || stat.isSymbolicLink()) continue;
+      const manifest=JSON.parse(fs.readFileSync(manifestPath,'utf8'));
+      if (manifest.graphVersion===entry.graphVersion && manifest.dataset===dataset &&
+          manifest.dataRegionPath===dataRegionPath && manifest.coverageStatus==='validated' &&
+          manifest.coverageTest?.status==='passed' && manifest.coverageTest?.testCount>=3) found.push(manifestPath);
+    } catch {}
   }
   if (found.length !== 1) fail(found.length ? 'More than one matching active graph manifest was found.' : 'Active graph manifest was not found or failed coverage validation.');
   console.log(JSON.stringify({status:'found',manifestPath:found[0],graphVersion:entry.graphVersion,backendId:entry.id,requestedBackendId:backendId}));
