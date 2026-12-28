@@ -3,6 +3,7 @@ services:
     name: sanmarynago-routing-gateway
     runtime: node
     plan: free
+    region: frankfurt
     buildCommand: >-
       node --check routing/gateway/server.mjs &&
       node routing/gateway/validate-registry.mjs routing/gateway/regions.example.json --strict
