@@ -10,9 +10,9 @@ if [[ ! -f /etc/sanmaryna/road-enrichment.env ]]; then
   install -m 0600 "$ROOT/.env.example" /etc/sanmaryna/road-enrichment.env
   echo "Created /etc/sanmaryna/road-enrichment.env from the example."
 fi
-sed "s|@REPO_DIR@|$REPO_ROOT|g" "$ROOT/systemd/sanmaryna-road-enrichment.service" > /etc/systemd/system/sanmaryna-road-enrichment.service
-install -m 0644 "$ROOT/systemd/sanmaryna-road-enrichment.timer" /etc/systemd/system/sanmaryna-road-enrichment.timer
-chmod 0644 /etc/systemd/system/sanmaryna-road-enrichment.service
+sed "s|@REPO_DIR@|$REPO_ROOT|g" "$ROOT/systemd/sanmarynago-road-enrichment.service" > /etc/systemd/system/sanmarynago-road-enrichment.service
+install -m 0644 "$ROOT/systemd/sanmarynago-road-enrichment.timer" /etc/systemd/system/sanmarynago-road-enrichment.timer
+chmod 0644 /etc/systemd/system/sanmarynago-road-enrichment.service
 systemctl daemon-reload
 echo "Installed the weekly timer but did not enable it."
 echo "1. Edit /etc/sanmaryna/road-enrichment.env and set ALLOWED_ORIGINS to the exact HTTPS site origin."
