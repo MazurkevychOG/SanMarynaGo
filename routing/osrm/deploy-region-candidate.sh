@@ -33,6 +33,11 @@ BOUNDS="$6"; HEALTH_COORD="$7"; ORIGIN="$8"; DESTINATION="$9"
 
 [[ "$REGION_ID" =~ ^[a-z0-9][a-z0-9-]{1,62}$ ]] || { echo "Invalid REGION_ID." >&2; exit 2; }
 [[ "$DATASET" =~ ^[a-zA-Z0-9_-]+$ ]] || { echo "Invalid DATASET." >&2; exit 2; }
+
+# Hold the same dataset lock while validating and mounting the candidate graph.
+mkdir -p "$DATA_DIR/.locks"
+exec 9>"$DATA_DIR/.locks/$DATASET.lock"
+flock -n 9 || { echo "Another build/deploy/retention operation is active for $DATASET." >&2; exit 2; }
 [[ "$VERSION" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "Invalid VERSION." >&2; exit 2; }
 [[ "$PORT" =~ ^[0-9]+$ ]] && (( PORT >= 1024 && PORT <= 65535 )) || { echo "PORT must be between 1024 and 65535." >&2; exit 2; }
 [[ "$PUBLIC_URL" =~ ^https://[^/]+(/[^?#]*)?$ ]] || { echo "HTTPS_BASE_URL must be an HTTPS URL without query or fragment." >&2; exit 2; }
