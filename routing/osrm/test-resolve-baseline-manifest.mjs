@@ -14,7 +14,7 @@ const entry={id:'region-a',enabled:true,dataRegionPath:'europe/dataset-a',graphV
 const run=()=>spawnSync(process.execPath,[script,registry,data,'region-a','dataset-a','europe/dataset-a'],{encoding:'utf8'});
 test.before(()=>{fs.mkdirSync(path.dirname(manifestPath),{recursive:true});fs.writeFileSync(manifestPath,JSON.stringify(manifest));fs.writeFileSync(registry,JSON.stringify({regions:[entry],crossRegion:null}));});
 test.after(()=>fs.rmSync(root,{recursive:true,force:true}));
-test('resolves exact active graph manifest',()=>{const r=run();assert.equal(r.status,0,r.stderr);assert.equal(JSON.parse(r.stdout).manifestPath,manifestPath);});
+test('resolves active graph by dataset path even when candidate backend ID is versioned',()=>{const r=run();assert.equal(r.status,0,r.stderr);assert.equal(JSON.parse(r.stdout).manifestPath,manifestPath);assert.equal(JSON.parse(r.stdout).backendId,'region-a');});
 test('returns no-baseline for a new backend',()=>{fs.writeFileSync(registry,JSON.stringify({regions:[],crossRegion:null}));const r=run();assert.equal(r.status,3);assert.equal(JSON.parse(r.stdout).status,'no-baseline');});
 test('refuses missing or unvalidated active graph manifests',()=>{fs.writeFileSync(registry,JSON.stringify({regions:[entry],crossRegion:null}));fs.writeFileSync(manifestPath,JSON.stringify({...manifest,coverageStatus:'smoke-tested'}));assert.equal(run().status,2);});
-test('rejects ambiguous matching manifests',()=>{fs.writeFileSync(manifestPath,JSON.stringify(manifest));const duplicate=path.join(data,'versions','dataset-b','v2','manifest.json');fs.mkdirSync(path.dirname(duplicate),{recursive:true});fs.writeFileSync(duplicate,JSON.stringify(manifest));assert.equal(run().status,2);});
+test('rejects multiple active registry entries for the same data region',()=>{fs.writeFileSync(registry,JSON.stringify({regions:[entry,{...entry,id:'region-a-v2'}],crossRegion:null}));assert.equal(run().status,2);});
