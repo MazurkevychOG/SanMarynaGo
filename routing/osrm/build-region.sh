@@ -31,7 +31,7 @@ GRAPH_NAME="$OSM_DATASET_NAME-$VERSION"
 GRAPH_PATH="$BUILD_DIR/$GRAPH_NAME.osrm"
 
 RESOURCE_ESTIMATOR="$ROOT/estimate-region-resources.sh"
-if [[ -x "$RESOURCE_ESTIMATOR" ]]; then
+if [[ -f "$RESOURCE_ESTIMATOR" ]]; then
   bash "$RESOURCE_ESTIMATOR" "$BASE_URL/$OSM_DATASET_NAME-latest.osm.pbf" "$DATA_DIR"
 else
   echo "Resource estimator is missing; refusing to download an extract without a pre-download capacity check." >&2
