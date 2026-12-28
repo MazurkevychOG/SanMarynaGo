@@ -53,6 +53,7 @@ COVERAGE_STATUS="$(jq -er '.coverageStatus' "$MANIFEST")"
 
 IFS=',' read -r WEST SOUTH EAST NORTH <<< "$BOUNDS"
 IFS=',' read -r HEALTH_LON HEALTH_LAT <<< "$HEALTH_COORD"
+IFS=',' read -r ORIGIN_LON ORIGIN_LAT <<< "$ORIGIN"
 [[ -n "${WEST:-}" && -n "${SOUTH:-}" && -n "${EAST:-}" && -n "${NORTH:-}" && -n "${HEALTH_LON:-}" && -n "${HEALTH_LAT:-}" ]] || usage
 # The strict registry validator performs complete numeric/range and bounds checks.
 
@@ -96,7 +97,7 @@ jq -n \
   --arg graphBuiltAt "$GRAPH_BUILT_AT" --arg checkedAt "$CHECKED_AT" \
   --argjson bounds "[$WEST,$SOUTH,$EAST,$NORTH]" \
   --argjson healthCoordinate "[$HEALTH_LON,$HEALTH_LAT]" \
-  --argjson smokeCoordinate "[$(printf '%s' "$ORIGIN" | tr ',' ' ')]" \
+  --argjson smokeCoordinate "[$ORIGIN_LON,$ORIGIN_LAT]" \
   '{
     id:$id, baseUrl:$baseUrl, bounds:$bounds, enabled:true,
     dataSource:$dataSource, dataRegionPath:$dataRegionPath,
