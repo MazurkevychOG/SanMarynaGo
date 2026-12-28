@@ -72,6 +72,8 @@ const getAnnouncementLeadDistance = context.announcementLeadDistance;
 const { usableHeading, smoothHeading } = context.headingMath;
 assert.equal(getAnnouncementLeadDistance(45), 500, 'Use the standard lead distance at normal speeds');
 assert.equal(getAnnouncementLeadDistance(85), 800, 'Give more advance warning at higher speeds');
+assert.equal(getAnnouncementLeadDistance(70), 800, 'Use the extended warning at the high-speed threshold');
+assert.equal(getAnnouncementStage(500, 0, 70), 1, 'Announce at the exact high-speed lead distance');
 assert.equal(getAnnouncementStage(700, 0, 45), 0, 'Do not announce too early at normal speeds');
 assert.equal(getAnnouncementStage(450, 0, 45), 1, 'Announce the first warning at 500 m');
 assert.equal(getAnnouncementStage(700, 0, 85), 1, 'Announce earlier at high speed');
