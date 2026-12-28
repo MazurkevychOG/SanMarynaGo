@@ -10,13 +10,13 @@ if [[ "$1" == "ps" && "$2" == "-aq" ]]; then exit 0; fi
 exit 1
 MOCK
 chmod +x "$TMP/bin/docker"
-mkdir -p "$TMP/data/versions/sample/incomplete-newest"
 for version in v1 v2 v3; do
   mkdir -p "$TMP/data/versions/sample/$version"
   printf '{"graphVersion":"sample-%s"}\n' "$version" > "$TMP/data/versions/sample/$version/manifest.json"
   printf "test-graph\\n" > "$TMP/data/versions/sample/$version/sample-$version.osrm"
   sleep 1
 done
+mkdir -p "$TMP/data/versions/sample/incomplete-newest"
 export PATH="$TMP/bin:$PATH" OSRM_DATA_DIR="$TMP/data"
 DRY_RUN="$(bash "$SCRIPT_DIR/manage-region-versions.sh" sample --keep 2)"
 printf '%s\\n' "$DRY_RUN"
