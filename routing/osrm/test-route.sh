@@ -11,12 +11,14 @@ if [[ ! "$ROUTE_COORDINATES" =~ ^-?[0-9]+([.][0-9]+)?,-?[0-9]+([.][0-9]+)?\;-?[0
 fi
 ROUTE_URL="${BASE_URL}/route/v1/driving/${ROUTE_COORDINATES}?overview=false&steps=true"
 
-for command in curl jq; do
+for command in curl jq node; do
   if ! command -v "$command" >/dev/null 2>&1; then
     echo "Missing required command: $command" >&2
     exit 2
   fi
 done
+
+node "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/validate-route-coordinates.mjs" "$ROUTE_COORDINATES"
 
 echo "Checking OSRM route service: $BASE_URL"
 response="$(curl --connect-timeout 5 --max-time 45 --fail --silent --show-error "$ROUTE_URL")"
