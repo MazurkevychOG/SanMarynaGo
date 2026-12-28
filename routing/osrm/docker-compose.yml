@@ -1,7 +1,6 @@
 services:
   osrm-router:
     image: ${OSRM_IMAGE:-ghcr.io/project-osrm/osrm-backend:latest}
-    container_name: sanmarynago-osrm-router
     command: ["osrm-routed", "--algorithm", "mld", "/data/${OSRM_GRAPH_NAME:-${OSRM_DATASET_NAME:-region-latest}}.osrm"]
     volumes:
       - ./data:/data:ro
