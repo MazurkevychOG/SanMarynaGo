@@ -32,6 +32,12 @@ The first navigation prototype is a standalone page. It does not modify `index.h
 ## Routing adapter
 `navigation.html` calls `requestDrivingRoute(from, to)`, which returns `{ geometry, distance, duration, steps }`. The active adapter is selected by `ROUTING_CONFIG`. Keep provider-specific response parsing inside the adapter; do not couple UI or guidance code to a provider's raw response. The current OSRM demo endpoint is for testing only and has no production SLA.
 
+## Route progress and maneuver validation
+
+Navigation progress is measured against the routed geometry rather than the straight-line distance to the destination. The client projects the GPS position onto route segments, estimates distance traveled along the route, and uses that value for remaining distance, progress percentage and ETA. Maneuver locations are projected onto the same geometry and kept in route order, so a GPS update that jumps past a turn can advance the instruction instead of waiting forever for the device to come within a small radius. Arrival requires both a short remaining route distance and proximity to the destination.
+
+The OSRM adapter rejects incomplete geometries, non-positive distance/duration and responses without maneuver steps. `routing/test-route-progress.mjs` tests on-route progress, lateral GPS offset and off-route detection. GitHub Actions runs JavaScript syntax checks, route-progress tests and shell syntax checks on navigation changes. Automated geometry tests do not replace real-device GPS and route testing.
+
 ## Self-hosted Albania routing package
 
 A first OSRM deployment package is available under `routing/osrm/`:
