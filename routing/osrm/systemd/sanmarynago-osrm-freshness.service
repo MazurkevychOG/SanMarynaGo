@@ -1,0 +1,12 @@
+[Unit]
+Description=Check freshness of active SanMarynaGO OSRM graph data
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=osrm
+Group=osrm
+Environment=ROUTING_REGISTRY_PATH=/opt/sanmarynago/routing/gateway/config/regions.json
+Environment=OSRM_DATA_DIR=/var/lib/sanmarynago/osrm
+Environment=OSRM_MAX_DATA_AGE_DAYS=45
+ExecStart=/opt/sanmarynago/routing/osrm/check-region-freshness.sh
