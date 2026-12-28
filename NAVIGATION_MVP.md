@@ -32,5 +32,17 @@ The first navigation prototype is a standalone page. It does not modify `index.h
 ## Routing adapter
 `navigation.html` calls `requestDrivingRoute(from, to)`, which returns `{ geometry, distance, duration, steps }`. The active adapter is selected by `ROUTING_CONFIG`. Keep provider-specific response parsing inside the adapter; do not couple UI or guidance code to a provider's raw response. The current OSRM demo endpoint is for testing only and has no production SLA.
 
+## Self-hosted Albania routing package
+
+A first OSRM deployment package is available under `routing/osrm/`:
+- `build-albania.sh` downloads the public Geofabrik Albania PBF, checks its MD5, then runs OSRM car-profile extraction, MLD partition and customization.
+- `docker-compose.yml` runs `osrm-routed` with the generated MLD graph and binds the service to localhost only.
+- `routing/osrm/README.md` documents requirements, build, local route smoke test, network security, data updates and attribution.
+- `routing/osrm/.gitignore` keeps downloaded PBF and generated graph files out of Git.
+
+The navigation client accepts an optional `window.SANMARYNA_ROUTING_BASE_URL` value set before the navigation script loads. If absent, it continues using the public OSRM demo endpoint for development. Do not switch production clients until the self-hosted service is deployed behind HTTPS, CORS is verified, rate limits and monitoring are configured, and real-device tests pass.
+
+This repository does not include a running server or any paid hosting. The OSRM container image currently defaults to `latest` for initial development; pin a tested image version or digest before production.
+
 ## Preview
 Open `navigation.html` from this branch in a static preview environment. GitHub Pages production settings remain unchanged, so this branch is not automatically published at the existing production URL.
