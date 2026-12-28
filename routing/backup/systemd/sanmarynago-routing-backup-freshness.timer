@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily SanMarynaGO routing backup freshness check
+
+[Timer]
+OnCalendar=*-*-* 05:00:00
+RandomizedDelaySec=15m
+Persistent=true
+Unit=sanmarynago-routing-backup-freshness.service
+
+[Install]
+WantedBy=timers.target
