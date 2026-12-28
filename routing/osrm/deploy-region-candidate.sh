@@ -108,7 +108,7 @@ fi
 CHECKED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 CANDIDATE_FILE="$GATEWAY_DIR/candidate-$REGION_ID.json"
 TEMP_REGISTRY="$(mktemp)"
-trap 'rm -f "$TEMP_REGISTRY"; cleanup_on_failure' EXIT
+trap 'rm -f "$TEMP_REGISTRY"; cleanup_candidate_route; cleanup_on_failure' EXIT
 
 jq -n \
   --arg id "$REGION_ID" --arg baseUrl "$PUBLIC_URL" \
