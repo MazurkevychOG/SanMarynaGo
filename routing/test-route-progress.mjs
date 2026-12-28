@@ -198,9 +198,9 @@ const normalizeRoadEnrichment = context.normalizeRoadEnrichment;
 const denseRoute = Array.from({ length: 1000 }, (_, i) => [19 + i / 10000, 41 + i / 10000]);
 const simplifiedRoute = simplifyRouteForEnrichment(denseRoute);
 assert.ok(simplifiedRoute.length <= 180, 'Road enrichment requests must cap route geometry size');
-assert.deepEqual(simplifiedRoute[0], denseRoute[0], 'Keep the route start when simplifying');
-assert.deepEqual(simplifiedRoute.at(-1), denseRoute.at(-1), 'Keep the route destination when simplifying');
-assert.deepEqual(simplifyRouteForEnrichment([[19.8, 41.3]]), [], 'Reject route geometry without a segment');
+assert.deepEqual(JSON.parse(JSON.stringify(simplifiedRoute[0])), denseRoute[0], 'Keep the route start when simplifying');
+assert.deepEqual(JSON.parse(JSON.stringify(simplifiedRoute.at(-1))), denseRoute.at(-1), 'Keep the route destination when simplifying');
+assert.deepEqual(JSON.parse(JSON.stringify(simplifyRouteForEnrichment([[19.8, 41.3]]))), [], 'Reject route geometry without a segment');
 const verifiedWarnings = normalizeRoadEnrichment({ warnings: [
   { type: 'surface', value: 'gravel', fromMeters: 100, toMeters: 450 },
   { type: 'smoothness', value: 'very_bad' },
