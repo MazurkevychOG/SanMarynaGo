@@ -52,6 +52,38 @@ class RoadAuditTests(unittest.TestCase):
             finally:
                 audit.close()
 
+    def test_large_transitive_chain_and_high_degree_junction(self):
+        with tempfile.TemporaryDirectory() as temp:
+            audit = self.make_audit(temp)
+            try:
+                # A long chain exercises union-by-size and path compression.
+                for index in range(1200):
+                    audit.add_way(10000 + index, "residential",
+                                  [index + 1, index + 2, index + 3])
+                # Many ways sharing one node exercise streaming incidence groups.
+                for index in range(300):
+                    audit.add_way(30000 + index, "service",
+                                  [50000 + index, 999999, 60000 + index])
+                components = audit.report("synthetic-large.osm.pbf")["componentAnalysis"]
+                self.assertEqual(components["componentCount"], 2)
+                self.assertEqual(components["largestComponent"]["wayCount"], 1200)
+                self.assertEqual(components["topComponents"][0]["reviewPriority"], "low")
+            finally:
+                audit.close()
+
+    def test_major_isolated_component_gets_advisory_review_signal(self):
+        with tempfile.TemporaryDirectory() as temp:
+            audit = self.make_audit(temp)
+            try:
+                audit.add_way(1, "primary", [10, 11, 12])
+                audit.add_way(2, "residential", [12, 13, 14])
+                audit.add_way(3, "trunk", [20, 21, 22])
+                components = audit.report("sample.osm.pbf")["componentAnalysis"]
+                isolated = next(item for item in components["topComponents"]
+                                if item["representativeWayId"] == "3")
+                self.assertEqual(isolated["reviewPriority"], "high")
+                self.assertIn("advisory-heuristic", components["reviewScoring"]["status"])
+
     def test_legitimate_shared_endpoint_is_not_isolated(self):
         with tempfile.TemporaryDirectory() as temp:
             audit = self.make_audit(temp)
