@@ -143,7 +143,7 @@ A first implementation is available in `routing/enrichment/`:
 - Docker Compose binds the API to loopback; place it behind the existing HTTPS reverse proxy.
 - Synthetic tests cover rough surfaces, smoothness, incline, no-match behavior, input limits and the HTTP contract.
 
-The service is optional and is not enabled in the browser until `SANMARYNA_ROAD_ENRICHMENT_URL` is configured. The first Albania extract, deployment and real-route accuracy validation are still outstanding. See `routing/enrichment/README.md` for the build and deployment procedure.
+The service is optional and is not enabled in the browser until `SANMARYNA_ROAD_ENRICHMENT_URL` is configured. Same-host deployment automation is now available: `deploy-road-enrichment.sh` builds and verifies the regional extract, recreates the local container and checks health; a systemd timer template supports weekly refresh. Warnings carry an OSM source element ID and match distance. The first real Albania extract, deployment, HTTPS proxy configuration and route-accuracy validation are still outstanding. See `routing/enrichment/README.md` for the procedure.
 
 ## Global geography and regional data architecture
 
