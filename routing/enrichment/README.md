@@ -23,7 +23,7 @@ The script verifies Geofabrik MD5, records SHA-256 and source timestamp, extract
 ## Run the API
 
 ~~~bash
-docker compose up -d --build
+docker compose -p sanmarynago-enrichment up -d --build
 curl http://127.0.0.1:8082/health
 ~~~
 
