@@ -42,7 +42,6 @@ export function buildRoadIndex(features) {
   for (const feature of features) {
     if (!feature || feature.type !== 'Feature') continue;
     const tags = tagsOf(feature);
-    if (!Object.values(tags).some(Boolean)) continue;
     const g = feature.geometry;
     const lines = g?.type === 'LineString' ? [g.coordinates] : g?.type === 'MultiLineString' ? g.coordinates : [];
     for (const line of lines) for (let i = 1; i < (line || []).length; i++) {
@@ -131,7 +130,7 @@ export function createServer(roadIndex, options = {}) {
   const allowed = new Set((options.allowedOrigins || process.env.ALLOWED_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean));
   return http.createServer(async (req, res) => {
     const origin = req.headers.origin;
-    if (origin && allowed.size && !allowed.has(origin)) return send(res, 403, { error: 'Origin not allowed' });
+    if (origin && !allowed.has(origin)) return send(res, 403, { error: 'Origin not allowed' });
     if (origin) res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Methods', 'POST, GET, OPTIONS');
