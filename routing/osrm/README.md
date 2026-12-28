@@ -21,6 +21,26 @@ Default planning heuristic (not a hardware guarantee): disk = max(30 GiB, PBF si
 
 Settings can be overridden for a deliberately smaller test host: `OSRM_MIN_DISK_GB`, `OSRM_MIN_RAM_GB`, `OSRM_DISK_MULTIPLIER`, `OSRM_RAM_MULTIPLIER`, `OSRM_DISK_OVERHEAD_GB`, and `OSRM_RAM_OVERHEAD_GB`. To bypass a failed recommendation explicitly, set `OSRM_ALLOW_RESOURCE_OVERRIDE=true`; this is at the operator's risk and is not recommended for production. If the source does not publish a usable Content-Length header, the estimator stops rather than downloading blindly.
 
+## Adaptive host profile and resource limits
+
+Before building, the pipeline detects the host's available logical CPUs and RAM (including a Docker/cgroup memory ceiling where present). It reserves memory for Ubuntu and shared services, leaves one CPU for the host when possible, then derives a conservative worker count from both CPU and memory capacity. The worker count is capped to avoid oversubscribing a small host.
+
+The detected profile is applied automatically:
+- `osrm-extract`, `osrm-partition` and `osrm-customize` receive OSRM's documented common `--threads` option.
+- Each build container receives Docker CPU and memory limits.
+- The temporary smoke-test router and deployed candidate router receive their own CPU/memory limits and `osrm-routed --threads` setting.
+- The build manifest records the selected build thread count, CPU quota and memory limit.
+
+The helper can be inspected independently:
+
+~~~bash
+bash detect-host-profile.sh
+~~~
+
+It prints shell export statements and a human-readable profile. The build/deploy scripts load it automatically; no manual tuning is required. For deterministic testing only, `OSRM_HOST_CPU_OVERRIDE` and `OSRM_HOST_MEMORY_BYTES_OVERRIDE` can override detected values. These are not recommended for production.
+
+The profile is intentionally conservative, not a promise that every extract will fit. The pre-download resource estimator remains the first gate; actual build logs and host monitoring should guide later tuning. OSRM documents `--threads` as a common option accepted by its command-line tools. See the [official OSRM command-line tools reference](https://project-osrm.org/docs/v26.4.0/tools).
+
 ## Build a new graph version without touching the live graph
 
 ~~~bash
