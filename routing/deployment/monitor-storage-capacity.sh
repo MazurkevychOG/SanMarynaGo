@@ -37,7 +37,10 @@ read_fs(){
   inode_row="$(df -Pi -- "$path" | tail -n 1)"
   read -r _ _ _ inode_available inode_use _ <<<"$inode_row"
   [[ "$inode_available" =~ ^[0-9]+$ && "$inode_use" =~ ^[0-9]+%$ ]] || die "Cannot parse inode capacity for $path."
-  printf '%s|%s|%s|%s|%s|%s|%s\n' "$FS" "$MOUNT" "$((AVAILABLE*1024))" "$((100-${USEP%%%}))" "$inode_available" "$((100-${inode_use%%%}))" "$path"
+  local used_percent inode_used_percent
+  used_percent="${USEP%\%}"
+  inode_used_percent="${inode_use%\%}"
+  printf '%s|%s|%s|%s|%s|%s|%s\n' "$FS" "$MOUNT" "$((AVAILABLE*1024))" "$((100-used_percent))" "$inode_available" "$((100-inode_used_percent))" "$path"
 }
 send_alert(){
   local event="$1" detail="$2"
