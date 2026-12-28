@@ -6,7 +6,7 @@ trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/data/versions/sample/graph-v1"
 NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 cat > "$TMP/data/versions/sample/graph-v1/manifest.json" <<EOF
-{"graphVersion":"sample-graph-v1","osmDataTimestamp":"$NOW"}
+{"graphVersion":"sample-graph-v1","osmDataTimestamp":"$NOW","coverageStatus":"validated"}
 EOF
 cat > "$TMP/registry.json" <<EOF
 {"regions":[{"id":"sample-region","enabled":true,"dataRegionPath":"europe/sample","graphVersion":"sample-graph-v1","osmDataTimestamp":"$NOW"}],"crossRegion":null}
