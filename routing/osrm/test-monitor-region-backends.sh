@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/bin" "$TMP/run"
@@ -10,27 +10,16 @@ JSON
 cat > "$TMP/bin/docker" <<'MOCK'
 #!/usr/bin/env bash
 case "$1" in
-  ps)
-    printf 'container-1\\n'
-    ;;
-  inspect)
-    printf 'false|5101\\n'
-    ;;
-  start)
-    printf 'started:%s\\n' "$2" >> "$DOCKER_ACTION_LOG"
-    ;;
-  restart)
-    printf 'restarted:%s\\n' "$2" >> "$DOCKER_ACTION_LOG"
-    ;;
-  *)
-    echo "Unexpected docker call: $*" >&2
-    exit 2
-    ;;
+  ps) printf 'container-1\n' ;;
+  inspect) printf 'false|5101\n' ;;
+  start) printf 'started:%s\n' "$2" >> "$DOCKER_ACTION_LOG" ;;
+  restart) printf 'restarted:%s\n' "$2" >> "$DOCKER_ACTION_LOG" ;;
+  *) echo "Unexpected docker call: $*" >&2; exit 2 ;;
 esac
 MOCK
 cat > "$TMP/bin/curl" <<'MOCK'
 #!/usr/bin/env bash
-exit 0
+printf '{"code":"Ok","waypoints":[{}]}\n'
 MOCK
 chmod +x "$TMP/bin/docker" "$TMP/bin/curl"
 export PATH="$TMP/bin:$PATH"
