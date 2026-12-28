@@ -8,13 +8,15 @@ This folder contains the first deployable server package for a self-hosted car-r
 - Verifies the downloaded PBF file using the published MD5 checksum.
 - Builds an OSRM road graph using the built-in car profile and the recommended MLD pipeline.
 - Starts an OSRM HTTP routing service with Docker Compose.
+- Includes a smoke test for a real driving route and turn-by-turn steps.
 
 The OSM extract is currently about 52 MB compressed; the generated routing graph requires additional disk space and RAM. The actual server sizing must be measured during the first build and load test.
 
 ## Requirements
 
 - A Linux server or development machine with Docker Engine and the Docker Compose plugin.
-- `curl` and `md5sum`.
+- `curl` and `md5sum` for the build.
+- `jq` for the route smoke test.
 - Sufficient disk space and memory for OSRM preprocessing and runtime.
 - Internet access for downloading the Geofabrik extract and OSRM container image.
 
@@ -35,13 +37,26 @@ The build script uses the official OSRM backend container and its MLD preprocess
 
 ## Test the local service
 
-After the container starts, test a route between Tirana and Vlore:
+After the container starts, run the automated smoke test from this folder:
+
+```bash
+chmod +x test-route.sh
+./test-route.sh
+```
+
+By default, it checks `http://127.0.0.1:5000`. To test a different endpoint:
+
+```bash
+OSRM_BASE_URL="https://router.example.com" ./test-route.sh
+```
+
+The test requests a driving route between Tirana and Vlore and fails unless OSRM returns `code: "Ok"`, a non-empty route, positive distance and duration, and turn-by-turn steps. It prints the distance, estimated duration and step count on success.
+
+For a raw response, you can also use:
 
 ```bash
 curl "http://127.0.0.1:5000/route/v1/driving/19.8187,41.3275;19.489,40.466?overview=false&steps=true"
 ```
-
-A successful response is JSON with `code: "Ok"` and at least one route.
 
 ## Network and security
 
