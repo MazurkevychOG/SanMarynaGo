@@ -88,6 +88,21 @@ Optional settings: OSM_DATASET_NAME, OSM_DATA_VERSION, OSRM_DATA_DIR, OSRM_IMAGE
 
 A weekly systemd timer template is provided in systemd/. It builds and validates a candidate graph on a Linux Docker host; it does not promote it automatically. See systemd/README.md for installation.
 
+
+## Active graph data freshness
+
+The active registry carries the source timestamp and graph version for every regional and optional cross-region backend. Check whether the graphs are still within the freshness window without downloading or rebuilding anything:
+
+~~~bash
+OSRM_DATA_DIR=/var/lib/sanmarynago/osrm \
+ROUTING_REGISTRY_PATH=/opt/sanmarynago/routing/gateway/config/regions.json \
+./check-region-freshness.sh --max-age-days 45
+~~~
+
+The checker locates each active graph's immutable manifest and reports `fresh`, `stale`, `unknown` or `missing-manifest`. Exit code 1 indicates stale source data; exit code 2 indicates missing or invalid metadata. Add `--json` for automation. It is strictly read-only: it does not change routes, restart containers, delete graphs or promote a candidate.
+
+A daily systemd timer is installed by the Ubuntu bootstrap but left disabled until the dedicated `osrm` account can read the registry and graph manifests. See `systemd/README.md`. A stale graph is a signal to build a new immutable candidate using the existing weekly update service. Candidate route tests, public HTTPS checks and explicit Gateway promotion remain mandatory; age alone never switches live traffic.
+
 ## One-command candidate deployment
 
 After a graph has been built and its manifest reports `coverageStatus: validated`, start it as a parallel candidate and generate a Gateway registry entry:
