@@ -133,4 +133,19 @@ assert.deepEqual(
   'Malformed geocoder payloads should safely produce no results'
 );
 
-console.log('Route progress, voice guidance, route alternatives and geocoder tests passed');
+
+vm.runInContext(
+  extractFunction('haversine') + '\n' +
+  extractFunction('isPlausibleGpsMovement') +
+  '\nthis.isPlausibleGpsMovement = isPlausibleGpsMovement;',
+  context
+);
+const isPlausibleGpsMovement = context.isPlausibleGpsMovement;
+assert.equal(isPlausibleGpsMovement(null, [19.8, 41.3], 1000, 0, 20), true, 'Accept the first usable GPS fix without a previous position');
+assert.equal(isPlausibleGpsMovement([19.8, 41.3], [19.8005, 41.3], 3000, 35, 20), true, 'Accept plausible movement at ordinary road speed');
+assert.equal(isPlausibleGpsMovement([19.8, 41.3], [19.81, 41.3], 3000, 35, 20), false, 'Reject a sudden GPS teleport at ordinary road speed');
+assert.equal(isPlausibleGpsMovement([19.8, 41.3], [19.8009, 41.3], 3000, 100, 20), true, 'Allow plausible movement at highway speed');
+assert.equal(isPlausibleGpsMovement([19.8, 41.3], [19.8001, 41.3], 0, 35, 20), false, 'Reject duplicate or out-of-order GPS timestamps');
+assert.equal(isPlausibleGpsMovement([19.8, 41.3], [19.8005, 41.3], 60000, 35, 20), true, 'Cap stale-fix elapsed time so a long gap does not permit an unlimited jump');
+
+console.log('Route progress, GPS quality and movement, voice guidance, route alternatives and geocoder tests passed');
