@@ -40,7 +40,7 @@ button,select{background:var(--button);color:var(--text);border:1px solid var(--
 .fab{position:absolute;z-index:4;right:16px;bottom:calc(22px + env(safe-area-inset-bottom,0px));width:52px;height:52px;border-radius:50%;background:var(--fab);border:1px solid var(--line);color:var(--text);font-size:21px;box-shadow:0 4px 18px #0008}.fab.active{border-color:var(--green);color:var(--green)}#overview{position:absolute;z-index:4;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));min-height:42px;padding:8px 12px;font-size:13px;box-shadow:0 4px 18px #0008}
 .status{position:absolute;z-index:4;left:12px;bottom:calc(24px + env(safe-area-inset-bottom,0px));background:var(--status);border:1px solid var(--line);border-radius:10px;padding:8px 11px;color:var(--muted);font-size:12px;max-width:calc(100% - 90px)}
 .marker{width:16px;height:16px;border-radius:50%;background:#25c878;border:3px solid white;box-shadow:0 1px 8px #0009}
-#hazardwarning{margin-top:6px;padding:7px 9px;border-left:3px solid #d99a27;border-radius:6px;background:#d99a2718;color:var(--text);font-size:12px;font-weight:650}#guidance{padding:14px;background:var(--guidance)}#guidance .navhead{display:flex;align-items:center;justify-content:space-between;gap:8px}#guidance #maneuver{font-size:19px;line-height:1.25}#guidance #maneuverdetail{font-size:14px;color:var(--muted)}#navmetrics{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--text)}#progress-track{height:6px;background:var(--line);border-radius:8px;overflow:hidden;margin-top:10px}#progress-fill{height:100%;width:0;background:var(--green);transition:width .35s}body.nav-active .top{max-width:540px}body.nav-active .brand>span,body.nav-active .brand>div>small,body.nav-active .searchrow,body.nav-active #results,body.nav-active #catalogResults,body.nav-active .routebar,body.nav-active #routeinfo{display:none!important}body.nav-active .top{top:env(safe-area-inset-top,8px)}body.nav-active #guidance{display:block!important}body.nav-active #locate{bottom:calc(22px + env(safe-area-inset-bottom,0px))}
+#roadwarnings{margin-top:6px;display:grid;gap:5px}#roadwarnings .road-warning{padding:7px 9px;border-left:3px solid #d99a27;border-radius:6px;background:#d99a2718;color:var(--text);font-size:12px;font-weight:650}#hazardwarning{margin-top:6px;padding:7px 9px;border-left:3px solid #d99a27;border-radius:6px;background:#d99a2718;color:var(--text);font-size:12px;font-weight:650}#guidance{padding:14px;background:var(--guidance)}#guidance .navhead{display:flex;align-items:center;justify-content:space-between;gap:8px}#guidance #maneuver{font-size:19px;line-height:1.25}#guidance #maneuverdetail{font-size:14px;color:var(--muted)}#navmetrics{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--text)}#progress-track{height:6px;background:var(--line);border-radius:8px;overflow:hidden;margin-top:10px}#progress-fill{height:100%;width:0;background:var(--green);transition:width .35s}body.nav-active .top{max-width:540px}body.nav-active .brand>span,body.nav-active .brand>div>small,body.nav-active .searchrow,body.nav-active #results,body.nav-active #catalogResults,body.nav-active .routebar,body.nav-active #routeinfo{display:none!important}body.nav-active .top{top:env(safe-area-inset-top,8px)}body.nav-active #guidance{display:block!important}body.nav-active #locate{bottom:calc(22px + env(safe-area-inset-bottom,0px))}
 @media(max-width:699px){.top{max-height:48vh;overflow-y:auto;overscroll-behavior:contain;padding-bottom:2px}.top>.panel{padding:10px}.routebar{gap:6px}.routebar select,.routebar button{min-height:44px}.searchrow input{min-height:44px}.results{max-height:26vh}.status{left:10px;bottom:calc(22px + env(safe-area-inset-bottom,0px));max-width:calc(100% - 92px);font-size:11px;padding:7px 9px}#overview{right:12px;bottom:calc(78px + env(safe-area-inset-bottom,0px));min-height:44px}.fab{right:12px;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:52px;height:52px}body.nav-active .top{top:auto;bottom:calc(86px + env(safe-area-inset-bottom,0px));left:10px;right:10px;max-height:min(38vh,300px);overflow-y:auto}body.nav-active .top>.panel{padding:0;border:0;background:transparent;box-shadow:none;backdrop-filter:none}body.nav-active #guidance{border-radius:16px;padding:12px;box-shadow:var(--shadow);border:1px solid var(--line);max-height:min(38vh,300px);overflow-y:auto}body.nav-active #guidance #maneuver{font-size:clamp(17px,4.8vw,21px)}body.nav-active #guidance #maneuverdetail{font-size:13px}body.nav-active #navmetrics{font-size:13px}body.nav-active #guidance button{min-height:44px}}
 @media(max-width:699px) and (max-height:520px){body.nav-active .top{max-height:30vh;bottom:calc(78px + env(safe-area-inset-bottom,0px))}body.nav-active #guidance{max-height:30vh;padding:9px}body.nav-active #guidance #maneuver{font-size:16px}body.nav-active #guidance #maneuverdetail{margin-top:4px}body.nav-active #progress-track{margin-top:6px}}
 @media(min-width:700px){.top{left:18px;right:auto;width:420px}.fab{right:24px;bottom:24px}.status{left:18px;bottom:24px}}
@@ -56,7 +56,7 @@ button,select{background:var(--button);color:var(--text);border:1px solid var(--
 <div class="routebar"><select id="mode" aria-label="Travel mode"><option value="driving">Car</option><option value="walking">Walking · coming soon</option></select><button id="route" class="primary" disabled>Route</button></div>
 <div id="routeinfo" class="routeinfo">Choose a destination or use your current location.</div>
 <div id="routechoices" class="routechoices" aria-label="Route alternatives" style="display:none"></div>
-<div id="guidance" class="panel" style="display:none;margin-top:10px"><div class="navhead"><strong id="maneuver">Ready to navigate</strong><button id="voice" type="button" aria-pressed="true">Voice: On</button></div><div id="maneuverdetail" class="routeinfo">Start navigation to receive turn instructions.</div><div id="hazardwarning" role="status" style="display:none"></div><div id="progress-track"><div id="progress-fill"></div></div><div id="navmetrics" class="routeinfo"></div><button id="startnav" class="primary" type="button" style="width:100%;margin-top:8px" disabled>Start navigation</button><button id="stopnav" type="button" style="width:100%;margin-top:8px;display:none">End navigation</button></div>
+<div id="guidance" class="panel" style="display:none;margin-top:10px"><div class="navhead"><strong id="maneuver">Ready to navigate</strong><button id="voice" type="button" aria-pressed="true">Voice: On</button></div><div id="maneuverdetail" class="routeinfo">Start navigation to receive turn instructions.</div><div id="hazardwarning" role="status" style="display:none"></div><div id="roadwarnings" aria-label="Verified road condition warnings" style="display:none"></div><div id="progress-track"><div id="progress-fill"></div></div><div id="navmetrics" class="routeinfo"></div><button id="startnav" class="primary" type="button" style="width:100%;margin-top:8px" disabled>Start navigation</button><button id="stopnav" type="button" style="width:100%;margin-top:8px;display:none">End navigation</button></div>
 </section></div>
 <button id="overview" type="button" style="display:none">Route overview</button><button id="locate" class="fab" aria-label="Find my location" title="Find my location">◎</button>
 <div id="status" class="status">Map ready · GPS not started</div>
@@ -85,6 +85,7 @@ button,select{background:var(--button);color:var(--text);border:1px solid var(--
  window.addEventListener('storage',e=>{if(e.key==='theme')applyTheme(e.newValue==='light'?'light':'dark',false);});
  const map=new maplibregl.Map({container:'map',style:{version:8,sources:{osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}},layers:[{id:'osm',type:'raster',source:'osm'}]},center:[19.8,41.2],zoom:7.2, maxBounds:[[18.2,39.4],[21.2,42.8]]});
  map.addControl(new maplibregl.NavigationControl({showCompass:true}),'bottom-right');
+ let roadEnrichmentController=null,roadEnrichmentRequestId=0;const roadEnrichmentCache=new Map();
  let current=null,destination=null,gpsMarker=null,destMarker=null,watchId=null,searchTimer=null,lastSearch=0,searchController=null,searchRequestId=0,places=[],activeRoute=null,routeCandidates=[],selectedRouteIndex=0,routeProvider='primary',navSteps=[],navStepProgress=[],stepIndex=0,navigating=false,voiceEnabled=true,lastReroute=0,lastSpokenStep=-1,lastSpokenStage=0,currentSpeed=0,lastCameraUpdate=0,cameraFollow=true,smoothedHeading=null,currentHeading=null,routeRequestId=0,routeRequestController=null,lastMatchedAlong=0,currentAccuracy=30,offRouteSamples=0,lastGuidanceGpsPoint=null,lastGuidanceGpsTime=0;
  const routeSource='route-line';
  map.on('load',()=>{map.addSource(routeSource,{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'route-line',type:'line',source:routeSource,paint:{'line-color':['case',['==',['get','selected'],true],'#20c878','#4b91d1'],'line-width':['case',['==',['get','selected'],true],6,4],'line-opacity':['case',['==',['get','selected'],true],.95,.62]}});map.addSource('smg-places',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'smg-place-dots',type:'circle',source:'smg-places',paint:{'circle-radius':6,'circle-color':'#20b56b','circle-stroke-color':'#fff','circle-stroke-width':1.5}});map.on('click','smg-place-dots',e=>{const p=e.features&&e.features[0]&&e.features[0].properties;if(p)setDestination(Number(p.lng),Number(p.lat),p.name);});map.on('mouseenter','smg-place-dots',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','smg-place-dots',()=>map.getCanvas().style.cursor='');status.textContent='Map ready · loading SanMarynaGO places…';loadSanMarynaPlaces();});
@@ -264,6 +265,69 @@ button,select{background:var(--button);color:var(--text);border:1px solid var(--
    catch(fallbackError){throw Error('Own routing server and public test fallback are unavailable. '+(fallbackError.message||''));}
   }
  }
+ const ROAD_ENRICHMENT_CONFIG={endpoint:(window.SANMARYNA_ROAD_ENRICHMENT_URL||'').trim()};
+ function simplifyRouteForEnrichment(coordinates,maxPoints=180){
+  if(!Array.isArray(coordinates)||coordinates.length<2)return [];
+  const stride=Math.max(1,Math.ceil((coordinates.length-1)/(maxPoints-1))),points=coordinates.filter((point,index)=>index===0||index===coordinates.length-1||index%stride===0).slice(0,maxPoints);
+  return points.filter(point=>Array.isArray(point)&&point.length>=2&&Number.isFinite(Number(point[0]))&&Number.isFinite(Number(point[1]))).map(point=>[Number(point[0]),Number(point[1])]);
+ }
+ function normalizeRoadEnrichment(payload){
+  const source=payload&&Array.isArray(payload.warnings)?payload.warnings:[];
+  const allowedSurface=['unpaved','gravel','ground','dirt','earth','sand','mud','cobblestone','sett','fine_gravel'];
+  const allowedSmoothness=['bad','very_bad','horrible','very_horrible','impassable'];
+  const warnings=[];
+  source.forEach(item=>{
+   if(!item||typeof item!=='object')return;
+   const type=String(item.type||''),value=String(item.value||'').trim().toLowerCase();
+   let label='';
+   if(type==='surface'&&allowedSurface.includes(value))label='Rough or unpaved surface';
+   else if(type==='smoothness'&&allowedSmoothness.includes(value))label='Poor road surface condition';
+   else if(type==='incline'){
+    const match=value.match(/^([+-]?\\d+(?:\\.\\d+)?)%$/);
+    if(match&&Math.abs(Number(match[1]))>=8)label='Steep road grade';
+   }
+   if(!label)return;
+   const from=Number(item.fromMeters),to=Number(item.toMeters);
+   warnings.push({label:label,value:value,fromMeters:Number.isFinite(from)&&from>=0?from:null,toMeters:Number.isFinite(to)&&to>=0?to:null});
+  });
+  return warnings.slice(0,12);
+ }
+ function renderRoadEnrichment(warnings){
+  const box=$('roadwarnings');box.replaceChildren();
+  warnings.forEach(item=>{
+   const row=document.createElement('div');row.className='road-warning';
+   const range=item.fromMeters!==null&&item.toMeters!==null?' · '+Math.round(item.fromMeters)+'–'+Math.round(item.toMeters)+' m':'';
+   row.textContent=item.label+' · '+item.value+range;box.append(row);
+  });
+  box.style.display=warnings.length?'grid':'none';
+ }
+ async function loadRoadEnrichment(route){
+  const endpoint=ROAD_ENRICHMENT_CONFIG.endpoint;
+  if(roadEnrichmentController){roadEnrichmentController.abort();roadEnrichmentController=null;}
+  const requestId=++roadEnrichmentRequestId;
+  renderRoadEnrichment([]);
+  if(!endpoint||!route||!route.geometry||!Array.isArray(route.geometry.coordinates))return;
+  const coordinates=simplifyRouteForEnrichment(route.geometry.coordinates);
+  if(coordinates.length<2)return;
+  const cacheKey=coordinates.map(point=>point.map(value=>value.toFixed(4)).join(',')).join(';');
+  if(roadEnrichmentCache.has(cacheKey)){renderRoadEnrichment(roadEnrichmentCache.get(cacheKey));return;}
+  const controller=new AbortController();roadEnrichmentController=controller;
+  const timeout=setTimeout(()=>controller.abort(),4500);
+  try{
+   const response=await fetch(endpoint,{method:'POST',headers:{'Accept':'application/json','Content-Type':'application/json'},body:JSON.stringify({coordinates:coordinates,corridorMeters:60,maxWarnings:12}),signal:controller.signal});
+   if(!response.ok)throw Error('Road enrichment HTTP '+response.status);
+   const warnings=normalizeRoadEnrichment(await response.json());
+   if(requestId!==roadEnrichmentRequestId)return;
+   roadEnrichmentCache.set(cacheKey,warnings);
+   if(roadEnrichmentCache.size>8)roadEnrichmentCache.delete(roadEnrichmentCache.keys().next().value);
+   renderRoadEnrichment(warnings);
+  }catch(error){
+   if(requestId===roadEnrichmentRequestId)renderRoadEnrichment([]);
+  }finally{
+   clearTimeout(timeout);
+   if(requestId===roadEnrichmentRequestId)roadEnrichmentController=null;
+  }
+ }
  function applyRouteCandidate(index,isReroute=false){
   const route=routeCandidates[index];if(!route)return;
   selectedRouteIndex=index;
@@ -283,6 +347,7 @@ button,select{background:var(--button);color:var(--text);border:1px solid var(--
   const cs=route.geometry.coordinates;const bounds=cs.reduce((b,p)=>b.extend(p),new maplibregl.LngLatBounds(cs[0],cs[0]));
   map.fitBounds(bounds,{padding:{top:300,bottom:100,left:35,right:35},maxZoom:15});
   if(isReroute)showStep();
+  loadRoadEnrichment(route);
   renderRouteChoices();
  }
  function getRouteChoiceMetrics(route,fastestDuration){
