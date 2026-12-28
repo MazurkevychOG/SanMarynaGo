@@ -57,7 +57,7 @@ for service in "gateway:$GATEWAY_PORT/health" "road-enrichment:$ROAD_ENRICHMENT_
   endpoint="${service#*:}"
   ready=false
   for _ in $(seq 1 30); do
-    if curl -fsS --max-time 3 "http://127.0.0.1/$endpoint" >/dev/null; then ready=true; break; fi
+    if curl -fsS --max-time 3 "http://127.0.0.1:$endpoint" >/dev/null; then ready=true; break; fi
     sleep 2
   done
   [[ "$ready" == true ]] || { echo "$name failed its local health check." >&2; exit 1; }
