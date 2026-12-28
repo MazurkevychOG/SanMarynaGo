@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily safe cleanup of obsolete SanMarynaGO OSRM graph versions
+
+[Timer]
+OnBootSec=10min
+OnCalendar=*-*-* 05:45:00
+Persistent=true
+AccuracySec=5min
+Unit=sanmarynago-osrm-reclaim.service
+
+[Install]
+WantedBy=timers.target
