@@ -22,7 +22,6 @@ export async function promoteRegion({ registryPath, candidate, routeCoordinates,
   try {
     lockHandle = await open(lockPath, 'wx', 0o600);
     await lockHandle.writeFile(JSON.stringify({ pid: process.pid, bootId: await readFile('/proc/sys/kernel/random/boot_id', 'utf8').catch(() => null), startedAt: new Date().toISOString() }) + '\n');
-    try { await open(lockPath + '.recovery-check', 'wx').then(handle => handle.close()); await unlink(lockPath + '.recovery-check'); } catch (error) { throw new Error('Registry recovery is active; retry promotion after recovery completes.'); }
     try { await readFile(lockPath.replace(/\\.lock$/, '.recovery.lock')); throw new Error('Registry recovery is active; retry promotion after recovery completes.'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
   } catch (error) {
     // If this process created the lock but could not finish writing its metadata,
