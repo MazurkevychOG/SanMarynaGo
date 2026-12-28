@@ -1,85 +1,93 @@
-# SanMarynaGO — self-hosted OSRM for Albania
+# SanMarynaGO — regional OSRM routing
 
-This folder contains the first deployable server package for a self-hosted car-routing engine covering Albania.
+This folder contains a reusable deployment package for self-hosted OSRM car-routing graphs. It is region-agnostic: choose any region published by Geofabrik, build its graph, then run the same service configuration. The initial Albania deployment is only one configuration, not a limit of the architecture.
 
 ## What it does
 
-- Downloads the public Albania OpenStreetMap extract from Geofabrik.
-- Verifies the downloaded PBF file using the published MD5 checksum.
-- Builds an OSRM road graph using the built-in car profile and the recommended MLD pipeline.
-- Starts an OSRM HTTP routing service with Docker Compose.
-- Includes a smoke test for a real driving route and turn-by-turn steps.
-
-The OSM extract is currently about 52 MB compressed; the generated routing graph requires additional disk space and RAM. The actual server sizing must be measured during the first build and load test.
+- Downloads a selected OpenStreetMap PBF extract from Geofabrik.
+- Verifies the downloaded file using the published MD5 checksum.
+- Builds an OSRM road graph with the built-in car profile and MLD pipeline.
+- Starts the selected graph through the same Docker Compose service.
+- Provides a smoke test with caller-supplied coordinates.
 
 ## Requirements
 
-- A Linux server or development machine with Docker Engine and the Docker Compose plugin.
-- `curl` and `md5sum` for the build.
-- `jq` for the route smoke test.
-- Sufficient disk space and memory for OSRM preprocessing and runtime.
-- Internet access for downloading the Geofabrik extract and OSRM container image.
+- Linux server or development machine with Docker Engine and Docker Compose plugin.
+- `curl` and `md5sum` for graph building.
+- `jq` for route smoke tests.
+- Sufficient disk, RAM and CPU for the chosen region and OSRM preprocessing.
+- Internet access to download the selected Geofabrik extract and OSRM image.
 
 No OSRM server is deployed by this repository. These files are deployment instructions and configuration only.
 
-## Build the Albania road graph
+## Build any Geofabrik region
 
-From this folder on the machine that will host the router:
+Find the required extract path in the Geofabrik download index, then pass its relative path. The dataset name defaults to the final path component but can be overridden.
+
+Example — initial Albania region:
 
 ```bash
-chmod +x build-albania.sh
-./build-albania.sh
-docker compose up -d
-docker compose logs -f
+cd routing/osrm
+OSM_REGION_PATH=europe/albania ./build-region.sh
+OSRM_DATASET_NAME=albania docker compose up -d
 ```
 
-The build script uses the official OSRM backend container and its MLD preprocessing pipeline. The current image default is `latest` for initial development; before production deployment, pin `OSRM_IMAGE` to a tested version or immutable image digest.
-
-## Test the local service
-
-After the container starts, run the automated smoke test from this folder:
+Example — another region:
 
 ```bash
-chmod +x test-route.sh
+cd routing/osrm
+OSM_REGION_PATH=north-america/us/california ./build-region.sh
+OSRM_DATASET_NAME=california docker compose up -d
+```
+
+The generic builder downloads `<dataset>-latest.osm.pbf`, verifies its checksum, then runs `osrm-extract`, `osrm-partition` and `osrm-customize`. Override `OSRM_IMAGE` to select the OSRM backend image. The current default is `latest` for development; pin a tested version or immutable digest before production.
+
+`build-albania.sh` remains as a backward-compatible shortcut for the first region. New regions should use `build-region.sh`.
+
+## Test the service
+
+The smoke test is geography-neutral and requires two coordinates in longitude,latitude order:
+
+```bash
+OSRM_DATASET_NAME=california docker compose up -d
+OSRM_BASE_URL=http://127.0.0.1:5000 \
+OSRM_TEST_COORDINATES='-122.4194,37.7749;-122.2711,37.8044' \
 ./test-route.sh
 ```
 
-By default, it checks `http://127.0.0.1:5000`. To test a different endpoint:
+The test fails unless OSRM returns a non-empty route, positive distance and duration, and turn-by-turn steps. It prints distance, estimated duration and step count on success.
 
-```bash
-OSRM_BASE_URL="https://router.example.com" ./test-route.sh
-```
+## Multi-region deployment strategy
 
-The test requests a driving route between Tirana and Vlore and fails unless OSRM returns `code: "Ok"`, a non-empty route, positive distance and duration, and turn-by-turn steps. It prints the distance, estimated duration and step count on success.
-
-For a raw response, you can also use:
-
-```bash
-curl "http://127.0.0.1:5000/route/v1/driving/19.8187,41.3275;19.489,40.466?overview=false&steps=true"
-```
+- A single graph can cover a country, state/province or larger Geofabrik region, subject to memory, disk and preprocessing capacity.
+- Start with one independently versioned graph per deployment/region. Do not assume a single regional graph can serve the whole world economically.
+- Add a routing gateway that resolves a route request to the correct regional backend using origin/destination coverage metadata. Keep this region selection out of the client.
+- For cross-region routes, use a deliberately built larger parent extract or a routing backend designed for connected multi-region datasets; do not simply route each half independently.
+- Keep region metadata (coverage bounds, dataset ID, source timestamp, graph version, routing profile) in a registry so data refresh and rollback are explicit.
+- Reuse the same API contract and client configuration regardless of which regional backend handles a request.
 
 ## Network and security
 
-- Compose binds port 5000 to `127.0.0.1` only. This is intentional; do not publish the raw OSRM port directly.
-- For web/iOS/Android clients, put a reverse proxy with HTTPS in front of OSRM.
-- Configure the reverse proxy to allow requests only from the SanMarynaGO application origins, enforce rate limits, set request-size/time limits, and expose only the required OSRM endpoints.
-- Verify CORS headers from the actual deployed proxy before switching the app to the self-hosted endpoint.
-- Add monitoring, backups of deployment configuration, disk-space alerts and a documented update/rollback procedure before production use.
+- Compose binds the service to localhost by default. Do not publish the raw OSRM port directly.
+- Put an HTTPS reverse proxy or routing gateway in front of OSRM for web/iOS/Android clients.
+- Enforce allowed origins, rate limits, request-size/time limits and only expose required OSRM endpoints.
+- Add monitoring, disk-space alerts, backup of deployment configuration and documented update/rollback before production.
+- OSRM itself does not provide user accounts, API keys, billing or application-level abuse protection; those controls belong in the gateway/proxy.
 
-OSRM itself does not provide user accounts, API keys, billing, or application-level abuse protection. Those controls belong in the reverse proxy or an API gateway.
+You can change the bind address and port with `OSRM_BIND_ADDRESS` and `OSRM_PORT`. Keep the default loopback binding unless a secured proxy topology requires otherwise.
 
-## Updating the map data
+## Updating map data
 
-Geofabrik publishes regular OSM extracts. To update routing data, download and build a new graph in a separate versioned directory, test it, then switch the running service to the new dataset. Do not overwrite the active graph while the server is using it. Keep the previous graph until the new one passes route smoke tests.
+Build a new graph in a separate versioned directory, test it, then switch the active backend. Do not overwrite a graph while OSRM is using it. Keep the previous graph until the new one passes route smoke tests. Record the source extract timestamp and graph version.
 
 ## Licensing and attribution
 
-The road data comes from OpenStreetMap contributors and is available under the Open Database License (ODbL). SanMarynaGO must provide appropriate attribution, for example: `© OpenStreetMap contributors`, and comply with ODbL when distributing derived databases. Geofabrik's extract page provides the regional download and data details.
+The road data comes from OpenStreetMap contributors and is available under the Open Database License (ODbL). Provide appropriate attribution, for example `© OpenStreetMap contributors`, and comply with ODbL when distributing derived databases. Geofabrik publishes regional extracts and their data details.
 
 ## Current limitations
 
-- This initial package builds the **car** profile only.
-- Pedestrian and bicycle routing require separate OSRM graph builds/profiles and client-side mode support.
+- This package builds the car profile only.
+- Pedestrian and bicycle routing need separate profiles/graphs and client-side mode support.
 - OSRM routes are based on OSM road data, not live traffic. ETA is an estimate.
-- No public production server, domain, TLS certificate, reverse proxy, monitoring, or guaranteed uptime is provisioned by this repository.
-- This is not yet a replacement for the public OSRM test endpoint in the live app. Switch only after deployment, HTTPS/CORS checks, and real-device route tests succeed.
+- No public production server, domain, TLS certificate, reverse proxy, monitoring or guaranteed uptime is provisioned here.
+- Public OSRM Demo remains a development dependency until a self-hosted service is deployed and verified.
