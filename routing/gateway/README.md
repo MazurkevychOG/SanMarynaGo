@@ -11,6 +11,19 @@ ROUTING_REGISTRY_PATH=./regions.json HOST=127.0.0.1 PORT=8080 node server.mjs
 
 The example registry is intentionally empty. Add real HTTPS backend URLs and verified coverage bounds before enabling routes. Configure the navigation client with `window.SANMARYNA_ROUTING_BASE_URL='https://your-gateway.example'` before `navigation.html` loads.
 
+## Container deployment
+
+The gateway can be built and run with Docker Compose on a Linux host with Docker Engine and the Compose plugin:
+
+```bash
+cd routing/gateway
+cp regions.example.json regions.json
+# Edit regions.json with real, tested HTTPS OSRM backend URLs and coverage bounds.
+ROUTING_ALLOWED_ORIGINS='https://your-navigation-site.example' docker compose up -d --build
+```
+
+Compose binds to loopback by default. Put an HTTPS reverse proxy in front of it; do not change the bind address to a public interface without a secured proxy/firewall. The registry is mounted read-only from `regions.json`. The container runs as the unprivileged Node user and has a process health check. The example registry is empty, so routing requests return `NoRoutingCoverage` until real backends are configured.
+
 ## Registry format
 
 ```json
