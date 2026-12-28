@@ -149,7 +149,9 @@ The gateway can retry a route on the configured `crossRegion` backend only when 
 
 - ROUTING_REGISTRY_PATH — registry file path (default regions.json next to the server).
 - ROUTING_ALLOWED_ORIGINS — comma-separated exact browser origins.
-- ROUTING_RATE_LIMIT — per-process/IP requests per minute (default 60).\n- `circuitFailureThreshold` / `circuitCooldownMs` — optional `createGatewayServer` settings; defaults are 2 consecutive transport failures and 30,000 ms cooldown.
+- ROUTING_RATE_LIMIT — per-process/IP requests per minute (default 60).
+- `ROUTING_HEALTH_CHECK_INTERVAL_MS` — background backend health probe interval in milliseconds (default 30000).
+- `ROUTING_HEALTH_PROBE_TIMEOUT_MS` — timeout for each backend health probe in milliseconds (default 4000).\n- `circuitFailureThreshold` / `circuitCooldownMs` — optional `createGatewayServer` settings; defaults are 2 consecutive transport failures and 30,000 ms cooldown.
 - HOST / PORT — bind address/port.
 
 The gateway refreshes enabled backend health in the background every 30 seconds by default (configurable through `healthCheckIntervalMs` in `createGatewayServer`; individual probes time out after 4 seconds by default). The initial probe starts at server startup. Health results are cached in memory and exposed through `/ready` and `/v1/backends/health`; closing the HTTP server stops the refresh timer. A skipped probe means that backend has no configured `healthCheckCoordinate` and must be configured before it can pass readiness. The health monitor is diagnostic: route requests still use transport-level failover and the circuit breaker as the final live check.
