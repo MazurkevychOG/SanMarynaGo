@@ -164,7 +164,7 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
     const requestId = randomUUID();
     const startedAt = Date.now();
     const requestUrl = new URL(req.url, 'http://gateway.local');
-    const routeKind = requestUrl.pathname.startsWith('/route/v1/') ? 'route' : requestUrl.pathname === '/health' ? 'health' : requestUrl.pathname === '/ready' ? 'ready' : requestUrl.pathname === '/v1/regions' ? 'regions' : requestUrl.pathname === '/internal/metrics' ? 'metrics' : 'other';
+    const routeKind = requestUrl.pathname.startsWith('/route/v1/') ? 'route' : requestUrl.pathname === '/health' ? 'health' : requestUrl.pathname === '/ready' ? 'ready' : requestUrl.pathname === '/v1/regions' ? 'regions' : requestUrl.pathname === '/v1/coverage' ? 'coverage' : requestUrl.pathname === '/internal/metrics' ? 'metrics' : 'other';
     let selectedBackend = 'none', routeResult = '';
     res.setHeader('X-Request-Id', requestId);
     res.on('finish', () => {
@@ -213,6 +213,10 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
       return;
     }
     if (url.pathname === '/v1/coverage') {
+      if (!limit(req.socket.remoteAddress || 'unknown')) {
+        json(res, 429, { code: 'RateLimited', message: 'Too many routing requests. Try again shortly.' });
+        return;
+      }
       const raw = url.searchParams.get('coordinates') || '';
       const pairs = raw.split(';');
       const coordinates = pairs.length >= 2 && pairs.length <= 100 ? pairs.map(pair => {
