@@ -28,14 +28,13 @@ for backend in "${BACKENDS[@]}"; do
   if [[ ! "$id" =~ ^[a-z0-9][a-z0-9-]{1,62}$ || ! "$region_path" =~ ^[A-Za-z0-9_/-]+$ || "$region_path" == /* || "$region_path" == *".."* || ! "$graph_version" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
     detail="Missing or unsafe backend metadata"; OVERALL=2
   else
-    dataset="${region_path##*/}"
-    dataset_dir="$DATA_DIR/versions/$dataset"
+    versions_root="$DATA_DIR/versions"
     manifest=""
-    if [[ -d "$dataset_dir" && ! -L "$dataset_dir" ]]; then
+    if [[ -d "$versions_root" && ! -L "$versions_root" ]]; then
       while IFS= read -r candidate; do
         [[ ! -L "$candidate" ]] || continue
         if jq -e --arg graph "$graph_version" --arg timestamp "$timestamp" '.graphVersion == $graph and .coverageStatus == "validated" and .osmDataTimestamp == $timestamp' "$candidate" >/dev/null 2>&1; then manifest="$candidate"; break; fi
-      done < <(find "$dataset_dir" -mindepth 2 -maxdepth 2 -type f -name manifest.json -print 2>/dev/null)
+      done < <(find "$versions_root" -mindepth 3 -maxdepth 3 -type f -name manifest.json -print 2>/dev/null)
     fi
     if [[ -z "$manifest" ]]; then
       status="missing-manifest"; detail="Validated active graph manifest or matching source timestamp not found"; OVERALL=2
