@@ -178,6 +178,35 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
   };
   const backendHealth = new Map();
   let healthRefreshInFlight = null;
+  const healthAlertWebhookUrl = process.env.ROUTING_HEALTH_ALERT_WEBHOOK_URL || '';
+  const healthAlertTimeoutMs = 3000;
+  const notifyHealthTransition = async (backend, previous, current) => {
+    if (!healthAlertWebhookUrl || previous === current || !['failed', 'passed'].includes(current)) return;
+    let target;
+    try { target = new URL(healthAlertWebhookUrl); } catch { return; }
+    if (target.protocol !== 'https:') return;
+    const payload = {
+      event: current === 'failed' ? 'routing_backend_unavailable' : 'routing_backend_recovered',
+      backendId: backend.id,
+      kind: backend.kind,
+      previousStatus: previous || 'unknown',
+      status: current,
+      checkedAt: new Date().toISOString()
+    };
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), healthAlertTimeoutMs);
+    try {
+      const response = await fetch(target, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal
+      });
+      if (!response.ok) process.stderr.write('Routing health alert webhook returned HTTP ' + response.status + '\\n');
+    } catch (error) {
+      process.stderr.write('Routing health alert delivery failed: ' + (controller.signal.aborted ? 'timeout' : error.message) + '\\n');
+    } finally { clearTimeout(timer); }
+  };
   const enabledBackends = () => [
     ...registry.regions.filter(region => region.enabled !== false).map(backend => ({ ...backend, kind: 'regional' })),
     ...(registry.crossRegion && registry.crossRegion.enabled !== false ? [{ ...registry.crossRegion, kind: 'cross-region' }] : [])
@@ -187,8 +216,14 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
     healthRefreshInFlight = (async () => {
       const backends = enabledBackends();
       const results = await Promise.all(backends.map(async backend => {
-        const result = await probeRoutingBackend(backend, fetchImpl, healthProbeTimeoutMs);
-        return { ...result, kind: backend.kind };
+        const previous = backendHealth.get(backend.id);
+        const result = { ...(await probeRoutingBackend(backend, fetchImpl, healthProbeTimeoutMs)), kind: backend.kind };
+        if (result.status === 'skipped' && previous?.status === 'passed') return { ...previous, kind: backend.kind };
+        result.checkedAt = result.checkedAt || new Date().toISOString();
+        if (previous?.status !== result.status) {
+          notifyHealthTransition(backend, previous?.status || 'unknown', result.status).catch(() => {});
+        }
+        return result;
       }));
       backendHealth.clear();
       for (const result of results) backendHealth.set(result.id, result);
