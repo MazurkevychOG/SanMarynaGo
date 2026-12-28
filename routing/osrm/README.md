@@ -153,3 +153,35 @@ The command downloads and verifies the Geofabrik extract, builds an immutable ML
 ## Optional automated Caddy candidate registration
 
 Append `--configure-caddy` to the final argument list of `deploy-region-candidate.sh` or `run-region-lifecycle.sh`. After the local OSRM checks pass, the script adds the region path to Caddy, reloads it, and verifies both the public HTTPS nearest endpoint and a real route. DNS must already point to this host and TCP ports 80/443 must be reachable. This option does not create DNS, TLS or firewall rules, refuses to overwrite an existing regional snippet, and does not promote the Gateway registry. If an external check fails, the new Caddy snippet is removed, Caddy is reloaded, and the candidate container is removed. The default mode remains unchanged and leaves Caddy configuration untouched.
+
+
+## Regional graph version retention
+
+Version folders are immutable. The retention manager protects the newest versions, every graph referenced by the active Gateway registry or a candidate JSON file, and every graph mounted by any Docker container (including stopped containers). Incomplete or malformed build directories are deliberately retained for diagnosis. Cleanup is serialized with graph builds and candidate deployment by a per-dataset lock.
+
+Inspect disk usage and the cleanup plan (safe dry-run; no deletion):
+
+~~~bash
+cd routing/osrm
+OSRM_DATA_DIR=/var/lib/sanmarynago/osrm bash manage-region-versions.sh DATASET --keep 3
+~~~
+
+Apply only after reviewing the list:
+
+~~~bash
+OSRM_DATA_DIR=/var/lib/sanmarynago/osrm bash manage-region-versions.sh DATASET --keep 3 --apply
+~~~
+
+The default keeps the three newest completed versions. The active/registered graph and all container-mounted graphs are protected even when older. Set `OSRM_KEEP_VERSIONS` to change the default. The command never deletes incomplete build directories and never stops containers. Ensure candidate JSON files are removed only after the corresponding candidate is no longer needed; their graph versions are intentionally protected.
+
+## Rollback behavior
+
+Promotion is deliberately transactional: the Gateway promotion command runs strict registry validation plus a live nearest and real route test before writing. It writes a timestamped backup of the previous registry, then atomically renames the new registry into place. If validation or route testing fails, the live registry is unchanged. To roll back a successful promotion, restore the exact backup file atomically on the host, then allow the Gateway registry watcher to reload it:
+
+~~~bash
+cd /opt/sanmarynago/routing/gateway/config
+sudo cp regions.json.backup-YYYY-MM-DDTHH-MM-SS-sssZ regions.json.rollback
+sudo mv regions.json.rollback regions.json
+~~~
+
+Keep the previous OSRM container and graph available throughout the observation period. The retention manager protects the old graph while it remains referenced by the active registry or mounted by a container; do not remove the previous service until the new backend is stable.
