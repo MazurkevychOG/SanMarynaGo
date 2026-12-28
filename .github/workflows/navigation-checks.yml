@@ -1,4 +1,5 @@
 name: Navigation checks
+# Covers route geometry, parallel-road matching and adaptive GPS reroute thresholds.
 
 on:
   push:
