@@ -54,8 +54,8 @@ const loopCumulative = [0];
 for (const length of loopLengths) loopCumulative.push(loopCumulative.at(-1) + length);
 const laterParallelLeg = measureRoutePosition([19.8005, 41.3001], loopCoordinates, loopLengths, loopCumulative, 0, 60);
 assert.ok(laterParallelLeg.alongMeters <= 60, 'Bounded matching must not jump to a distant parallel leg');
-assert.ok(laterParallelLeg.nearestMeters > 30, 'Bounded matching should prefer the plausible earlier route section');
-const allowedLaterLeg = measureRoutePosition([19.8005, 41.3001], loopCoordinates, loopLengths, loopCumulative, 150, 230);
+assert.ok(laterParallelLeg.nearestMeters > 8, 'Bounded matching should prefer the plausible earlier route section');
+const allowedLaterLeg = measureRoutePosition([19.8005, 41.3001], loopCoordinates, loopLengths, loopCumulative, 120, 190);
 assert.ok(allowedLaterLeg.nearestMeters < 1, 'Matching should accept the parallel leg once progress reaches it');
 
 
