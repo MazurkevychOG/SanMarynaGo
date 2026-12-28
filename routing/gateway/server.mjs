@@ -154,11 +154,28 @@ function metricsResponse(metrics) {
   lines.push('# HELP sanmarynago_gateway_route_duration_ms_sum Sum of route request durations in milliseconds.', '# TYPE sanmarynago_gateway_route_duration_ms_sum counter', 'sanmarynago_gateway_route_duration_ms_sum ' + metrics.durationSum, '# HELP sanmarynago_gateway_route_duration_ms_count Number of completed route proxy requests.', '# TYPE sanmarynago_gateway_route_duration_ms_count counter', 'sanmarynago_gateway_route_duration_ms_count ' + metrics.durationCount);
   return lines.join('\n') + '\n';
 }
-export function createGatewayServer({ registry, allowedOrigins = [], rateLimit = 60, requestTimeoutMs = 12_000, fetchImpl = fetch, metricsToken = process.env.ROUTING_METRICS_TOKEN || '' } = {}) {
+export function createGatewayServer({ registry, allowedOrigins = [], rateLimit = 60, requestTimeoutMs = 12_000, circuitFailureThreshold = 2, circuitCooldownMs = 30_000, fetchImpl = fetch, metricsToken = process.env.ROUTING_METRICS_TOKEN || '' } = {}) {
   if (!registry || !Array.isArray(registry.regions)) throw new Error('A routing region registry is required.');
   const allow = new Set(allowedOrigins);
   const limit = createRateLimiter({ max: rateLimit });
   const metrics = { http: new Map(), routes: new Map(), durationSum: 0, durationCount: 0 };
+  const circuits = new Map();
+  const circuitOpen = backendId => {
+    const state = circuits.get(backendId);
+    return Boolean(state && state.openUntil > Date.now());
+  };
+  const recordBackendFailure = backendId => {
+    if (!backendId) return;
+    const previous = circuits.get(backendId) || { failures: 0, openUntil: 0 };
+    const failures = previous.failures + 1;
+    circuits.set(backendId, {
+      failures,
+      openUntil: failures >= Math.max(1, circuitFailureThreshold) ? Date.now() + Math.max(1000, circuitCooldownMs) : 0
+    });
+  };
+  const recordBackendSuccess = backendId => {
+    if (backendId) circuits.delete(backendId);
+  };
 
   return http.createServer(async (req, res) => {
     const requestId = randomUUID();
@@ -239,11 +256,23 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
 
     const coordinates = parseRoutePath(url.pathname);
     if (!coordinates) { json(res, 400, { code: 'InvalidRouteRequest', message: 'Expected /route/v1/driving/lon,lat;lon,lat with valid global coordinates.' }); return; }
-    const backend = selectRoutingBackend(coordinates, registry);
+    let backend = selectRoutingBackend(coordinates, registry);
     if (!backend) {
       routeResult = 'no_coverage';
       json(res, 422, { code: 'NoRoutingCoverage', message: 'No single connected routing graph covers every requested coordinate.' });
       return;
+    }
+
+    // Avoid repeatedly waiting for a backend that recently failed at the transport layer.
+    if (circuitOpen(backend.id)) {
+      const coverage = backend.selection === 'regional' ? analyzeRouteCoverage(coordinates, registry) : null;
+      const fallback = coverage?.crossRegionCandidate ? registry.crossRegion : null;
+      if (!fallback || fallback.enabled === false || circuitOpen(fallback.id)) {
+        routeResult = 'circuit_open';
+        json(res, 503, { code: 'RoutingBackendTemporarilyUnavailable', message: 'The routing backend is temporarily unavailable. Retry shortly.' });
+        return;
+      }
+      backend = { ...fallback, id: fallback.id || 'cross-region', selection: 'cross-region' };
     }
 
     let activeBackend = backend;
@@ -269,14 +298,16 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
         upstream = await requestBackend(activeBackend);
       } catch (primaryError) {
         // Fail over only for transport failures/timeouts, never for OSRM NoRoute or other HTTP responses.
+        recordBackendFailure(activeBackend.id);
         const coverage = backend.selection === 'regional' ? analyzeRouteCoverage(coordinates, registry) : null;
         const fallback = coverage?.crossRegionCandidate ? registry.crossRegion : null;
-        if (!fallback || fallback.enabled === false || fallback.id === backend.id) throw primaryError;
+        if (!fallback || fallback.enabled === false || fallback.id === backend.id || circuitOpen(fallback.id)) throw primaryError;
         activeBackend = { ...fallback, id: fallback.id || 'cross-region', selection: 'cross-region' };
         selectedBackend = activeBackend.id;
         failedOver = true;
         upstream = await requestBackend(activeBackend);
       }
+      recordBackendSuccess(activeBackend.id);
       routeResult = upstream.ok ? (failedOver ? 'failover_success' : 'success') : 'upstream_error';
       const body = await upstream.text();
       if (body.length > 5_000_000) { json(res, 502, { code: 'UpstreamResponseTooLarge', message: 'The routing provider returned an oversized response.' }); return; }
@@ -288,6 +319,7 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
       });
       res.end(body);
     } catch (error) {
+      recordBackendFailure(activeBackend.id);
       routeResult = error.routingTimeout ? 'timeout' : 'backend_unavailable';
       json(res, 502, { code: 'RoutingBackendUnavailable', message: error.routingTimeout ? 'The routing backend timed out.' : 'The routing backend could not be reached.' });
     }
