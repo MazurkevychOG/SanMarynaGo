@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily SanMarynaGO routing backup schedule
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=20m
+Persistent=true
+Unit=sanmarynago-routing-backup.service
+
+[Install]
+WantedBy=timers.target
