@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRoutePath, selectRoutingBackend, probeRoutingBackend, createGatewayServer } from './server.mjs';
+import { parseRoutePath, selectRoutingBackend, analyzeRouteCoverage, probeRoutingBackend, createGatewayServer } from './server.mjs';
 
 const registry = {
   regions: [
@@ -31,6 +31,45 @@ test('uses the connected cross-region graph when no single regional graph covers
   const backend = selectRoutingBackend([[15,45],[25,45]], registry);
   assert.equal(backend.id, 'continent');
   assert.equal(backend.selection, 'cross-region');
+});
+
+test('coverage analysis explains when one regional graph is sufficient', () => {
+  const analysis = analyzeRouteCoverage([[13,43],[13.5,43.5]], registry);
+  assert.equal(analysis.covered, true);
+  assert.equal(analysis.selection, 'regional');
+  assert.equal(analysis.selectedBackend, 'country-a-city');
+  assert.deepEqual(analysis.regionalCandidates, ['country-a-city', 'country-a']);
+  assert.equal(analysis.crossRegionCandidate, 'continent');
+  assert.equal(analysis.reason, 'single_regional_graph_covers_all_coordinates');
+});
+
+test('coverage analysis selects cross-region only when no single region covers the trip', () => {
+  const analysis = analyzeRouteCoverage([[15,45],[25,45]], registry);
+  assert.equal(analysis.covered, true);
+  assert.equal(analysis.selection, 'cross-region');
+  assert.equal(analysis.selectedBackend, 'continent');
+  assert.equal(analysis.reason, 'trip_spans_regional_graphs_or_lies_outside_them');
+});
+
+test('coverage analysis reports uncovered trips without stitching regional graphs', () => {
+  const analysis = analyzeRouteCoverage([[15,45],[25,45]], { regions: registry.regions, crossRegion: null });
+  assert.equal(analysis.covered, false);
+  assert.equal(analysis.selection, null);
+  assert.equal(analysis.reason, 'no_single_connected_graph_covers_all_coordinates');
+});
+
+test('coverage analysis rejects malformed coordinates', () => {
+  assert.equal(analyzeRouteCoverage([[0,0]], registry).reason, 'invalid_coordinates');
+  assert.equal(analyzeRouteCoverage([[181,0],[0,0]], registry).reason, 'invalid_coordinates');
+});
+
+test('regional ranking accounts for antimeridian-crossing bounds', () => {
+  const antimeridianRegistry = { regions: [
+    { id: 'wide', baseUrl: 'https://wide.example.net', bounds: [-180,-10,180,10] },
+    { id: 'dateline', baseUrl: 'https://dateline.example.net', bounds: [170,-10,-170,10] }
+  ] };
+  const result = selectRoutingBackend([[175,0],[-175,0]], antimeridianRegistry);
+  assert.equal(result.id, 'dateline');
 });
 
 test('does not stitch independent regional graphs when no connected graph covers the trip', () => {
@@ -76,6 +115,14 @@ test('emits request IDs and exposes privacy-safe metrics only with a bearer toke
   assert.equal(route.status, 200);
   assert.match(route.headers.get('x-request-id'), /^[0-9a-f-]{36}$/);
   assert.equal((await route.json()).code, 'Ok');
+
+  const coverage = await fetch(base + '/v1/coverage?coordinates=1,1;2,2');
+  assert.equal(coverage.status, 200);
+  const coverageBody = await coverage.json();
+  assert.equal(coverageBody.selection, 'regional');
+  assert.equal(coverageBody.selectedBackend, 'test-region');
+  const invalidCoverage = await fetch(base + '/v1/coverage?coordinates=181,1;2,2');
+  assert.equal(invalidCoverage.status, 400);
 
   const denied = await fetch(base + '/internal/metrics');
   assert.equal(denied.status, 401);
