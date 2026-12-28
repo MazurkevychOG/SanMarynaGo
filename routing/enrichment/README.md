@@ -27,10 +27,10 @@ docker compose up -d --build
 curl http://127.0.0.1:8082/health
 ~~~
 
-The API binds privately to loopback port 8082. Route it through the HTTPS reverse proxy on a dedicated path such as /road-enrichment/. Do not expose the container port directly. Set ALLOWED_ORIGINS to exact SanMarynaGO HTTPS origins.
+The API binds privately to loopback port 8082. Route it through the HTTPS reverse proxy on a dedicated path such as /road-enrichment/ and strip that prefix before proxying to the API's /v1/enrich path. Do not expose the container port directly. Set ALLOWED_ORIGINS to exact SanMarynaGO HTTPS origins.
 
 Request: POST /v1/enrich with { "coordinates": [[lon,lat], ...], "corridorMeters": 60, "maxWarnings": 12 }.
-Response: { "warnings": [{ "type": "surface|smoothness|incline", "value": "...", "fromMeters": 0, "toMeters": 100 }] }.
+Response: { "warnings": [{ "type": "surface|smoothness|incline", "value": "...", "sourceId": "way/123", "matchDistanceMeters": 8, "fromMeters": 0, "toMeters": 100 }] }. A warning is emitted only when the nearest matched road feature has an OSM element ID; the source ID and match distance are retained for traceability. GET /health also reports the loaded dataset version, build timestamp and source checksum when the manifest is available.
 
 
 ## One-command deployment on the OSRM host
