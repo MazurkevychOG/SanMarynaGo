@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly SanMarynaGO routing backup restore verification
+
+[Timer]
+OnCalendar=Sun *-*-* 04:30:00
+RandomizedDelaySec=30m
+Persistent=true
+Unit=sanmarynago-routing-backup-verify.service
+
+[Install]
+WantedBy=timers.target
