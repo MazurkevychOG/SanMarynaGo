@@ -176,6 +176,45 @@ test('fails over to a covering cross-region backend on regional transport failur
   assert.equal(calls, 2);
 });
 
+
+test('opens a regional circuit after repeated transport failures and routes directly through cross-region', async t => {
+  let regionalCalls = 0, globalCalls = 0;
+  const server = createGatewayServer({
+    registry: {
+      regions: [{ id: 'region-a', baseUrl: 'https://regional.example', bounds: [0, 0, 10, 10] }],
+      crossRegion: { id: 'global-graph', baseUrl: 'https://global.example', bounds: [-10, -10, 20, 20] }
+    },
+    circuitFailureThreshold: 2,
+    circuitCooldownMs: 30_000,
+    fetchImpl: async url => {
+      if (String(url).startsWith('https://regional.example/')) {
+        regionalCalls += 1;
+        throw new Error('regional backend offline');
+      }
+      globalCalls += 1;
+      return new Response(JSON.stringify({ code: 'Ok', routes: [{ distance: 1000, duration: 120 }] }), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const url = 'http://127.0.0.1:' + server.address().port + '/route/v1/driving/1,1;2,2';
+
+  const first = await fetch(url);
+  assert.equal(first.status, 200);
+  assert.equal(first.headers.get('x-routing-backend'), 'global-graph');
+  const second = await fetch(url);
+  assert.equal(second.status, 200);
+  assert.equal(second.headers.get('x-routing-backend'), 'global-graph');
+  const third = await fetch(url);
+  assert.equal(third.status, 200);
+  assert.equal(third.headers.get('x-routing-backend'), 'global-graph');
+
+  assert.equal(regionalCalls, 2);
+  assert.equal(globalCalls, 3);
+});
+
 test('does not fail over when regional OSRM returns an application-level no-route result', async t => {
   let calls = 0;
   const server = createGatewayServer({
