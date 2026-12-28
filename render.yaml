@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: sanmarynago-routing-gateway
+    runtime: node
+    plan: free
+    buildCommand: >-
+      node --check routing/gateway/server.mjs &&
+      node routing/gateway/validate-registry.mjs routing/gateway/regions.example.json --strict
+    startCommand: node routing/gateway/server.mjs
+    healthCheckPath: /health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: ROUTING_REGISTRY_PATH
+        value: routing/gateway/regions.example.json
+      - key: ROUTING_ALLOWED_ORIGINS
+        sync: false
+      - key: ROUTING_RATE_LIMIT
+        value: "60"
