@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Safe retention for immutable OSRM graph versions. Dry-run is the default.
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+GATEWAY_DIR="$(cd "$ROOT/../gateway" && pwd)"
+DATA_DIR="${OSRM_DATA_DIR:-$ROOT/data}"
+usage() {
+  echo "Usage: manage-region-versions.sh DATASET [--keep N] [--apply]" >&2
+  echo "Dry-run is the default; --apply is required to delete files." >&2
+  exit 2
+}
+[[ $# -ge 1 ]] || usage
+DATASET="$1"; shift
+[[ "$DATASET" =~ ^[A-Za-z0-9_-]+$ ]] || usage
+KEEP="${OSRM_KEEP_VERSIONS:-3}"
+APPLY=false
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --apply) APPLY=true; shift ;;
+    --keep) [[ $# -ge 2 && "$2" =~ ^[1-9][0-9]*$ ]] || usage; KEEP="$2"; shift 2 ;;
+    *) usage ;;
+  esac
+done
+[[ "$KEEP" =~ ^[1-9][0-9]*$ ]] || usage
+VERSION_ROOT="$DATA_DIR/versions/$DATASET"
+[[ -d "$VERSION_ROOT" ]] || { echo "No version directory: $VERSION_ROOT"; exit 0; }
+for command in docker jq flock realpath df; do
+  command -v "$command" >/dev/null 2>&1 || { echo "Missing required command: $command" >&2; exit 2; }
+done
+
+# Share a lock with build and candidate deployment to prevent delete/use races.
+mkdir -p "$DATA_DIR/.locks"
+exec 9>"$DATA_DIR/.locks/$DATASET.lock"
+flock -n 9 || { echo "Another build/deploy/retention operation is active for $DATASET." >&2; exit 2; }
+
+declare -A protected=()
+declare -A reason=()
+count=0
+while IFS= read -r line; do
+  [[ -n "$line" ]] || continue
+  count=$((count + 1))
+  if (( count <= KEEP )); then
+    protected["$line"]=1
+    reason["$line"]="within newest $KEEP retained versions"
+  fi
+done < <(find "$VERSION_ROOT" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %f\n' | sort -nr | awk '{print $2}')
+
+# Protect graph versions referenced by the live registry or staged candidate files.
+for registry in "$GATEWAY_DIR/config/regions.json" "$GATEWAY_DIR"/candidate-*.json; do
+  [[ -f "$registry" ]] || continue
+  while IFS= read -r graph; do
+    [[ -n "$graph" ]] && protected["graph:$graph"]=1
+  done < <(jq -r '.. | objects | .graphVersion? // empty' "$registry" 2>/dev/null || true)
+done
+
+# Protect every graph directory mounted by any Docker container (running or stopped).
+while IFS= read -r container; do
+  [[ -n "$container" ]] || continue
+  while IFS= read -r source; do
+    [[ -n "$source" ]] || continue
+    source="$(realpath -m "$source")"
+    case "$source" in
+      "$VERSION_ROOT"/*)
+        relative="${source#"$VERSION_ROOT/"}"
+        version="${relative%%/*}"
+        protected["$version"]=1
+        reason["$version"]="mounted by Docker container $container"
+        ;;
+    esac
+  done < <(docker inspect --format '{{range .Mounts}}{{println .Source}}{{end}}' "$container" 2>/dev/null || true)
+done < <(docker ps -aq)
+
+echo "Dataset: $DATASET"
+echo "Retention: newest $KEEP complete versions, plus every referenced or mounted graph"
+df -h "$DATA_DIR" | tail -n 1 | awk '{print "Disk: "$4" available of "$2" ("$5" used)"}'
+echo "Mode: $([[ "$APPLY" == true ]] && echo APPLY || echo DRY-RUN)"
+removed=0
+skipped=0
+while IFS= read -r version_dir; do
+  [[ -d "$version_dir" ]] || continue
+  version="${version_dir##*/}"
+  manifest="$version_dir/manifest.json"
+  # Keep incomplete or malformed directories for diagnosis; never auto-delete staging data.
+  if [[ ! -s "$manifest" ]] || ! jq -e '.graphVersion and (.graphVersion | type == "string")' "$manifest" >/dev/null 2>&1; then
+    echo "KEEP $version (no valid completed manifest)"
+    skipped=$((skipped + 1))
+    continue
+  fi
+  graph="$(jq -r '.graphVersion' "$manifest")"
+  [[ -s "$version_dir/$graph.osrm" ]] || {
+    echo "KEEP $version (manifest graph file is missing; retain for diagnosis)"
+    skipped=$((skipped + 1)); continue;
+  }
+  if [[ -n "${protected[$version]+x}" || -n "${protected[graph:$graph]+x}" ]]; then
+    echo "KEEP $version (${reason[$version]:-referenced by active registry or candidate})"
+    skipped=$((skipped + 1))
+    continue
+  fi
+  resolved="$(realpath -m "$version_dir")"
+  [[ "$resolved" == "$VERSION_ROOT/"* && ! -L "$version_dir" ]] || {
+    echo "KEEP $version (path safety check failed)"
+    skipped=$((skipped + 1)); continue;
+  }
+  if [[ "$APPLY" == true ]]; then
+    rm -rf --one-file-system -- "$resolved"
+    echo "REMOVED $version"
+    removed=$((removed + 1))
+  else
+    echo "WOULD REMOVE $version"
+    removed=$((removed + 1))
+  fi
+done < <(find "$VERSION_ROOT" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' | sort -nr | cut -d' ' -f2-)
+
+echo "Summary: $removed candidate(s) ${APPLY:+processed}; $skipped protected/incomplete version(s)."
+if [[ "$APPLY" != true ]]; then
+  echo "No files were deleted. Re-run with --apply to perform the listed cleanup."
+fi
