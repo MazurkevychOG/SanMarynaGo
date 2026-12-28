@@ -192,7 +192,7 @@ button,select{background:var(--button);color:var(--text);border:1px solid var(--
  function speak(text){if(!voiceEnabled||!('speechSynthesis'in window))return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=1;window.speechSynthesis.speak(u);}
  function showStep(){if(!navSteps.length)return;const s=navSteps[Math.min(stepIndex,navSteps.length-1)];$('maneuver').textContent=instruction(s);$('maneuverdetail').textContent=(s.distance>=1000?(s.distance/1000).toFixed(1)+' km':Math.round(s.distance)+' m')+' · '+(s.name||'');}
  function getAnnouncementLeadDistance(speedKmh){return Number.isFinite(speedKmh)&&speedKmh>=70?800:500;}
- function getAnnouncementStage(distance,lastStage,speedKmh=0){const stage=distance<=150?2:distance<=getAnnouncementLeadDistance(speedKmh)?1:0;return stage>lastStage?stage:0;}
+ function getAnnouncementStage(distance,lastStage,speedKmh=0){const leadDistance=Number.isFinite(speedKmh)&&speedKmh>=70?800:500;const stage=distance<=150?2:distance<=leadDistance?1:0;return stage>lastStage?stage:0;}
  function announceManeuver(distance){const step=navSteps[Math.min(stepIndex,navSteps.length-1)],type=step&&step.maneuver&&step.maneuver.type;if(!step||['turn','fork','merge','roundabout','rotary','on ramp','off ramp','end of road','new name'].indexOf(type)<0)return;const stage=getAnnouncementStage(distance,lastSpokenStage,currentSpeed);if(!stage)return;lastSpokenStage=stage;speak((stage===1?'In '+getAnnouncementLeadDistance(currentSpeed)+' meters, ':'In 150 meters, ')+instruction(step));}
  function updateGuidance(){
   if(!navigating||!activeRoute||!current)return;
