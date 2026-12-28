@@ -18,6 +18,8 @@ sudo systemctl start sanmarynago-osrm-update.service
 sudo systemctl list-timers sanmarynago-osrm-update.timer
 ~~~
 
+All scheduled and manual graph builds use the same host-wide build queue in the OSRM data directory. If a regional build is already active, the next scheduled run waits rather than starting a second high-memory graph build. The default queue wait limit is 24 hours (`OSRM_BUILD_QUEUE_WAIT_SECONDS`). Build jobs also reserve the remaining CPU/RAM budget after accounting for active labelled regional routers and hold the runtime-allocation lock until the graph build and smoke test finish. Candidate deployment waits for that reservation to be released; live routers continue serving traffic.
+
 The first build can take a long time and requires substantial disk/RAM/CPU. Weekly runs skip the build when the PBF digest and OSRM image have not changed and an existing validated manifest is present.
 
 ## After a candidate build
