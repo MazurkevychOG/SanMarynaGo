@@ -77,15 +77,17 @@ assert.ok(headingDifference(350, 10) < 21, 'Heading difference must use the shor
 
 vm.runInContext(
   extractFunction('isGpsFixUsable') + '\n' +
+  extractFunction('getRoadHazardWarning') + '\n' +
   extractFunction('getAnnouncementLeadDistance') + '\n' +
   extractFunction('getAnnouncementFinalDistance') + '\n' +
   extractFunction('getAnnouncementStage') + '\n' +
   extractFunction('usableHeading') + '\n' +
   extractFunction('smoothHeading') +
-  '\nthis.announcementStage = getAnnouncementStage; this.announcementLeadDistance = getAnnouncementLeadDistance; this.announcementFinalDistance = getAnnouncementFinalDistance; this.gpsFixUsable = isGpsFixUsable; this.headingMath = { usableHeading, smoothHeading };',
+  '\nthis.roadHazardWarning = getRoadHazardWarning; this.announcementStage = getAnnouncementStage; this.announcementLeadDistance = getAnnouncementLeadDistance; this.announcementFinalDistance = getAnnouncementFinalDistance; this.gpsFixUsable = isGpsFixUsable; this.headingMath = { usableHeading, smoothHeading };',
   context
 );
 const isGpsFixUsable = context.gpsFixUsable;
+const getRoadHazardWarning = context.roadHazardWarning;
 const getAnnouncementStage = context.announcementStage;
 const getAnnouncementLeadDistance = context.announcementLeadDistance;
 const getAnnouncementFinalDistance = context.announcementFinalDistance;
@@ -94,6 +96,11 @@ assert.equal(isGpsFixUsable(5), true, 'Accept a precise GPS fix');
 assert.equal(isGpsFixUsable(75), true, 'Accept a GPS fix at the quality limit');
 assert.equal(isGpsFixUsable(76), false, 'Reject low-quality GPS fixes for guidance');
 assert.equal(isGpsFixUsable(Infinity), false, 'Reject unknown GPS accuracy');
+assert.equal(getRoadHazardWarning({maneuver:{modifier:'sharp right'}}), 'Caution · sharp turn ahead', 'Warn before a sharp turn');
+assert.equal(getRoadHazardWarning({maneuver:{modifier:'sharp left'}}), 'Caution · sharp turn ahead', 'Warn before a sharp left turn');
+assert.equal(getRoadHazardWarning({maneuver:{modifier:'uturn'}}), 'Caution · tight U-turn ahead', 'Warn before a U-turn');
+assert.equal(getRoadHazardWarning({maneuver:{modifier:'right'}}), '', 'Do not warn for an ordinary turn');
+assert.equal(getRoadHazardWarning({maneuver:{}}), '', 'Do not warn when turn severity is unknown');
 assert.equal(getAnnouncementLeadDistance(25), 350, 'Use a shorter lead distance at low speed');
 assert.equal(getAnnouncementLeadDistance(45), 500, 'Use the standard lead distance at medium speed');
 assert.equal(getAnnouncementLeadDistance(85), 800, 'Give more advance warning at higher speeds');
