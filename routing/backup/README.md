@@ -65,7 +65,7 @@ sudo systemctl start sanmarynago-routing-backup-verify.service
 sudo journalctl -u sanmarynago-routing-backup-verify.service -n 150 --no-pager
 ~~~
 
-The weekly verification restores the latest registry and each active OSRM graph into a temporary directory, validates the restored registry and graph manifests, then runs a Restic repository integrity check over a five-percent data subset. The temporary restore is removed after success. Set `OSRM_BACKUP_KEEP_RESTORE=true` to retain it for inspection. This is a real restore test, not just a snapshot listing. It deliberately restores active graphs rather than all historical versions to limit network and disk use; historical versions remain encrypted in the repository.
+The weekly verification restores the latest registry and each active OSRM graph into a temporary directory, validates the restored registry and graph manifests, then runs a Restic repository metadata/integrity check. The active graph files are read during the actual restore, so this verifies the data needed to serve current routes without forcing a full reread of every historical graph each week. The temporary restore is removed after success. Set `OSRM_BACKUP_KEEP_RESTORE=true` to retain it for inspection. This is a real restore test, not just a snapshot listing. It deliberately restores active graphs rather than all historical versions to limit network and disk use; historical versions remain encrypted in the repository.
 
 If the active registry points to a graph that is missing from the host's version store, the backup job fails closed. Resolve the missing graph before treating backup status as healthy.
 
