@@ -44,6 +44,20 @@ node promote-region.mjs config/regions.json candidate-region.json 'originLon,ori
 
 The command validates the full registry, checks the candidate nearest-point endpoint, verifies a real route with turn-by-turn steps, saves a timestamped backup, then atomically replaces the registry. Rollback also rejects symbolic-link snapshots and requires strict production metadata validation before using a previous region entry. The gateway applies the replacement without restarting. If any check fails, the active registry is left unchanged. The candidate must be a real HTTPS backend and both smoke-test coordinates must be inside its bounds.
 
+The same promotion engine supports the optional `crossRegion` backend. Prepare a complete candidate JSON object with a globally unique backend ID and run this from the gateway directory:
+
+~~~bash
+node --input-type=module -e "import { readFile } from 'node:fs/promises'; import { promoteCrossRegion } from './promote-region.mjs'; const candidate = JSON.parse(await readFile('candidate-cross-region.json','utf8')); const result = await promoteCrossRegion({ registryPath: 'config/regions.json', candidate, routeCoordinates: 'originLon,originLat;destinationLon,destinationLat' }); console.log(result);"
+~~~
+
+This runs the same strict full-registry validation, candidate nearest-point probe, in-bounds route test, timestamped backup and atomic registry switch. It changes only `crossRegion`; regional entries remain unchanged. To restore the cross-region backend from a prior validated snapshot, use:
+
+~~~bash
+node rollback-region.mjs config/regions.json config/regions.json.backup-TIMESTAMP CROSS_REGION_ID 'originLon,originLat;destinationLon,destinationLat' --cross-region
+~~~
+
+The rollback validates the entire snapshot and live-tests the selected cross-region backend before changing the active registry. It does not bypass the promotion lock or recovery lock.
+
 Use a distinct ID while old and new backend instances coexist. Keep old graph files and the previous registry until rollback is no longer needed.
 
 ## Recovering after an interrupted registry update
