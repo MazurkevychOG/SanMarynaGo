@@ -44,7 +44,7 @@ Example (illustrative coordinates and domain only):
 
 The script verifies the immutable graph and manifest, starts a uniquely named candidate container bound to loopback, waits for a nearest-point response, tests a real route with turn-by-turn steps, writes `routing/gateway/candidate-{id}.json`, and validates the entry in strict mode together with the existing private registry. A failed check removes the candidate container; a successful candidate remains running.
 
-The public HTTPS URL must already be configured on a TLS reverse proxy to forward to the candidate's local port. The script does not create DNS, TLS or firewall rules. It never edits the active Gateway registry or switches traffic. Review the candidate and complete the HTTPS external check and safe registry rollout manually. The old backend should remain available for rollback.
+The public HTTPS URL must already be configured on a TLS reverse proxy to forward to the candidate's local port. The script does not create DNS, TLS or firewall rules. With the supplied Caddy template, create the regional path using `sudo bash routing/deployment/configure-caddy-osrm-region.sh REGION_ID LOCAL_PORT`; the resulting public base URL is `https://YOUR_DOMAIN/osrm/REGION_ID`. The Gateway health probe preserves this path prefix, so the same URL works for both route requests and readiness checks. It never edits the active Gateway registry or switches traffic. Review the candidate and complete the HTTPS external check and safe registry rollout manually. The old backend should remain available for rollback.
 
 ## Run a versioned graph
 
