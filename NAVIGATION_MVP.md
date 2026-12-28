@@ -69,3 +69,8 @@ The route request asks OSRM for alternatives. Each returned candidate is indepen
 ## Search and geocoding
 
 SanMarynaGO catalogue search runs locally against the loaded place list and remains available even when external geocoding is unavailable. Address search is isolated in `searchGeocoder()` and uses a Nominatim-compatible endpoint configured by `window.SANMARYNA_GEOCODING_URL` (default: public Nominatim). Requests are debounced, prior requests are aborted, and sequence guards prevent older responses from replacing newer search results. Queries are constrained to Albania with country code and geographic viewbox; returned coordinates are validated against the Albania operating bounds before display. This adapter makes it possible to switch to a self-hosted geocoder without changing search UI. Public Nominatim remains a low-volume development dependency until a compliant production geocoder is deployed.
+
+
+## Speed-aware voice guidance
+
+Voice guidance remains optional and can be switched off at any time. The first spoken maneuver warning adapts to current GPS speed: 500 m at normal speeds and 800 m from 70 km/h upward, followed by a final 150 m warning. Each stage is announced once per maneuver; advancing to the next maneuver resets the stages. The speed-aware thresholds are covered by automated tests. Voice output uses the browser speech engine and therefore depends on platform/browser speech support; this does not provide guaranteed background audio or locked-screen navigation.
