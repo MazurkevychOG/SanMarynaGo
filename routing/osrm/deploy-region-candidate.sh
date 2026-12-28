@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Start a parallel OSRM candidate from a previously validated immutable graph.
+# This script never edits the live Gateway registry and never replaces a running backend.
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+GATEWAY_DIR="$(cd "$ROOT/../gateway" && pwd)"
+DATA_DIR="${OSRM_DATA_DIR:-$ROOT/data}"
+usage() {
+  cat >&2 <<'USAGE'
+Usage:
+  deploy-region-candidate.sh REGION_ID DATASET VERSION PORT HTTPS_BASE_URL WEST,SOUTH,EAST,NORTH HEALTH_LON,HEALTH_LAT ORIGIN_LON,ORIGIN_LAT DEST_LON,DEST_LAT
+
+Example:
+  ./deploy-region-candidate.sh albania albania 20261228T120000Z 5101 \
+    https://routing.example.com/osrm/albania \
+    18.0,39.5,21.2,42.8 19.4900,40.4600 19.4900,40.4600 19.5000,40.4700
+
+The graph must already exist and its manifest must report coverageStatus=validated.
+HTTPS_BASE_URL must point to a TLS reverse proxy that forwards to this candidate's local port.
+The candidate is started locally and a candidate-region.json file is written.
+The active Gateway registry is never changed by this command.
+USAGE
+  exit 2
+}
+[[ $# -eq 9 ]] || usage
+
+REGION_ID="$1"; DATASET="$2"; VERSION="$3"; PORT="$4"; PUBLIC_URL="${5%/}"
+BOUNDS="$6"; HEALTH_COORD="$7"; ORIGIN="$8"; DESTINATION="$9"
+
+[[ "$REGION_ID" =~ ^[a-z0-9][a-z0-9-]{1,62}$ ]] || { echo "Invalid REGION_ID." >&2; exit 2; }
+[[ "$DATASET" =~ ^[a-zA-Z0-9_-]+$ ]] || { echo "Invalid DATASET." >&2; exit 2; }
+[[ "$VERSION" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "Invalid VERSION." >&2; exit 2; }
+[[ "$PORT" =~ ^[0-9]+$ ]] && (( PORT >= 1024 && PORT <= 65535 )) || { echo "PORT must be between 1024 and 65535." >&2; exit 2; }
+[[ "$PUBLIC_URL" =~ ^https://[^/]+(/[^?#]*)?$ ]] || { echo "HTTPS_BASE_URL must be an HTTPS URL without query or fragment." >&2; exit 2; }
+
+for command in docker curl jq node; do
+  command -v "$command" >/dev/null 2>&1 || { echo "Missing required command: $command" >&2; exit 2; }
+done
+
+BUILD_DIR="$DATA_DIR/versions/$DATASET/$VERSION"
+MANIFEST="$BUILD_DIR/manifest.json"
+GRAPH_NAME="$(jq -er '.graphVersion' "$MANIFEST")"
+GRAPH_IMAGE="$(jq -er '.osrmImage' "$MANIFEST")"
+GRAPH_BUILT_AT="$(jq -er '.graphBuiltAt' "$MANIFEST")"
+OSM_DATA_TIMESTAMP="$(jq -er '.osmDataTimestamp' "$MANIFEST")"
+DATA_SOURCE="$(jq -er '.dataSource' "$MANIFEST")"
+DATA_REGION_PATH="$(jq -er '.dataRegionPath' "$MANIFEST")"
+COVERAGE_STATUS="$(jq -er '.coverageStatus' "$MANIFEST")"
+[[ "$COVERAGE_STATUS" == "validated" ]] || { echo "Graph manifest is not validated (coverageStatus=$COVERAGE_STATUS)." >&2; exit 2; }
+[[ -s "$BUILD_DIR/$GRAPH_NAME.osrm" ]] || { echo "Graph file missing: $BUILD_DIR/$GRAPH_NAME.osrm" >&2; exit 2; }
+[[ "$DATA_SOURCE" == "geofabrik" ]] || { echo "Unsupported dataSource in manifest: $DATA_SOURCE" >&2; exit 2; }
+
+IFS=',' read -r WEST SOUTH EAST NORTH <<< "$BOUNDS"
+IFS=',' read -r HEALTH_LON HEALTH_LAT <<< "$HEALTH_COORD"
+[[ -n "${WEST:-}" && -n "${SOUTH:-}" && -n "${EAST:-}" && -n "${NORTH:-}" && -n "${HEALTH_LON:-}" && -n "${HEALTH_LAT:-}" ]] || usage
+# The strict registry validator performs complete numeric/range and bounds checks.
+
+CONTAINER_NAME="sanmarynago-osrm-${REGION_ID}-candidate"
+if docker container inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
+  echo "Candidate container already exists: $CONTAINER_NAME (refusing to replace it)." >&2
+  exit 2
+fi
+docker run -d --name "$CONTAINER_NAME" --restart unless-stopped \
+  -p "127.0.0.1:$PORT:5000" -v "$BUILD_DIR:/data:ro" "$GRAPH_IMAGE" \
+  osrm-routed --algorithm mld "/data/$GRAPH_NAME.osrm" >/dev/null
+
+cleanup_on_failure() {
+  if [[ "${CANDIDATE_READY:-false}" != true ]]; then
+    docker logs --tail 80 "$CONTAINER_NAME" >&2 || true
+    docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+  fi
+}
+trap cleanup_on_failure EXIT
+
+LOCAL_URL="http://127.0.0.1:$PORT"
+READY=false
+for _ in $(seq 1 60); do
+  if curl -fsS --max-time 3 "$LOCAL_URL/nearest/v1/driving/$HEALTH_COORD?number=1" | jq -e '.code == "Ok" and (.waypoints | length > 0)' >/dev/null; then
+    READY=true; break
+  fi
+  sleep 2
+done
+[[ "$READY" == true ]] || { echo "Candidate OSRM did not become ready at health coordinate $HEALTH_COORD." >&2; exit 1; }
+
+OSRM_BASE_URL="$LOCAL_URL" OSRM_TEST_COORDINATES="$ORIGIN;$DESTINATION" "$ROOT/test-route.sh"
+CHECKED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+CANDIDATE_FILE="$GATEWAY_DIR/candidate-$REGION_ID.json"
+TEMP_REGISTRY="$(mktemp)"
+trap 'rm -f "$TEMP_REGISTRY"; cleanup_on_failure' EXIT
+
+jq -n \
+  --arg id "$REGION_ID" --arg baseUrl "$PUBLIC_URL" \
+  --arg dataSource "$DATA_SOURCE" --arg dataRegionPath "$DATA_REGION_PATH" \
+  --arg osmDataTimestamp "$OSM_DATA_TIMESTAMP" --arg graphVersion "$GRAPH_NAME" \
+  --arg graphBuiltAt "$GRAPH_BUILT_AT" --arg checkedAt "$CHECKED_AT" \
+  --argjson bounds "[$WEST,$SOUTH,$EAST,$NORTH]" \
+  --argjson healthCoordinate "[$HEALTH_LON,$HEALTH_LAT]" \
+  --argjson smokeCoordinate "[$(printf '%s' "$ORIGIN" | tr ',' ' ')]" \
+  '{
+    id:$id, baseUrl:$baseUrl, bounds:$bounds, enabled:true,
+    dataSource:$dataSource, dataRegionPath:$dataRegionPath,
+    osmDataTimestamp:$osmDataTimestamp, graphVersion:$graphVersion,
+    graphBuiltAt:$graphBuiltAt, coverageStatus:"validated",
+    smokeTest:{status:"passed",checkedAt:$checkedAt,coordinate:$smokeCoordinate},
+    healthCheckCoordinate:$healthCoordinate
+  }' > "$CANDIDATE_FILE"
+
+# Validate the candidate in strict mode together with the existing registry when present.
+REGISTRY="$GATEWAY_DIR/config/regions.json"
+if [[ -f "$REGISTRY" ]]; then
+  jq --slurpfile candidate "$CANDIDATE_FILE" \
+    '.regions as $regions | {regions: ($regions + [$candidate[0]]), crossRegion: .crossRegion}' \
+    "$REGISTRY" > "$TEMP_REGISTRY"
+else
+  jq -n --slurpfile candidate "$CANDIDATE_FILE" '{regions:[$candidate[0]],crossRegion:null}' > "$TEMP_REGISTRY"
+fi
+node "$GATEWAY_DIR/validate-registry.mjs" "$TEMP_REGISTRY" --strict
+
+CANDIDATE_READY=true
+trap - EXIT
+rm -f "$TEMP_REGISTRY"
+echo
+echo "Candidate OSRM is running: $CONTAINER_NAME"
+echo "Local backend: $LOCAL_URL"
+echo "Candidate registry entry: $CANDIDATE_FILE"
+echo "Candidate passed local nearest and route tests and strict registry validation."
+echo "No live Gateway registry was changed."
+echo "Next: configure HTTPS reverse proxy for $PUBLIC_URL -> $LOCAL_URL, verify it externally, then register/promote the candidate using the Gateway rollout procedure."
