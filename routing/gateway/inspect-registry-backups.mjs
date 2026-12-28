@@ -64,10 +64,10 @@ async function main() {
     throw new Error('Usage: node inspect-registry-backups.mjs PATH/regions.json');
   }
   const result = await inspectRegistryBackups({ registryPath });
-  process.stdout.write(JSON.stringify(result, null, 2) + '\\n');
+  process.stdout.write(JSON.stringify(result, null, 2) + '\n');
   if (!result.activeValid) process.exitCode = 2;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch(error => { process.stderr.write(error.message + '\\n'); process.exitCode = 1; });
+  main().catch(error => { process.stderr.write(error.message + '\n'); process.exitCode = 1; });
 }
