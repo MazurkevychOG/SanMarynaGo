@@ -10,9 +10,12 @@ SPEC.loader.exec_module(MODULE)
 
 
 class RoadAuditTests(unittest.TestCase):
+    def make_audit(self, temp):
+        return MODULE.RoadAudit(os.path.join(temp, "test.sqlite"))
+
     def test_shared_junction_and_isolated_way_candidate(self):
         with tempfile.TemporaryDirectory() as temp:
-            audit = MODULE.RoadAudit(os.path.join(temp, "test.sqlite"))
+            audit = self.make_audit(temp)
             try:
                 audit.add_way(1, "primary", [10, 11, 12])
                 audit.add_way(2, "residential", [12, 13, 14])
@@ -24,14 +27,34 @@ class RoadAuditTests(unittest.TestCase):
                 stats = report["endpointConnectivity"]
                 self.assertEqual(stats["waysWithBothEndpointsUnshared"], 1)
                 self.assertEqual(stats["isolatedWayCandidates"][0]["wayId"], "3")
-                self.assertEqual(report["componentAnalysis"]["status"], "not-performed")
+                components = report["componentAnalysis"]
+                self.assertEqual(components["status"], "completed")
+                self.assertEqual(components["componentCount"], 2)
+                self.assertEqual(components["largestComponent"]["wayCount"], 2)
+                self.assertEqual(components["singletonComponentCount"], 1)
+                self.assertEqual(components["smallComponentsUpToFiveWays"], 2)
                 self.assertTrue(report["interpretation"]["notProofOfCompleteness"])
+            finally:
+                audit.close()
+
+    def test_transitive_chain_forms_one_component(self):
+        with tempfile.TemporaryDirectory() as temp:
+            audit = self.make_audit(temp)
+            try:
+                audit.add_way(101, "primary", [1, 2, 3])
+                audit.add_way(102, "secondary", [3, 4, 5])
+                audit.add_way(103, "tertiary", [5, 6, 7])
+                components = audit.report("sample.osm.pbf")["componentAnalysis"]
+                self.assertEqual(components["componentCount"], 1)
+                self.assertEqual(components["largestComponent"]["wayCount"], 3)
+                self.assertEqual(components["largestComponent"]["nodeCount"], 7)
+                self.assertEqual(components["largestComponent"]["shareOfRoadWaysPercent"], 100.0)
             finally:
                 audit.close()
 
     def test_legitimate_shared_endpoint_is_not_isolated(self):
         with tempfile.TemporaryDirectory() as temp:
-            audit = MODULE.RoadAudit(os.path.join(temp, "test.sqlite"))
+            audit = self.make_audit(temp)
             try:
                 audit.add_way(1, "primary", [1, 2, 3])
                 audit.add_way(2, "secondary", [3, 4, 5])
@@ -42,11 +65,14 @@ class RoadAuditTests(unittest.TestCase):
 
     def test_ignores_non_routable_and_short_ways(self):
         with tempfile.TemporaryDirectory() as temp:
-            audit = MODULE.RoadAudit(os.path.join(temp, "test.sqlite"))
+            audit = self.make_audit(temp)
             try:
                 audit.add_way(1, "footway", [1, 2, 3])
                 audit.add_way(2, "primary", [4])
-                self.assertEqual(audit.report("sample.osm.pbf")["scope"]["roadWayCount"], 0)
+                report = audit.report("sample.osm.pbf")
+                self.assertEqual(report["scope"]["roadWayCount"], 0)
+                self.assertEqual(report["componentAnalysis"]["componentCount"], 0)
+                self.assertIsNone(report["componentAnalysis"]["largestComponent"])
             finally:
                 audit.close()
 
