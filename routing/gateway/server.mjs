@@ -154,7 +154,7 @@ function metricsResponse(metrics) {
   lines.push('# HELP sanmarynago_gateway_route_duration_ms_sum Sum of route request durations in milliseconds.', '# TYPE sanmarynago_gateway_route_duration_ms_sum counter', 'sanmarynago_gateway_route_duration_ms_sum ' + metrics.durationSum, '# HELP sanmarynago_gateway_route_duration_ms_count Number of completed route proxy requests.', '# TYPE sanmarynago_gateway_route_duration_ms_count counter', 'sanmarynago_gateway_route_duration_ms_count ' + metrics.durationCount);
   return lines.join('\n') + '\n';
 }
-export function createGatewayServer({ registry, allowedOrigins = [], rateLimit = 60, requestTimeoutMs = 12_000, circuitFailureThreshold = 2, circuitCooldownMs = 30_000, fetchImpl = fetch, metricsToken = process.env.ROUTING_METRICS_TOKEN || '' } = {}) {
+export function createGatewayServer({ registry, allowedOrigins = [], rateLimit = 60, requestTimeoutMs = 12_000, circuitFailureThreshold = 2, circuitCooldownMs = 30_000, healthCheckIntervalMs = 30_000, healthProbeTimeoutMs = 4_000, fetchImpl = fetch, metricsToken = process.env.ROUTING_METRICS_TOKEN || '' } = {}) {
   if (!registry || !Array.isArray(registry.regions)) throw new Error('A routing region registry is required.');
   const allow = new Set(allowedOrigins);
   const limit = createRateLimiter({ max: rateLimit });
@@ -176,12 +176,34 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
   const recordBackendSuccess = backendId => {
     if (backendId) circuits.delete(backendId);
   };
+  const backendHealth = new Map();
+  let healthRefreshInFlight = null;
+  const enabledBackends = () => [
+    ...registry.regions.filter(region => region.enabled !== false).map(backend => ({ ...backend, kind: 'regional' })),
+    ...(registry.crossRegion && registry.crossRegion.enabled !== false ? [{ ...registry.crossRegion, kind: 'cross-region' }] : [])
+  ];
+  const refreshBackendHealth = () => {
+    if (healthRefreshInFlight) return healthRefreshInFlight;
+    healthRefreshInFlight = (async () => {
+      const backends = enabledBackends();
+      const results = await Promise.all(backends.map(async backend => {
+        const result = await probeRoutingBackend(backend, fetchImpl, healthProbeTimeoutMs);
+        return { ...result, kind: backend.kind };
+      }));
+      backendHealth.clear();
+      for (const result of results) backendHealth.set(result.id, result);
+      return results;
+    })().finally(() => { healthRefreshInFlight = null; });
+    return healthRefreshInFlight;
+  };
+  const healthTimer = setInterval(() => { refreshBackendHealth().catch(error => process.stderr.write('Backend health refresh failed: ' + error.message + '\\n')); }, Math.max(1000, healthCheckIntervalMs));
+  healthTimer.unref?.();
 
   return http.createServer(async (req, res) => {
     const requestId = randomUUID();
     const startedAt = Date.now();
     const requestUrl = new URL(req.url, 'http://gateway.local');
-    const routeKind = requestUrl.pathname.startsWith('/route/v1/') ? 'route' : requestUrl.pathname === '/health' ? 'health' : requestUrl.pathname === '/ready' ? 'ready' : requestUrl.pathname === '/v1/regions' ? 'regions' : requestUrl.pathname === '/v1/coverage' ? 'coverage' : requestUrl.pathname === '/internal/metrics' ? 'metrics' : 'other';
+    const routeKind = requestUrl.pathname.startsWith('/route/v1/') ? 'route' : requestUrl.pathname === '/health' ? 'health' : requestUrl.pathname === '/ready' ? 'ready' : requestUrl.pathname === '/v1/regions' ? 'regions' : requestUrl.pathname === '/v1/coverage' ? 'coverage' : requestUrl.pathname === '/v1/backends/health' ? 'backend_health' : requestUrl.pathname === '/internal/metrics' ? 'metrics' : 'other';
     let selectedBackend = 'none', routeResult = '';
     res.setHeader('X-Request-Id', requestId);
     res.on('finish', () => {
@@ -219,10 +241,30 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
     }
     if (url.pathname === '/health') { json(res, 200, { status: 'ok' }); return; }
     if (url.pathname === '/ready') {
-      const backends = [...registry.regions.filter(region => region.enabled !== false), ...(registry.crossRegion && registry.crossRegion.enabled !== false ? [registry.crossRegion] : [])];
-      const results = await Promise.all(backends.map(backend => probeRoutingBackend(backend, fetchImpl, 4000)));
+      const backends = enabledBackends();
+      const results = backends.map(backend => backendHealth.get(backend.id) || { id: backend.id, kind: backend.kind, status: 'unknown', reason: 'initial health check pending' });
       const ready = results.length > 0 && results.every(result => result.status === 'passed');
       json(res, ready ? 200 : 503, { status: ready ? 'ready' : 'not_ready', backends: results });
+      return;
+    }
+    if (url.pathname === '/v1/backends/health') {
+      if (!limit(req.socket.remoteAddress || 'unknown')) {
+        json(res, 429, { code: 'RateLimited', message: 'Too many routing requests. Try again shortly.' });
+        return;
+      }
+      const backends = enabledBackends().map(backend => {
+        const result = backendHealth.get(backend.id);
+        return {
+          id: backend.id,
+          kind: backend.kind,
+          status: result?.status || 'unknown',
+          checkedAt: result?.checkedAt || null,
+          reason: result?.reason || 'initial health check pending'
+        };
+      });
+      const counts = { passed: 0, failed: 0, unknown: 0, skipped: 0 };
+      for (const backend of backends) counts[backend.status] = (counts[backend.status] || 0) + 1;
+      json(res, 200, { status: counts.passed === backends.length && backends.length > 0 ? 'healthy' : counts.passed > 0 ? 'degraded' : 'not_ready', counts, backends });
       return;
     }
     if (url.pathname === '/v1/regions') {
@@ -329,6 +371,9 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
       json(res, 502, { code: 'RoutingBackendUnavailable', message: error.routingTimeout ? 'The routing backend timed out.' : 'The routing backend could not be reached.' });
     }
   });
+  server.on('close', () => clearInterval(healthTimer));
+  refreshBackendHealth().catch(error => process.stderr.write('Initial backend health check failed: ' + error.message + '\\n'));
+  return server;
 }
 
 async function main() {
