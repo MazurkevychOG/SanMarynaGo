@@ -56,7 +56,10 @@ export async function restoreRegistryBackup({ registryPath, backupPath, routeTes
   const backup = JSON.parse(await readFile(backupPath, 'utf8'));
   const validation = validateRegistry(backup, { strict: true });
   if (validation.errors.length) throw new Error('Backup failed strict validation: ' + validation.errors.join(' '));
-  const enabled = [\n    ...backup.regions.filter(region => region.enabled !== false),\n    ...(backup.crossRegion && backup.crossRegion.enabled !== false ? [backup.crossRegion] : [])\n  ];
+  const enabled = [
+    ...backup.regions.filter(region => region.enabled !== false),
+    ...(backup.crossRegion && backup.crossRegion.enabled !== false ? [backup.crossRegion] : [])
+  ];
   if (!enabled.length) throw new Error('Backup contains no enabled regional routing backend.');
   const tests = parseRouteTests(routeTests, enabled);
   const checks = [];
