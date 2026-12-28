@@ -1,3 +1,9 @@
+## Registry validation
+
+Run `node validate-registry.mjs regions.json` for structural checks; missing production metadata is reported as warnings. Use `node validate-registry.mjs regions.json --strict` before enabling a backend. Strict mode requires OSM source/path, source timestamp, graph version/build time, `coverageStatus: "validated"`, and a successful smoke-test record inside the configured bounds. Placeholder `.example` hosts are rejected for enabled backends. `registry.schema.json` publishes the JSON Schema contract; the Node validator additionally checks duplicate IDs and production readiness.
+
+An empty registry is valid in CI while infrastructure is not yet provisioned, but it warns that routing is unavailable. Bounding boxes are only coarse selection indexes, not proof of road coverage. Smoke-test metadata must be produced by deployment automation after real route tests.
+
 # SanMarynaGO Routing Gateway
 
 A small Node.js 20+ HTTP gateway that keeps regional routing topology out of the navigation client. It accepts the existing OSRM-compatible route URL, selects one connected graph that covers every coordinate, and proxies the request to that backend.
