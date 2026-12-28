@@ -248,3 +248,24 @@ sudo journalctl -u sanmarynago-storage-monitor.service -n 100 --no-pager
 Defaults: warning below 20% free, critical below 10% free, or below 20 GiB free; inode pressure uses the percentage thresholds. Adjust STORAGE_WARNING_FREE_PERCENT, STORAGE_CRITICAL_FREE_PERCENT, STORAGE_MIN_FREE_GIB, STORAGE_FORECAST_DAYS, STORAGE_HISTORY_DAYS and STORAGE_ALERT_REPEAT_SECONDS. To monitor a separate locally mounted backup volume, set ROUTING_BACKUP_MOUNT. Remote S3/SFTP backup capacity is not visible to the host filesystem monitor and remains subject to the storage provider's quota/alerts.
 
 Run the check manually with the same service environment using sudo systemctl start sanmarynago-storage-monitor.service. The timer runs daily at 05:30. No monitoring is active until a Linux host is provisioned and the timer is enabled.
+
+
+## Automatic safe reclamation when disk space is low
+
+A separate daily systemd timer can reclaim obsolete graph versions only when the OSRM data filesystem falls below the configured free-space reserve (20 GiB by default). It invokes the same per-dataset retention manager with `--min-free-gib` and `--apply`. The manager keeps the newest three completed versions, every graph referenced by the active Gateway registry or candidate files, and every graph mounted by any Docker container (including stopped containers). It never deletes incomplete or malformed build directories, never stops a router, and only removes version directories beneath the OSRM version root. Backup repositories and unrelated files are outside its deletion scope.
+
+The cleanup is conservative: if protected graphs and the newest retained versions occupy too much space, it stops and reports that manual capacity expansion or a retention review is needed. It does not override the protections to force the target. The timer is installed but disabled by the host bootstrap; enable it only after reviewing the reserve and retention settings:
+
+~~~bash
+sudo systemctl enable --now sanmarynago-osrm-reclaim.timer
+sudo systemctl start sanmarynago-osrm-reclaim.service
+sudo journalctl -u sanmarynago-osrm-reclaim.service -n 100 --no-pager
+~~~
+
+Change `OSRM_RETENTION_MIN_FREE_GIB` and `OSRM_KEEP_VERSIONS` in the service unit's environment settings to suit the host. Before applying cleanup manually, inspect the dry-run plan:
+
+~~~bash
+OSRM_DATA_DIR=/var/lib/sanmarynago/osrm bash manage-region-versions.sh DATASET --keep 3 --min-free-gib 20
+~~~
+
+Only the systemd service passes `--apply`. The standalone manager remains dry-run by default.
