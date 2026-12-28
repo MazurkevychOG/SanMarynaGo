@@ -5,3 +5,5 @@ node_modules/
 routing/gateway/config/regions.json
 routing/gateway/config/regions.next.json
 routing/osrm/data/
+routing/gateway/config/regions.json.backup-*
+routing/gateway/config/regions.json.next-*
