@@ -18,10 +18,21 @@ if [[ ! "$OSM_REGION_PATH" =~ ^[a-zA-Z0-9_/-]+$ || "$OSM_REGION_PATH" == /* || "
 fi
 if [[ ! "$OSM_DATASET_NAME" =~ ^[a-zA-Z0-9_-]+$ ]]; then echo "Invalid OSM_DATASET_NAME." >&2; exit 2; fi
 
-# Serialize builds and retention cleanup for this dataset.
+# Queue all graph builds host-wide, then take the dataset lock used by
+# retention/deployment. The queue slot is held until this entire build exits.
+source "$ROOT/build-queue.sh"
+osrm_acquire_build_queue_lock "$DATA_DIR" "${OSRM_BUILD_QUEUE_WAIT_SECONDS:-86400}"
+
 mkdir -p "$DATA_DIR/.locks"
 exec 9>"$DATA_DIR/.locks/$OSM_DATASET_NAME.lock"
 flock -n 9 || { echo "Another build/deploy/retention operation is active for $OSM_DATASET_NAME." >&2; exit 2; }
+
+# Coordinate with candidate deployments. Keep this lock for the full build and
+# smoke test so a new runtime cannot consume the RAM/CPU reserved for this job.
+RUNTIME_LOCK_DIR="${OSRM_RUNTIME_LOCK_DIR:-/run/lock}"
+mkdir -p "$RUNTIME_LOCK_DIR"
+exec 8>"$RUNTIME_LOCK_DIR/sanmarynago-osrm-runtime-allocation.lock"
+flock -x 8
 if [[ -n "${OSRM_TEST_COORDINATES:-}" && ! "$OSRM_TEST_COORDINATES" =~ ^-?[0-9]+([.][0-9]+)?,-?[0-9]+([.][0-9]+)?\;-?[0-9]+([.][0-9]+)?,-?[0-9]+([.][0-9]+)?$ ]]; then
   echo "OSRM_TEST_COORDINATES must be 'originLon,originLat;destinationLon,destinationLat'." >&2; exit 2
 fi
@@ -43,8 +54,17 @@ else
   exit 2
 fi
 
-echo "Detecting adaptive OSRM build limits…"
-eval "$(bash "$ROOT/detect-host-profile.sh")"
+echo "Reserving build capacity after accounting for active regional routers…"
+eval "$(bash "$ROOT/allocate-runtime-resources.sh" "build-job")"
+OSRM_BUILD_THREADS="$OSRM_ALLOCATED_THREADS"
+OSRM_BUILD_CPUS="$OSRM_ALLOCATED_CPUS"
+OSRM_BUILD_MEMORY_BYTES="$OSRM_ALLOCATED_MEMORY_BYTES"
+OSRM_RUNTIME_THREADS="$OSRM_ALLOCATED_THREADS"
+OSRM_RUNTIME_CPUS="$OSRM_ALLOCATED_CPUS"
+OSRM_RUNTIME_MEMORY_BYTES="$OSRM_ALLOCATED_MEMORY_BYTES"
+export OSRM_BUILD_THREADS OSRM_BUILD_CPUS OSRM_BUILD_MEMORY_BYTES
+export OSRM_RUNTIME_THREADS OSRM_RUNTIME_CPUS OSRM_RUNTIME_MEMORY_BYTES
+echo "[BUILD RESERVATION] $OSRM_BUILD_THREADS thread(s), $OSRM_BUILD_CPUS CPU(s), $OSRM_BUILD_MEMORY_BYTES bytes."
 
 mkdir -p "$VERSION_ROOT"
 if [[ -e "$BUILD_DIR" ]]; then echo "Version already exists: $BUILD_DIR (refusing to overwrite)." >&2; exit 2; fi
