@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$TMP/bin" "$TMP/app/routing/gateway/config" "$TMP/app/routing/osrm/data/versions/sample/20261228T000000Z" "$TMP/fixture/opt/sanmarynago/routing/gateway/config" "$TMP/fixture/opt/sanmarynago/routing/osrm/data/versions/sample/20261228T000000Z"
+printf 'test-password\n' > "$TMP/password"
+printf '{"regions":[{"id":"sample","enabled":true,"baseUrl":"https://router.example.net","bounds":[0,0,5,5],"graphVersion":"sample-graph"}],"crossRegion":null}\n' > "$TMP/app/routing/gateway/config/regions.json"
+printf 'graphdata\n' > "$TMP/app/routing/osrm/data/versions/sample/20261228T000000Z/sample-graph.osrm"
+printf '{"graphVersion":"sample-graph","coverageStatus":"validated"}\n' > "$TMP/app/routing/osrm/data/versions/sample/20261228T000000Z/manifest.json"
+cp "$TMP/app/routing/gateway/config/regions.json" "$TMP/fixture/opt/sanmarynago/routing/gateway/config/regions.json"
+cp "$TMP/app/routing/osrm/data/versions/sample/20261228T000000Z/"* "$TMP/fixture/opt/sanmarynago/routing/osrm/data/versions/sample/20261228T000000Z/"
+cat > "$TMP/bin/restic" <<'MOCK'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$RESTIC_CALL_LOG"
+case "$1" in
+  backup|forget|check) exit 0 ;;
+  snapshots) printf '[{"id":"snapshot-test"}]\n' ;;
+  restore)
+    target=""
+    previous=""
+    for arg in "$@"; do
+      [[ "$previous" == "--target" ]] && target="$arg"
+      previous="$arg"
+    done
+    mkdir -p "$target"
+    cp -a "$RESTORE_FIXTURE/." "$target/"
+    ;;
+  *) echo "Unexpected restic command: $*" >&2; exit 3 ;;
+esac
+MOCK
+chmod +x "$TMP/bin/restic"
+export PATH="$TMP/bin:$PATH"
+export RESTIC_CALL_LOG="$TMP/restic.log" RESTORE_FIXTURE="$TMP/fixture"
+export RESTIC_REPOSITORY="test-repository" RESTIC_PASSWORD_FILE="$TMP/password"
+export SANMARYNAGO_APP_DIR="$TMP/app" ROUTING_REGISTRY_PATH="$TMP/app/routing/gateway/config/regions.json"
+export OSRM_DATA_DIR="$TMP/app/routing/osrm/data" OSRM_BACKUP_RESTORE_ROOT="$TMP/restore"
+bash "$SCRIPT_DIR/backup-routing.sh"
+grep -q '^forget .*keep-daily 7' "$TMP/restic.log"
+bash "$SCRIPT_DIR/verify-routing-backup.sh"
+grep -q '^check --read-data-subset=5%' "$TMP/restic.log"
+grep -q '^restore latest' "$TMP/restic.log"
+echo "Routing backup and restore verification tests passed."
