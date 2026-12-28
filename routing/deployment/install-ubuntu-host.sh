@@ -122,6 +122,8 @@ install -m 0644 "$REPO_DIR/routing/deployment/systemd/sanmarynago-storage-monito
 install -m 0644 "$REPO_DIR/routing/deployment/routing-storage-monitor.env.example" /etc/sanmarynago/routing-storage-monitor.env.example
 install -m 0644 "$REPO_DIR"/routing/osrm/systemd/sanmarynago-osrm-reclaim.service /etc/systemd/system/
 install -m 0644 "$REPO_DIR"/routing/osrm/systemd/sanmarynago-osrm-reclaim.timer /etc/systemd/system/
+install -m 0644 "$REPO_DIR"/routing/osrm/systemd/sanmarynago-osrm-freshness.service /etc/systemd/system/
+install -m 0644 "$REPO_DIR"/routing/osrm/systemd/sanmarynago-osrm-freshness.timer /etc/systemd/system/
 systemctl daemon-reload
 
 echo "== Install and enable weekly road-data refresh =="
@@ -142,4 +144,5 @@ echo "The Gateway has no active route coverage until a validated regional OSRM g
 echo "Encrypted routing backup units are installed but disabled. Configure /etc/sanmarynago/routing-backup.env and the Restic password before enabling them."
 echo "Storage monitoring timer is installed but disabled. Configure /etc/sanmarynago/routing-storage-monitor.env and enable sanmarynago-storage-monitor.timer when ready."
 echo "Safe OSRM old-version cleanup timer is installed but disabled. Review routing/osrm/README.md, then enable sanmarynago-osrm-reclaim.timer when ready."
+echo "Active OSRM graph freshness timer is installed but disabled. Create/configure the dedicated osrm account and data permissions, then enable sanmarynago-osrm-freshness.timer when ready."
 echo "Review firewall rules; expose only SSH and HTTPS (normally 22/tcp, 80/tcp and 443/tcp)."
