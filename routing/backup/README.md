@@ -1,0 +1,86 @@
+# Encrypted routing backups and restore verification
+
+This package backs up the private Gateway registry, completed immutable OSRM graph versions and the server configuration needed to bring routing back after host loss. It uses Restic so backups are encrypted, deduplicated and incremental. No backup storage provider or paid service is hard-coded.
+
+## What is included
+
+- Private routing registry (including active backend metadata and graph versions).
+- Every completed OSRM version directory with a valid manifest and matching primary `.osrm` graph file, including rollback versions.
+- Caddy routing configuration and regional proxy snippets, when present.
+- Gateway, road-enrichment and OSRM-monitor environment files, when present. These can contain secrets; they are included only inside Restic's encrypted repository.
+- PBF source downloads, MD5 sidecars and lock files are excluded. They can be downloaded again and are not needed to run an already-built graph.
+
+Before creating a snapshot, the script validates the Gateway registry and confirms every enabled backend's graph version has a completed graph directory. It refuses to report success if an active graph is missing. Incomplete staging folders are not treated as completed backups.
+
+## Storage and security
+
+Use a separate remote repository (S3-compatible object storage or SFTP) or a physically separate backup host. A repository on the same disk as the router does not protect against disk or host failure. Storage provider fees, quotas and egress policies depend on the selected provider; Restic itself is open source.
+
+Restic encrypts and authenticates repository contents. The repository password is essential: if it is lost, the backup cannot be decrypted. Keep a separate offline copy of the password and remote-storage recovery credentials. Do not put real credentials, repository URLs containing credentials, or the password in Git.
+
+On the server, create the private configuration:
+
+~~~bash
+sudo install -d -m 0700 /etc/sanmarynago
+sudo install -o root -g root -m 0600 routing/backup/routing-backup.env.example /etc/sanmarynago/routing-backup.env
+sudo nano /etc/sanmarynago/routing-backup.env
+sudo sh -c 'umask 077; openssl rand -base64 48 > /etc/sanmarynago/restic-password'
+sudo chmod 0600 /etc/sanmarynago/restic-password
+~~~
+
+Set `RESTIC_REPOSITORY` and the appropriate provider credentials in the private environment file. The first initialization is performed once:
+
+~~~bash
+sudo bash -c 'set -a; . /etc/sanmarynago/routing-backup.env; set +a; restic init'
+~~~
+
+If the repository is S3-compatible, configure the provider's access key, secret key and region in that private file. For SFTP, configure root's SSH key and known_hosts separately. The example repository URL is deliberately a placeholder.
+
+## Install and enable schedules
+
+The Ubuntu host bootstrap installs Restic and copies the systemd units, but leaves the backup timers disabled until a remote repository and password have been configured. On an existing deployment, install them manually:
+
+~~~bash
+sudo cp routing/backup/systemd/*.service routing/backup/systemd/*.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+~~~
+
+After initializing the repository and verifying credentials, enable daily backup and weekly restore verification:
+
+~~~bash
+sudo systemctl enable --now sanmarynago-routing-backup.timer
+sudo systemctl enable --now sanmarynago-routing-backup-verify.timer
+sudo systemctl start sanmarynago-routing-backup.service
+sudo systemctl status sanmarynago-routing-backup.timer sanmarynago-routing-backup-verify.timer
+~~~
+
+Daily backup retention is seven daily, four weekly and six monthly snapshots. A backup snapshot is confirmed before old snapshots are pruned.
+
+## Manual operations
+
+~~~bash
+sudo systemctl start sanmarynago-routing-backup.service
+sudo journalctl -u sanmarynago-routing-backup.service -n 100 --no-pager
+sudo systemctl start sanmarynago-routing-backup-verify.service
+sudo journalctl -u sanmarynago-routing-backup-verify.service -n 150 --no-pager
+~~~
+
+The weekly verification restores the latest registry and each active OSRM graph into a temporary directory, validates the restored registry and graph manifests, then runs a Restic repository integrity check over a five-percent data subset. The temporary restore is removed after success. Set `OSRM_BACKUP_KEEP_RESTORE=true` to retain it for inspection. This is a real restore test, not just a snapshot listing. It deliberately restores active graphs rather than all historical versions to limit network and disk use; historical versions remain encrypted in the repository.
+
+If the active registry points to a graph that is missing from the host's version store, the backup job fails closed. Resolve the missing graph before treating backup status as healthy.
+
+## Recovery outline
+
+1. Provision a replacement Linux host and install Docker, Node.js, Restic and the repository checkout.
+2. Recover the Restic password and remote-storage credentials from the separate offline copy.
+3. Restore the latest snapshot to a staging directory; do not immediately overwrite a running configuration.
+4. Copy the restored OSRM version directories and private registry/configuration to their intended paths with restrictive ownership and permissions.
+5. Run strict registry validation, verify each active graph manifest and start the regional OSRM containers.
+6. Restore the Gateway and reverse-proxy services, then test local nearest and route endpoints before enabling public traffic.
+7. Keep the old host or its disk untouched until the replacement is verified.
+
+The restore-verification script provides a safe staging restore for the registry and currently active graphs. Full disaster recovery should be rehearsed on a separate host before production use.
+
+## Current status
+
+This is repository automation and CI-tested shell logic. No remote repository, credentials, password, storage bucket or Linux host has been configured yet. No real backup has been created. Select a storage destination and configure credentials before enabling the timers.
