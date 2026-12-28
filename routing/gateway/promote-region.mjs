@@ -23,7 +23,12 @@ export async function promoteRegion({ registryPath, candidate, routeCoordinates,
     lockHandle = await open(lockPath, 'wx', 0o600);
     await lockHandle.writeFile(JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }) + '\n');
   } catch (error) {
-    if (lockHandle) await lockHandle.close().catch(() => {});
+    // If this process created the lock but could not finish writing its metadata,
+    // remove only that newly-created lock. Never remove somebody else's lock.
+    if (lockHandle) {
+      await lockHandle.close().catch(() => {});
+      await unlink(lockPath).catch(() => {});
+    }
     if (error.code === 'EEXIST') throw new Error('Another registry promotion/rollback is active, or a stale lock needs manual review: ' + lockPath);
     throw error;
   }
