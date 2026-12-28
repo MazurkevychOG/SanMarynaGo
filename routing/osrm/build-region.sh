@@ -71,6 +71,7 @@ echo "[BUILD RESERVATION] $OSRM_BUILD_THREADS thread(s), $OSRM_BUILD_CPUS CPU(s)
 mkdir -p "$VERSION_ROOT"
 if [[ -e "$BUILD_DIR" ]]; then echo "Version already exists: $BUILD_DIR (refusing to overwrite)." >&2; exit 2; fi
 mkdir -p "$BUILD_DIR"
+printf 'null\\n' > "$BUILD_DIR/coverage-test.json"
 cleanup() { if [[ "${BUILD_OK:-false}" != true ]]; then echo "Build failed; incomplete staging directory retained for diagnosis: $BUILD_DIR" >&2; fi; }
 trap cleanup EXIT
 
