@@ -10,6 +10,7 @@ if [[ "$1" == "ps" && "$2" == "-aq" ]]; then exit 0; fi
 exit 1
 MOCK
 chmod +x "$TMP/bin/docker"
+mkdir -p "$TMP/data/versions/sample/incomplete-newest"
 for version in v1 v2 v3; do
   mkdir -p "$TMP/data/versions/sample/$version"
   printf '{"graphVersion":"sample-%s"}\n' "$version" > "$TMP/data/versions/sample/$version/manifest.json"
@@ -24,4 +25,5 @@ grep -q 'WOULD REMOVE v1' <<< "$DRY_RUN"
 bash "$SCRIPT_DIR/manage-region-versions.sh" sample --keep 2 --apply >/dev/null
 [[ ! -d "$TMP/data/versions/sample/v1" ]]
 [[ -d "$TMP/data/versions/sample/v2" && -d "$TMP/data/versions/sample/v3" ]]
+[[ -d "$TMP/data/versions/sample/incomplete-newest" ]]
 echo "OSRM version-retention tests passed."
