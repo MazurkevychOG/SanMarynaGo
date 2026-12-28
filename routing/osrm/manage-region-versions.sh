@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Safe retention for immutable OSRM graph versions. Dry-run is the default.
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-GATEWAY_DIR="$(cd "$ROOT/../gateway" && pwd)"
+GATEWAY_DIR="${OSRM_GATEWAY_DIR:-$(cd "$ROOT/../gateway" && pwd)}"
 DATA_DIR="${OSRM_DATA_DIR:-$ROOT/data}"
 usage() {
   echo "Usage: manage-region-versions.sh DATASET [--keep N] [--min-free-gib N] [--apply]" >&2
