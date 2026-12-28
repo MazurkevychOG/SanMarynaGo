@@ -78,6 +78,8 @@ jobs:
           node --test routing/osrm/test-coverage-suite.mjs
           node --check routing/osrm/compare-coverage-reports.mjs
           node --test routing/osrm/test-compare-coverage-reports.mjs
+          node --check routing/osrm/resolve-baseline-manifest.mjs
+          node --test routing/osrm/test-resolve-baseline-manifest.mjs
           node --test routing/osrm/test-route-coordinates.mjs
           node --test routing/osrm/test-route-preflight.mjs
           node --check routing/osrm/test-candidate-atomic.mjs
