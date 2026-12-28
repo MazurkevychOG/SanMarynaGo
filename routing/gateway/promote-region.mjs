@@ -15,12 +15,14 @@ function parseCoordinates(value) {
   return points;
 }
 
-export async function promoteRegion({ registryPath, candidate, routeCoordinates, fetchImpl = fetch }) {
+export async function promoteRegion({ registryPath, candidate, routeCoordinates, mode = 'replace', fetchImpl = fetch }) {
   const coordinates = Array.isArray(routeCoordinates) ? routeCoordinates : parseCoordinates(routeCoordinates);
   const current = JSON.parse(await readFile(registryPath, 'utf8'));
-  if (!candidate || typeof candidate.id !== 'string') throw new Error('Candidate backend must include an existing region id.');
+  if (!candidate || typeof candidate.id !== 'string') throw new Error('Candidate backend must include a region id.');
+  if (!['add', 'replace'].includes(mode)) throw new Error('Mode must be add or replace.');
   const index = current.regions.findIndex(region => region.id === candidate.id);
-  if (index < 0) throw new Error('Candidate id does not match an existing regional backend; this tool only replaces an existing region.');
+  if (mode === 'add' && index >= 0) throw new Error('Region id already exists; use replace mode to update it.');
+  if (mode === 'replace' && index < 0) throw new Error('Region id does not exist; use add mode to register a new region.');
   const next = { ...current, regions: [...current.regions] };
   const replacement = { ...candidate, enabled: true };
   const validation = validateRegistry({ ...next, regions: next.regions.map((region, i) => i === index ? replacement : region) }, { strict: true });
@@ -58,7 +60,8 @@ export async function promoteRegion({ registryPath, candidate, routeCoordinates,
     checkedAt: new Date().toISOString(),
     coordinate: coordinates[0]
   };
-  next.regions[index] = replacement;
+  if (mode === 'add') next.regions.push(replacement);
+  else next.regions[index] = replacement;
   const finalValidation = validateRegistry(next, { strict: true });
   if (finalValidation.errors.length) throw new Error('Final registry validation failed: ' + finalValidation.errors.join(' '));
 
@@ -79,13 +82,16 @@ export async function promoteRegion({ registryPath, candidate, routeCoordinates,
 }
 
 async function main() {
-  const [registryPath, candidatePath, routeCoordinates] = process.argv.slice(2);
-  if (!registryPath || !candidatePath || !routeCoordinates) {
-    throw new Error('Usage: node promote-region.mjs config/regions.json candidate-region.json "originLon,originLat;destinationLon,destinationLat"');
+  const args = process.argv.slice(2);
+  const mode = args.includes('--add') ? 'add' : 'replace';
+  const positional = args.filter(arg => arg !== '--add');
+  const [registryPath, candidatePath, routeCoordinates] = positional;
+  if (!registryPath || !candidatePath || !routeCoordinates || positional.length !== 3) {
+    throw new Error('Usage: node promote-region.mjs config/regions.json candidate-region.json "originLon,originLat;destinationLon,destinationLat" [--add]');
   }
   const candidate = JSON.parse(await readFile(candidatePath, 'utf8'));
-  const result = await promoteRegion({ registryPath, candidate, routeCoordinates });
-  process.stdout.write('Region ' + result.id + ' switched after live health and route tests. Previous registry backup: ' + result.backupPath + '\n');
+  const result = await promoteRegion({ registryPath, candidate, routeCoordinates, mode });
+  process.stdout.write('Region ' + result.id + ' ' + (mode === 'add' ? 'registered' : 'replaced') + ' after live health and route tests. Previous registry backup: ' + result.backupPath + '\n');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
