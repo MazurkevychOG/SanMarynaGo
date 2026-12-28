@@ -40,9 +40,14 @@ A first OSRM deployment package is available under `routing/osrm/`:
 - `routing/osrm/README.md` documents requirements, build, local route smoke test, network security, data updates and attribution.
 - `routing/osrm/.gitignore` keeps downloaded PBF and generated graph files out of Git.
 
-The navigation client accepts an optional `window.SANMARYNA_ROUTING_BASE_URL` value set before the navigation script loads. If absent, it continues using the public OSRM demo endpoint for development. Do not switch production clients until the self-hosted service is deployed behind HTTPS, CORS is verified, rate limits and monitoring are configured, and real-device tests pass.
+The navigation client accepts an optional `window.SANMARYNA_ROUTING_BASE_URL` value set before the navigation script loads. If absent, it continues using the public OSRM demo endpoint for development. An optional `window.SANMARYNA_ALLOW_PUBLIC_ROUTING_FALLBACK = true` enables a fallback to the public demo only when a custom primary endpoint fails; fallback use is explicitly displayed in the route status and is disabled by default. Do not switch production clients until the self-hosted service is deployed behind HTTPS, CORS is verified, rate limits and monitoring are configured, and real-device tests pass.
 
 This repository does not include a running server or any paid hosting. The OSRM container image currently defaults to `latest` for initial development; pin a tested image version or digest before production.
+
+
+## Hosting evaluation (next infrastructure task)
+
+Before paying for a VPS, compare free and low-cost hosting options against the actual OSRM requirements: persistent Docker container, sufficient RAM and disk for the Albania MLD graph, CPU for route requests, network egress, HTTPS/custom domain, and acceptable service limits. A free tier is acceptable only if it permits continuous operation and passes route and load tests; do not activate a paid plan without explicit approval. Until then, development continues against the public OSRM demo, with its availability and usage limitations.
 
 ## Preview
 Open `navigation.html` from this branch in a static preview environment. GitHub Pages production settings remain unchanged, so this branch is not automatically published at the existing production URL.
