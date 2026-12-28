@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
-const REQUIRED_PRODUCTION_FIELDS = ['dataSource','dataRegionPath','osmDataTimestamp','graphVersion','graphBuiltAt','coverageStatus','smokeTest'];
+const REQUIRED_PRODUCTION_FIELDS = ['dataSource','dataRegionPath','osmDataTimestamp','graphVersion','graphBuiltAt','coverageStatus','smokeTest','healthCheckCoordinate'];
 
 export function validateRegistry(registry, { strict = false } = {}) {
   const errors = [];
