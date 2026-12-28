@@ -28,6 +28,8 @@ if [[ -n "$ROUTING_DOMAIN" ]]; then
     exit 2
   }
 fi
+bash "$(dirname "$0")/preflight-ubuntu-host.sh" "$ROUTING_DOMAIN"
+
 [[ -f /etc/os-release ]] || { echo "Cannot identify Linux distribution." >&2; exit 2; }
 . /etc/os-release
 [[ "$ID" == "ubuntu" && ( "$VERSION_ID" == "22.04" || "$VERSION_ID" == "24.04" ) ]] || {
