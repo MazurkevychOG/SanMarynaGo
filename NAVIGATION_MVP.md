@@ -6,10 +6,10 @@ Branch: `feature/navigation-mvp` (created from `main`).
 The first navigation prototype is a standalone page. It does not modify `index.html`, the existing map, audio guide, service worker, Supabase schema, or production Pages configuration.
 
 ## Prototype scope
-- MapLibre GL JS map, initially centered on Albania and bounded to the country region.
+- MapLibre GL JS world map with no country boundary clamp; region/country focus can be applied through configuration.
 - OpenStreetMap raster tiles with visible attribution.
 - Current-position request and continuous foreground GPS updates.
-- Instant local SanMarynaGO catalogue search plus address/geographic search constrained to Albania through a configurable Nominatim-compatible geocoder.
+- Instant local SanMarynaGO catalogue search plus global address/geographic search through a configurable Nominatim-compatible geocoder; optional country/viewbox filters are configuration-only.
 - Destination selection from search or map click.
 - Driving route preview with alternative routes, fastest-route default selection, distance/ETA comparisons and manual route selection using an isolated routing-provider adapter (currently configured for the public OSRM demo endpoint).
 - Normalized route response shape so a future OSRM/Valhalla/self-hosted provider can be substituted without changing navigation UI or guidance logic.
@@ -24,7 +24,7 @@ The first navigation prototype is a standalone page. It does not modify `index.h
 ## Next implementation stages
 1. Validate map rendering, GPS permissions, search and driving route on desktop/iOS/Android (manual device testing is still required).
 2. Connect a self-hosted/open routing service for production use; the adapter is now in place, but the public OSRM demo remains the active test provider.
-3. Add walking routes through a provider that supports Albania coverage.
+3. Add walking routes through a provider with coverage for the requested region.
 4. Integrate existing SanMarynaGO Audio Guide playback priority without duplicating audio playback logic.
 5. Design regional offline map packages and local routing with a lawful data distribution strategy.
 6. Add native iOS/Android wrappers or native apps for dependable background GPS and locked-screen behavior.
@@ -56,7 +56,7 @@ This repository does not include a running server or any paid hosting. The OSRM 
 
 ## Hosting evaluation (next infrastructure task)
 
-Before paying for a VPS, compare free and low-cost hosting options against the actual OSRM requirements: persistent Docker container, sufficient RAM and disk for the Albania MLD graph, CPU for route requests, network egress, HTTPS/custom domain, and acceptable service limits. A free tier is acceptable only if it permits continuous operation and passes route and load tests; do not activate a paid plan without explicit approval. Until then, development continues against the public OSRM demo, with its availability and usage limitations.
+Before paying for a VPS, compare free and low-cost hosting options against the actual OSRM requirements: persistent Docker container, sufficient RAM and disk for the selected regional MLD graph, CPU for route requests, network egress, HTTPS/custom domain, and acceptable service limits. A free tier is acceptable only if it permits continuous operation and passes route and load tests; do not activate a paid plan without explicit approval. Until then, development continues against the public OSRM demo, with its availability and usage limitations.
 
 ## Preview
 Open `navigation.html` from this branch in a static preview environment. GitHub Pages production settings remain unchanged, so this branch is not automatically published at the existing production URL.
@@ -69,7 +69,7 @@ The route request asks OSRM for alternatives. Each returned candidate is indepen
 
 ## Search and geocoding
 
-SanMarynaGO catalogue search runs locally against the loaded place list and remains available even when external geocoding is unavailable. Address search is isolated in `searchGeocoder()` and uses a Nominatim-compatible endpoint configured by `window.SANMARYNA_GEOCODING_URL` (default: public Nominatim). Requests are debounced, prior requests are aborted, and sequence guards prevent older responses from replacing newer search results. Queries are constrained to Albania with country code and geographic viewbox; returned coordinates are validated against global latitude/longitude bounds before display. This adapter makes it possible to switch to a self-hosted geocoder without changing search UI. Public Nominatim remains a low-volume development dependency until a compliant production geocoder is deployed.
+SanMarynaGO catalogue search runs locally against the loaded place list and remains available even when external geocoding is unavailable. Address search is isolated in `searchGeocoder()` and uses a Nominatim-compatible endpoint configured by `window.SANMARYNA_GEOCODING_URL` (default: public Nominatim). Requests are debounced, prior requests are aborted, and sequence guards prevent older responses from replacing newer search results. Search is global by default. Optional country-code and geographic-viewbox filters can be supplied through configuration; returned coordinates are validated against global latitude/longitude bounds before display. This adapter makes it possible to switch to a self-hosted geocoder without changing search UI. Public Nominatim remains a low-volume development dependency until a compliant production geocoder is deployed.
 
 
 ## Speed-aware voice guidance
