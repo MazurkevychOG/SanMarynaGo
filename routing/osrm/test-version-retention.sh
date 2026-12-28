@@ -27,12 +27,23 @@ for version in v1 v2 v3; do
   sleep 1
 done
 mkdir -p "$TMP/data/versions/sample/incomplete-newest"
+# Unsafe manifest paths and symlinked manifests/graphs must never become deletion candidates.
+mkdir -p "$TMP/data/versions/sample/unsafe-path" "$TMP/data/versions/sample/symlink-manifest" "$TMP/data/versions/sample/symlink-graph"
+printf '{"graphVersion":"../../outside"}\\n' > "$TMP/data/versions/sample/unsafe-path/manifest.json"
+printf '{"graphVersion":"sample-symlink-manifest"}\\n' > "$TMP/data/versions/sample/symlink-manifest/external.json"
+ln -s external.json "$TMP/data/versions/sample/symlink-manifest/manifest.json"
+printf '{"graphVersion":"sample-symlink-graph"}\\n' > "$TMP/data/versions/sample/symlink-graph/manifest.json"
+printf "external-data\\n" > "$TMP/external.osrm"
+ln -s "$TMP/external.osrm" "$TMP/data/versions/sample/symlink-graph/sample-symlink-graph.osrm"
 export PATH="$TMP/bin:$PATH" OSRM_DATA_DIR="$TMP/data" OSRM_GATEWAY_DIR="$TMP/gateway"
 DRY_RUN="$(bash "$SCRIPT_DIR/manage-region-versions.sh" sample --keep 2)"
 printf "%s\n" "$DRY_RUN"
 grep -q 'WOULD REMOVE v1' <<< "$DRY_RUN"
 grep -q 'KEEP registry-mounted (mounted by Docker container mounted-container)' <<< "$DRY_RUN"
 grep -q 'KEEP candidate-mounted' <<< "$DRY_RUN"
+grep -q 'KEEP unsafe-path (unsafe graphVersion in manifest)' <<< "$DRY_RUN"
+grep -q 'KEEP symlink-manifest (no safe, valid completed manifest)' <<< "$DRY_RUN"
+grep -q 'KEEP symlink-graph (graph file is missing or a symlink; retain for diagnosis)' <<< "$DRY_RUN"
 [[ -d "$TMP/data/versions/sample/v1" ]]
 SPACE_PLAN="$(bash "$SCRIPT_DIR/manage-region-versions.sh" sample --keep 2 --min-free-gib 999999)"
 grep -q "Free-space target: 999999 GiB" <<< "$SPACE_PLAN"
@@ -43,4 +54,5 @@ bash "$SCRIPT_DIR/manage-region-versions.sh" sample --keep 2 --apply >/dev/null
 [[ -d "$TMP/data/versions/sample/v2" && -d "$TMP/data/versions/sample/v3" ]]
 [[ -d "$TMP/data/versions/sample/incomplete-newest" ]]
 [[ -d "$TMP/data/versions/sample/registry-mounted" && -d "$TMP/data/versions/sample/candidate-mounted" ]]
+[[ -e "$TMP/external.osrm" && -L "$TMP/data/versions/sample/symlink-graph/sample-symlink-graph.osrm" ]]
 echo "OSRM version-retention tests passed."
