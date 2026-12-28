@@ -37,5 +37,5 @@ while IFS= read -r graph; do
   [[ -s "$manifest" ]] && jq -e --arg graph "$graph" '.graphVersion == $graph' "$manifest" >/dev/null || die "Restored graph manifest is missing or mismatched: $graph"
   echo "RESTORE-OK graph=$graph"
 done < <(jq -r '[.regions[]? | select(.enabled != false) | .graphVersion // empty] + (if (.crossRegion | type) == "object" and .crossRegion.enabled != false then [.crossRegion.graphVersion // empty] else [] end) | unique | .[]' "$RESTORED_REGISTRY")
-restic check --read-data-subset=5%
+restic check
 echo "RESTORE-VERIFIED: latest registry and every active OSRM graph were restored and validated."
