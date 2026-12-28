@@ -185,3 +185,22 @@ sudo mv regions.json.rollback regions.json
 ~~~
 
 Keep the previous OSRM container and graph available throughout the observation period. The retention manager protects the old graph while it remains referenced by the active registry or mounted by a container; do not remove the previous service until the new backend is stable.
+
+
+## Automatic regional backend monitoring and recovery
+
+Candidate containers carry explicit Docker labels for their region ID, immutable graph version and local port. The monitor reads enabled backends from the private Gateway registry, finds the exact matching managed container, and probes its local OSRM nearest endpoint. If the container is stopped it starts it; if it is running but the nearest probe fails it restarts it once and retries. Ambiguous container matches are reported as failures and are never restarted automatically. The monitor does not alter the Gateway registry, promote candidates, or delete graph data.
+
+Install the systemd monitor service and timer after deploying the repository to `/opt/sanmarynago`:
+
+~~~bash
+sudo cp routing/osrm/systemd/sanmarynago-osrm-monitor.service /etc/systemd/system/
+sudo cp routing/osrm/systemd/sanmarynago-osrm-monitor.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now sanmarynago-osrm-monitor.timer
+sudo systemctl start sanmarynago-osrm-monitor.service
+sudo systemctl status sanmarynago-osrm-monitor.timer
+sudo journalctl -u sanmarynago-osrm-monitor.service -n 100 --no-pager
+~~~
+
+The timer checks every minute. The service runs as the `osrm` user in the Docker group and expects the private registry at `/opt/sanmarynago/routing/gateway/config/regions.json`. Each enabled region must have a healthCheckCoordinate and exactly one matching container label set. The monitor makes at most one start/restart attempt per backend per run. Persistent failures remain visible as a failed systemd service and in the journal; connect those logs to an alerting service when operational notifications are required.
