@@ -14,7 +14,7 @@ Run the estimate independently at any time:
 
 ~~~bash
 cd routing/osrm
-./estimate-region-resources.sh https://download.geofabrik.de/europe/albania-latest.osm.pbf /opt/sanmarynago/routing/osrm/data
+bash estimate-region-resources.sh https://download.geofabrik.de/europe/albania-latest.osm.pbf /opt/sanmarynago/routing/osrm/data
 ~~~
 
 Default planning heuristic (not a hardware guarantee): disk = max(30 GiB, PBF size × 5 + 10 GiB); RAM = max(8 GiB total RAM, PBF size × 2 + 4 GiB). The extra disk headroom allows for temporary build files and a candidate graph; retained old versions require additional storage. Actual use depends on road-network complexity, OSRM profile, concurrency and graph versions kept.
