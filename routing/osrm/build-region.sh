@@ -17,6 +17,11 @@ if [[ ! "$OSM_REGION_PATH" =~ ^[a-zA-Z0-9_/-]+$ || "$OSM_REGION_PATH" == /* || "
   echo "Invalid OSM_REGION_PATH. Use a relative Geofabrik path." >&2; exit 2
 fi
 if [[ ! "$OSM_DATASET_NAME" =~ ^[a-zA-Z0-9_-]+$ ]]; then echo "Invalid OSM_DATASET_NAME." >&2; exit 2; fi
+
+# Serialize builds and retention cleanup for this dataset.
+mkdir -p "$DATA_DIR/.locks"
+exec 9>"$DATA_DIR/.locks/$OSM_DATASET_NAME.lock"
+flock -n 9 || { echo "Another build/deploy/retention operation is active for $OSM_DATASET_NAME." >&2; exit 2; }
 if [[ -n "${OSRM_TEST_COORDINATES:-}" && ! "$OSRM_TEST_COORDINATES" =~ ^-?[0-9]+([.][0-9]+)?,-?[0-9]+([.][0-9]+)?\;-?[0-9]+([.][0-9]+)?,-?[0-9]+([.][0-9]+)?$ ]]; then
   echo "OSRM_TEST_COORDINATES must be 'originLon,originLat;destinationLon,destinationLat'." >&2; exit 2
 fi
