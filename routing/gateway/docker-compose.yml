@@ -9,7 +9,7 @@ services:
       ROUTING_ALLOWED_ORIGINS: ${ROUTING_ALLOWED_ORIGINS:-}
       ROUTING_RATE_LIMIT: ${ROUTING_RATE_LIMIT:-60}
     volumes:
-      - ./regions.json:/app/config/regions.json:ro
+      - ./config:/app/config:ro
     ports:
       - "${GATEWAY_BIND_ADDRESS:-127.0.0.1}:${GATEWAY_PORT:-8080}:8080"
     restart: unless-stopped
