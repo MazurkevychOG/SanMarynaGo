@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+const script=new URL('./compare-coverage-reports.mjs',import.meta.url).pathname, dir=fs.mkdtempSync(path.join(os.tmpdir(),'coverage-compare-')), base=path.join(dir,'base.json'), candidate=path.join(dir,'candidate.json');
+const routes=[{id:'urban',origin:'10,50',destination:'10.1,50.1',distanceMeters:10000,durationSeconds:600},{id:'rural',origin:'11,51',destination:'11.1,51.1',distanceMeters:20000,durationSeconds:1200},{id:'intercity',origin:'12,52',destination:'12.1,52.1',distanceMeters:30000,durationSeconds:1800}];
+const report=results=>({status:'passed',testCount:results.length,results});
+const run=(next,env={})=>{fs.writeFileSync(base,JSON.stringify({coverageTest:report(routes)}));fs.writeFileSync(candidate,JSON.stringify(report(next)));return spawnSync(process.execPath,[script,base,candidate],{encoding:'utf8',env:{...process.env,...env}});};
+test.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+test('accepts equivalent routes and emits comparison evidence',()=>{const r=run(routes);assert.equal(r.status,0,r.stderr);assert.equal(JSON.parse(r.stdout).routeCount,3);});
+test('rejects lost routes and changed coordinates',()=>{assert.notEqual(run(routes.slice(0,2)).status,0);const x=routes.map(r=>({...r}));x[0].origin='10.01,50';assert.notEqual(run(x).status,0);});
+test('rejects material distance and duration deviations',()=>{const x=routes.map(r=>({...r}));x[0].distanceMeters=14000;assert.notEqual(run(x).status,0);const y=routes.map(r=>({...r}));y[1].durationSeconds=2200;assert.notEqual(run(y).status,0);});
+test('allows operator-defined thresholds',()=>{const x=routes.map(r=>({...r}));x[0].distanceMeters=12500;assert.equal(run(x,{OSRM_MAX_DISTANCE_CHANGE_PERCENT:'30'}).status,0);});
