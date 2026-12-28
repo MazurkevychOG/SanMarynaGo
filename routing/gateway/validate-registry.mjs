@@ -95,6 +95,10 @@ export function validateRegistry(registry, { strict = false } = {}) {
         if (!Array.isArray(c) || c.length !== 2 || !c.every(Number.isFinite) ||
             c[0] < -180 || c[0] > 180 || c[1] < -90 || c[1] > 90) {
           errors.push(`${label}.healthCheckCoordinate must be [lon,lat] within global coordinate ranges.`);
+        } else if (Array.isArray(b) && b.length === 4) {
+          const [west, south, east, north] = b;
+          const inLon = west <= east ? c[0] >= west && c[0] <= east : c[0] >= west || c[0] <= east;
+          if (!inLon || c[1] < south || c[1] > north) errors.push(`${label}.healthCheckCoordinate must be inside backend bounds.`);
         }
       }
     }
