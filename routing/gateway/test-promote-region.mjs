@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promoteRegion } from './promote-region.mjs';
@@ -145,5 +145,25 @@ test('creates distinct exclusive backups across rapid registry promotions', asyn
     assert.notEqual(first.backupPath, second.backupPath);
     assert.equal(JSON.parse(await readFile(first.backupPath, 'utf8')).regions[0].baseUrl, oldRegion.baseUrl);
     assert.equal(JSON.parse(await readFile(second.backupPath, 'utf8')).regions[0].baseUrl, candidate.baseUrl);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('keeps the old registry and a usable backup when atomic switch fails', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'smg-promote-switch-failure-'));
+  const registryPath = join(dir, 'regions.json');
+  const initial = { regions: [oldRegion], crossRegion: null };
+  try {
+    await writeFile(registryPath, JSON.stringify(initial));
+    await assert.rejects(promoteRegion({
+      registryPath, candidate, routeCoordinates: '13,43;13.5,43.5', fetchImpl: fakeFetch,
+      renameImpl: async () => { const error = new Error('simulated atomic rename interruption'); error.code = 'EIO'; throw error; }
+    }), /simulated atomic rename interruption/);
+    assert.deepEqual(JSON.parse(await readFile(registryPath, 'utf8')), initial);
+    const files = await readdir(dir);
+    const backups = files.filter(name => name.startsWith('regions.json.backup-'));
+    assert.equal(backups.length, 1);
+    assert.deepEqual(JSON.parse(await readFile(join(dir, backups[0]), 'utf8')), initial);
+    assert.equal(files.some(name => name.startsWith('regions.json.next-')), false);
+    assert.equal(files.includes('regions.json.lock'), false);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
