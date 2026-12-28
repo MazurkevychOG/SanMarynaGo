@@ -9,7 +9,7 @@ DATA_DIR="${OSRM_DATA_DIR:-$ROOT/data}"
 usage() {
   cat >&2 <<'USAGE'
 Usage:
-  deploy-region-candidate.sh REGION_ID DATASET VERSION PORT HTTPS_BASE_URL WEST,SOUTH,EAST,NORTH HEALTH_LON,HEALTH_LAT ORIGIN_LON,ORIGIN_LAT DEST_LON,DEST_LAT
+  deploy-region-candidate.sh REGION_ID DATASET VERSION PORT HTTPS_BASE_URL WEST,SOUTH,EAST,NORTH HEALTH_LON,HEALTH_LAT ORIGIN_LON,ORIGIN_LAT DEST_LON,DEST_LAT [--configure-caddy]
 
 Example:
   ./deploy-region-candidate.sh albania albania 20261228T120000Z 5101 \
@@ -20,10 +20,13 @@ The graph must already exist and its manifest must report coverageStatus=validat
 HTTPS_BASE_URL must point to a TLS reverse proxy that forwards to this candidate's local port.
 The candidate is started locally and a candidate-region.json file is written.
 The active Gateway registry is never changed by this command.
+Optional --configure-caddy configures Caddy and requires public HTTPS nearest + route checks.
 USAGE
   exit 2
 }
-[[ $# -eq 9 ]] || usage
+[[ $# -eq 9 || $# -eq 10 ]] || usage
+CONFIGURE_CADDY="${10:-}"
+[[ -z "$CONFIGURE_CADDY" || "$CONFIGURE_CADDY" == "--configure-caddy" ]] || usage
 
 REGION_ID="$1"; DATASET="$2"; VERSION="$3"; PORT="$4"; PUBLIC_URL="${5%/}"
 BOUNDS="$6"; HEALTH_COORD="$7"; ORIGIN="$8"; DESTINATION="$9"
@@ -72,7 +75,14 @@ cleanup_on_failure() {
     docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
   fi
 }
-trap cleanup_on_failure EXIT
+CADDY_CONFIGURED=false
+cleanup_candidate_route() {
+  if [[ "$CADDY_CONFIGURED" == true ]]; then
+    rm -f "${CADDY_OSRM_SNIPPET_DIR:-/etc/caddy/sanmarynago/osrm}/$REGION_ID.caddy"
+    caddy reload --config "${CADDYFILE:-/etc/caddy/Caddyfile}" --adapter caddyfile >/dev/null 2>&1 || true
+  fi
+}
+trap 'cleanup_candidate_route; cleanup_on_failure' EXIT
 
 LOCAL_URL="http://127.0.0.1:$PORT"
 READY=false
@@ -85,6 +95,16 @@ done
 [[ "$READY" == true ]] || { echo "Candidate OSRM did not become ready at health coordinate $HEALTH_COORD." >&2; exit 1; }
 
 OSRM_BASE_URL="$LOCAL_URL" OSRM_TEST_COORDINATES="$ORIGIN;$DESTINATION" "$ROOT/test-route.sh"
+
+if [[ "$CONFIGURE_CADDY" == "--configure-caddy" ]]; then
+  DEPLOY_ROOT="$(cd "$ROOT/../deployment" && pwd)"
+  bash "$DEPLOY_ROOT/configure-caddy-osrm-region.sh" "$REGION_ID" "$PORT"
+  CADDY_CONFIGURED=true
+  echo "== Verify candidate through public HTTPS reverse proxy =="
+  curl -fsS --retry 10 --retry-delay 2 --retry-connrefused --max-time 10 \
+    "$PUBLIC_URL/nearest/v1/driving/$HEALTH_COORD?number=1" | jq -e '.code == "Ok" and (.waypoints | length > 0)' >/dev/null
+  OSRM_BASE_URL="$PUBLIC_URL" OSRM_TEST_COORDINATES="$ORIGIN;$DESTINATION" "$ROOT/test-route.sh"
+fi
 CHECKED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 CANDIDATE_FILE="$GATEWAY_DIR/candidate-$REGION_ID.json"
 TEMP_REGISTRY="$(mktemp)"
@@ -127,4 +147,8 @@ echo "Local backend: $LOCAL_URL"
 echo "Candidate registry entry: $CANDIDATE_FILE"
 echo "Candidate passed local nearest and route tests and strict registry validation."
 echo "No live Gateway registry was changed."
-echo "Next: configure HTTPS reverse proxy for $PUBLIC_URL -> $LOCAL_URL, verify it externally, then register/promote the candidate using the Gateway rollout procedure."
+if [[ "$CONFIGURE_CADDY" == "--configure-caddy" ]]; then
+  echo "Caddy route and public HTTPS nearest + route tests passed."
+else
+  echo "Next: configure HTTPS reverse proxy for $PUBLIC_URL -> $LOCAL_URL, verify it externally, then register/promote the candidate using the Gateway rollout procedure."
+fi
