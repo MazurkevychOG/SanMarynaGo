@@ -123,10 +123,23 @@ Apply mode takes the exclusive recovery lock, refuses to proceed if a promotion 
 - GET /health — gateway process health only.
 - GET /ready — probes all enabled OSRM backends via /nearest; HTTP 200 only when every enabled backend passes, otherwise HTTP 503.
 - GET /v1/regions — enabled region IDs/bounds and cross-region availability.
+- GET /v1/coverage?coordinates=lon,lat;lon,lat — explains the selected graph, matching regional candidates and why a regional or cross-region graph is required.
 - GET /route/v1/driving/{lon,lat;lon,lat} — OSRM-compatible driving route proxy.
 - GET /internal/metrics — Prometheus text metrics; available only when ROUTING_METRICS_TOKEN is configured and a matching Bearer token is supplied.
 
 The gateway never stitches separate route results. A route must be covered by one connected graph.
+
+### Route coverage decision
+
+The gateway evaluates every coordinate in the requested trip, not just the origin. If one or more enabled regional graphs contain all coordinates, it selects the geographically smallest matching regional graph. Only when no single regional graph contains the complete trip does it consider the enabled `crossRegion` graph. If neither type covers every coordinate, the request returns `NoRoutingCoverage`; separate regional route results are never stitched together.
+
+Use the diagnostic endpoint before routing to see the decision without exposing backend URLs:
+
+~~~bash
+curl --get 'https://YOUR-GATEWAY/v1/coverage' --data-urlencode 'coordinates=19.49,40.43;20.10,40.70'
+~~~
+
+A response reports `selection` (`regional`, `cross-region`, or null), `selectedBackend`, all matching regional candidate IDs, whether a cross-region candidate covers the trip, and a machine-readable `reason`. A regional match takes precedence even when the cross-region graph also covers the route. Coordinates must contain 2-100 valid longitude/latitude pairs. The endpoint performs a registry/bounds analysis only; it does not guarantee road connectivity or probe backend health. The actual OSRM route request remains the final connectivity test.
 
 ## Configuration
 
