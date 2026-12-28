@@ -1,0 +1,4 @@
+data/
+*.osrm*
+*.osm.pbf
+*.md5
