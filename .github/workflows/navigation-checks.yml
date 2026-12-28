@@ -14,6 +14,7 @@ on:
     paths:
       - 'navigation.html'
       - 'routing/**'
+      - 'render.yaml'
       - '.github/workflows/navigation-checks.yml'
 
 jobs:
