@@ -80,7 +80,6 @@ vm.runInContext(
   extractFunction('getRoadHazardWarning') + '\n' +
   extractFunction('getAnnouncementLeadDistance') + '\n' +
   extractFunction('getAnnouncementFinalDistance') + '\n' +
-  extractFunction('getAnnouncementFinalDistance') + '\n' +
   extractFunction('getAnnouncementStage') + '\n' +
   extractFunction('usableHeading') + '\n' +
   extractFunction('smoothHeading') +
