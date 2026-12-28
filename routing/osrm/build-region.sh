@@ -7,6 +7,9 @@ DATA_DIR="${OSRM_DATA_DIR:-$ROOT/data}"
 OSM_REGION_PATH="${OSM_REGION_PATH:?Set OSM_REGION_PATH, e.g. europe/albania}"
 OSM_DATASET_NAME="${OSM_DATASET_NAME:-${OSM_REGION_PATH##*/}}"
 OSRM_IMAGE="${OSRM_IMAGE:-ghcr.io/project-osrm/osrm-backend:latest}"
+if [[ "${REQUIRE_PINNED_OSRM_IMAGE:-false}" == true && "$OSRM_IMAGE" =~ :latest$ ]]; then
+  echo "Scheduled production builds require OSRM_IMAGE pinned to a tested tag or immutable digest." >&2; exit 2
+fi
 KEEP_PBF="${KEEP_PBF:-false}"
 BASE_URL="https://download.geofabrik.de/${OSM_REGION_PATH%/}"
 
