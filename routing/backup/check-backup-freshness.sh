@@ -16,7 +16,7 @@ now="$(date +%s)"
 snapshots="$(restic snapshots --json --latest 1 --tag "$TAG")" || die "Unable to query the remote Restic repository."
 snapshot_time="$(printf '%s' "$snapshots" | jq -r 'if type == "array" and length > 0 then .[0].time // empty else empty end')"
 if [[ -z "$snapshot_time" ]]; then
-  age="$MAX_AGE"
+  age=$((MAX_AGE + 1))
   detail="No successful routing backup snapshot exists in the configured Restic repository."
 else
   snapshot_epoch="$(date -d "$snapshot_time" +%s 2>/dev/null)" || die "Restic returned an invalid snapshot timestamp."
