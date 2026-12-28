@@ -29,7 +29,7 @@ This is a Linux-host deployment recipe, not a GitHub-hosted build. No host, time
 
 ## Automatic OSRM health monitoring and recovery
 
-The separate monitor timer checks every enabled backend in the Gateway registry once per minute. Candidate deployment adds Docker labels that bind a container to its region ID, graph version and local port. The monitor probes the local OSRM nearest endpoint, starts a stopped matching container, or restarts a running but unresponsive one once per check. It refuses ambiguous matches, never changes the live Gateway registry, and leaves persistent failures visible in systemd logs.
+The separate monitor timer checks every enabled backend in the Gateway registry once per minute. Candidate deployment adds Docker labels that bind a container to its region ID, graph version and local port. The monitor probes the local OSRM nearest endpoint, starts a stopped matching container, or restarts a running but unresponsive one. A five-minute per-region cooldown prevents repeated restart loops. It refuses ambiguous matches, never changes the live Gateway registry, and leaves persistent failures visible in systemd logs.
 
 Install after the repository and the dedicated `osrm` user are present:
 
