@@ -25,6 +25,29 @@ sudo apt-get install -y curl jq osmium-tool
 
 Install Docker Engine/Compose from the official Docker instructions for the selected Linux distribution. Keep Docker and OS packages updated.
 
+## Automated clean Ubuntu installation
+
+For a new Ubuntu 22.04 or 24.04 server, the repository includes a one-time bootstrap script. It installs Docker Engine/Compose from Docker's official apt repository, Node.js 22, Git and the OSM data tools; clones this branch; creates private configuration under `/etc/sanmaryna/`; deploys Gateway and road enrichment; and enables the weekly enrichment refresh timer.
+
+Run from a fresh server as root (or with sudo):
+
+~~~bash
+sudo bash install-ubuntu-host.sh https://your-site.example feature/navigation-mvp
+~~~
+
+Use the exact HTTPS origin of the site that will call the APIs. If omitted, the script asks interactively. The default repository location is `/opt/sanmarynago`; override it with `SANMARYNAGO_REPO_DIR` if required. The script deliberately refuses to overwrite an existing repository directory. It supports Ubuntu 22.04 and 24.04 only.
+
+The script does not install a public reverse proxy, issue a TLS certificate, change cloud firewall/security-list rules, open public ports, or deploy an OSRM graph. Those steps require a domain and provider-specific access. Keep SSH available and expose only HTTPS publicly once the proxy is configured. The Gateway will report no route coverage until a regional OSRM candidate has passed route tests and been promoted.
+
+Private settings are stored in `/etc/sanmaryna/routing.env` and `/etc/sanmaryna/road-enrichment.env` with root-only permissions. The weekly timer uses the latter. To inspect it:
+
+~~~bash
+sudo systemctl list-timers sanmarynago-road-enrichment.timer
+sudo journalctl -u sanmarynago-road-enrichment.service --no-pager -n 100
+~~~
+
+This bootstrap has not been executed on a real host in this repository's CI; test it on a fresh disposable Ubuntu VM before using it on a production machine.
+
 ## First deployment
 
 Use a stable checkout path, for example `/opt/sanmarynago`. From the repository root:
