@@ -172,18 +172,22 @@ button,select{background:var(--button);color:var(--text);border:1px solid var(--
  function ensureGpsWatch(){if(watchId||!navigator.geolocation)return;watchId=navigator.geolocation.watchPosition(pos=>{current=[pos.coords.longitude,pos.coords.latitude];currentAccuracy=Number.isFinite(pos.coords.accuracy)?pos.coords.accuracy:Infinity;currentSpeed=Number.isFinite(pos.coords.speed)&&pos.coords.speed>=0?pos.coords.speed*3.6:0;const heading=usableHeading(pos.coords.heading,pos.coords.speed);if(gpsMarker)gpsMarker.setLngLat(current);let movementPlausible=true;if(isGpsFixUsable(currentAccuracy)){const fixTime=Number.isFinite(pos.timestamp)?pos.timestamp:Date.now();movementPlausible=isPlausibleGpsMovement(lastGuidanceGpsPoint,current,fixTime-lastGuidanceGpsTime,currentSpeed,currentAccuracy);lastGuidanceGpsPoint=current.slice();lastGuidanceGpsTime=fixTime;}if(movementPlausible&&heading!==null&&isGpsFixUsable(currentAccuracy))smoothedHeading=smoothHeading(smoothedHeading,heading);if(navigating){if(!isGpsFixUsable(currentAccuracy)){status.textContent='GPS accuracy is low · waiting for a better signal';return;}if(!movementPlausible){offRouteSamples=0;status.textContent='GPS position jump ignored · waiting for a stable signal';return;}if(status.textContent.indexOf('GPS accuracy is low')===0||status.textContent.indexOf('GPS signal temporarily unavailable')===0||status.textContent.indexOf('GPS position jump ignored')===0)status.textContent='GPS signal restored · navigation active';if(cameraFollow&&Date.now()-lastCameraUpdate>900){const camera={center:current,zoom:Math.max(map.getZoom(),15.5),duration:650};if(smoothedHeading!==null)camera.bearing=smoothedHeading;map.easeTo(camera);lastCameraUpdate=Date.now();}updateGuidance();}},()=>{status.textContent='GPS signal temporarily unavailable · guidance paused until signal returns';},{enableHighAccuracy:true,maximumAge:3000,timeout:15000});}
  $('locate').onclick=()=>{if(!navigator.geolocation){status.textContent='GPS is not supported by this browser';return;}status.textContent='Getting GPS position…';navigator.geolocation.getCurrentPosition(p=>{current=[p.coords.longitude,p.coords.latitude];currentAccuracy=Number.isFinite(p.coords.accuracy)?p.coords.accuracy:30;const heading=usableHeading(p.coords.heading,p.coords.speed);if(heading!==null)smoothedHeading=smoothHeading(smoothedHeading,heading);if(!gpsMarker){const el=document.createElement('div');el.className='marker';gpsMarker=new maplibregl.Marker({element:el});}gpsMarker.setLngLat(current).addTo(map);if(navigating){cameraFollow=true;$('locate').classList.add('active');const camera={center:current,zoom:Math.max(map.getZoom(),16),duration:650};if(smoothedHeading!==null)camera.bearing=smoothedHeading;map.easeTo(camera);}else map.flyTo({center:current,zoom:15});status.textContent='GPS accuracy ±'+Math.round(p.coords.accuracy)+' m';ensureGpsWatch();},e=>{status.textContent=e.code===1?'Location permission denied':'Could not get GPS position';},{enableHighAccuracy:true,timeout:15000,maximumAge:5000});};
  function haversine(a,b){const R=6371000,rad=x=>x*Math.PI/180,dLat=rad(b[1]-a[1]),dLon=rad(b[0]-a[0]),v=Math.sin(dLat/2)**2+Math.cos(rad(a[1]))*Math.cos(rad(b[1]))*Math.sin(dLon/2)**2;return 2*R*Math.atan2(Math.sqrt(v),Math.sqrt(1-v));}
- function measureRoutePosition(point,coords,segmentLengths,cumulativeLengths,minAlong=0,maxAlong=Infinity){
-  if(!Array.isArray(coords)||coords.length<2)return {nearestMeters:Infinity,alongMeters:0,totalMeters:0};
-  let nearestMeters=Infinity,alongMeters=0;
+ function bearingBetween(a,b){const rad=x=>x*Math.PI/180,deg=x=>x*180/Math.PI,lat1=rad(a[1]),lat2=rad(b[1]),dLon=rad(b[0]-a[0]),y=Math.sin(dLon)*Math.cos(lat2),x=Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dLon);return (deg(Math.atan2(y,x))+360)%360;}
+ function headingDifference(a,b){return Math.abs(((a-b+540)%360)-180);}
+ function measureRoutePosition(point,coords,segmentLengths,cumulativeLengths,minAlong=0,maxAlong=Infinity,heading=null){
+  if(!Array.isArray(coords)||coords.length<2)return {nearestMeters:Infinity,alongMeters:0,totalMeters:0,matchedMeters:Infinity};
+  let nearestMeters=Infinity,matchedMeters=Infinity,alongMeters=0,bestScore=Infinity;
   for(let i=0;i<coords.length-1;i++){
    const a=coords[i],b=coords[i+1],lat0=(a[1]+b[1]+point[1])/3,scaleX=111320*Math.cos(lat0*Math.PI/180),scaleY=110540;
    const bx=(b[0]-a[0])*scaleX,by=(b[1]-a[1])*scaleY,px=(point[0]-a[0])*scaleX,py=(point[1]-a[1])*scaleY;
    const segStart=cumulativeLengths[i]||0,segLength=segmentLengths[i]||0,segEnd=segStart+segLength,allowedStart=Math.max(segStart,minAlong),allowedEnd=Math.min(segEnd,maxAlong);if(allowedEnd<allowedStart)continue;
    const denom=bx*bx+by*by,rawT=denom>0?(px*bx+py*by)/denom:0,t=segLength>0?Math.max((allowedStart-segStart)/segLength,Math.min((allowedEnd-segStart)/segLength,rawT)):0;
    const dx=px-bx*t,dy=py-by*t,distance=Math.sqrt(dx*dx+dy*dy);
-   if(distance<nearestMeters){nearestMeters=distance;alongMeters=segStart+segLength*t;}
+   if(distance<nearestMeters)nearestMeters=distance;
+   const directionPenalty=Number.isFinite(heading)&&segLength>=5?headingDifference(heading,bearingBetween(a,b))*0.12:0,score=distance+directionPenalty;
+   if(score<bestScore){bestScore=score;matchedMeters=distance;alongMeters=segStart+segLength*t;}
   }
-  return {nearestMeters,alongMeters,totalMeters:cumulativeLengths[cumulativeLengths.length-1]||0};
+  return {nearestMeters,alongMeters,totalMeters:cumulativeLengths[cumulativeLengths.length-1]||0,matchedMeters};
  }
  function isGpsFixUsable(accuracy){return Number.isFinite(accuracy)&&accuracy>0&&accuracy<=75;}
  function isPlausibleGpsMovement(previousPoint,nextPoint,elapsedMs,speedKmh,accuracy){if(!Array.isArray(previousPoint)||previousPoint.length!==2)return true;if(!Number.isFinite(elapsedMs)||elapsedMs<=0)return false;const elapsedSeconds=Math.min(elapsedMs/1000,8),speed=Number.isFinite(speedKmh)&&speedKmh>0?speedKmh:35,maxDistance=Math.max(75,(speed/3.6)*elapsedSeconds*1.3+(Number.isFinite(accuracy)?accuracy:30)*1.5+15);return haversine(previousPoint,nextPoint)<=maxDistance;}
@@ -200,7 +204,7 @@ button,select{background:var(--button);color:var(--text);border:1px solid var(--
   if(!navigating||!activeRoute||!current)return;
   if(!isGpsFixUsable(currentAccuracy)){status.textContent='GPS accuracy is low · waiting for a better signal';return;}
   const maxAdvance=Math.max(120,currentSpeed/3.6*20+currentAccuracy*2+30),minAdvance=Math.max(0,lastMatchedAlong-Math.max(25,currentAccuracy*1.5));
-  const position=measureRoutePosition(current,activeRoute.geometry.coordinates,activeRoute.segmentLengths,activeRoute.cumulativeLengths,minAdvance,lastMatchedAlong+maxAdvance);
+  const position=measureRoutePosition(current,activeRoute.geometry.coordinates,activeRoute.segmentLengths,activeRoute.cumulativeLengths,minAdvance,lastMatchedAlong+maxAdvance,currentSpeed>=7.2?smoothedHeading:null);
   if(Number.isFinite(position.nearestMeters))lastMatchedAlong=Math.max(lastMatchedAlong,position.alongMeters);
   const offRouteThreshold=getOffRouteThreshold(currentAccuracy);
   if(Number.isFinite(position.nearestMeters)&&position.nearestMeters>offRouteThreshold)offRouteSamples++;else offRouteSamples=0;
