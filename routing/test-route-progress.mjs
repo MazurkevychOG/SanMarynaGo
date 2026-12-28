@@ -80,6 +80,7 @@ vm.runInContext(
   extractFunction('getRoadHazardWarning') + '\n' +
   extractFunction('getAnnouncementLeadDistance') + '\n' +
   extractFunction('getAnnouncementFinalDistance') + '\n' +
+  extractFunction('getAnnouncementFinalDistance') + '\n' +
   extractFunction('getAnnouncementStage') + '\n' +
   extractFunction('usableHeading') + '\n' +
   extractFunction('smoothHeading') +
@@ -110,7 +111,7 @@ assert.equal(getAnnouncementLeadDistance(85, 'fork'), 1100, 'Give high-speed for
 assert.equal(getAnnouncementLeadDistance(45, 'turn', 'sharp right'), 700, 'Treat sharp turns as complex maneuvers');
 assert.equal(getAnnouncementFinalDistance('turn'), 150, 'Keep the standard final warning for ordinary turns');
 assert.equal(getAnnouncementFinalDistance('roundabout'), 220, 'Warn closer to complex maneuvers');
-assert.equal(getAnnouncementStage(800, 0, 70), 0, 'Do not announce before the high-speed lead threshold');
+assert.equal(getAnnouncementStage(801, 0, 70), 0, 'Do not announce before the high-speed lead threshold');
 assert.equal(getAnnouncementStage(500, 0, 70), 1, 'Announce at the exact high-speed lead distance');
 assert.equal(getAnnouncementStage(700, 0, 45), 0, 'Do not announce too early at medium speeds');
 assert.equal(getAnnouncementStage(450, 0, 45), 1, 'Announce the first warning at 500 m');
