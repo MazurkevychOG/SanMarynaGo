@@ -4,28 +4,43 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#12161c">
+<script>
+(function(){
+  var theme='dark';
+  try { var saved=localStorage.getItem('theme'); if(saved==='light'||saved==='dark') theme=saved; } catch(e) {}
+  document.documentElement.dataset.theme=theme;
+})();
+</script>
 <title>SanMarynaGO · Navigation</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css">
 <style>
-:root{color-scheme:dark;--bg:#12161c;--panel:#1c232c;--line:#303b48;--text:#f3f6f9;--muted:#aab5c1;--green:#20b56b;--danger:#e05252}
+:root{color-scheme:dark;--bg:#12161c;--panel:#1c232c;--line:#303b48;--text:#f3f6f9;--muted:#aab5c1;--green:#20b56b;--danger:#e05252;--input:#10161d;--button:#111820;--hover:#303b48;--fab:#121a22;--status:#19212a;--guidance:#111922;--map-filter:invert(1) hue-rotate(180deg) brightness(.86) contrast(.92);--shadow:0 8px 28px #0006}
+html[data-theme="light"]{color-scheme:light;--bg:#f8f9fa;--panel:#fff;--line:#d8dee6;--text:#202833;--muted:#687586;--input:#fff;--button:#f1f4f7;--hover:#e8edf2;--fab:#fff;--status:#fff;--guidance:#fff;--map-filter:none;--shadow:0 8px 28px #26344520}
+html,body{color-scheme:inherit}
+html[data-theme="light"] #map{background:#e9edf1}
+html[data-theme="light"] #guidance #maneuverdetail{color:#526071}
+html[data-theme="light"] #navmetrics{color:#344152}
+html[data-theme="light"] #progress-track{background:#dce3e9}
+#map .maplibregl-canvas{filter:var(--map-filter)}
+#themeToggle{min-width:42px;padding:8px 10px;font-size:18px;line-height:1}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
 #map{position:absolute;inset:0;background:#18212a}.top{position:absolute;z-index:5;top:env(safe-area-inset-top,10px);left:12px;right:12px;max-width:620px;margin:auto;display:grid;gap:9px}
-.panel{background:rgba(25,32,41,.96);border:1px solid var(--line);border-radius:15px;padding:12px;box-shadow:0 8px 28px #0006;backdrop-filter:blur(12px)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:12px;box-shadow:var(--shadow);backdrop-filter:blur(12px)}
 .brand{display:flex;align-items:center;justify-content:space-between;font-weight:700;letter-spacing:.2px}.brand small{font-weight:500;color:var(--muted)}
-.searchrow{display:flex;gap:8px;margin-top:10px}.searchrow input{min-width:0;flex:1;background:#10161d;border:1px solid var(--line);border-radius:10px;padding:12px;color:var(--text);font:inherit;outline:none}.searchrow input:focus{border-color:var(--green)}
-button,select{background:#111820;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}button{cursor:pointer}button.primary{background:var(--green);border-color:var(--green);color:#07170e;font-weight:700}button:disabled{opacity:.45;cursor:not-allowed}
-.results{display:none;max-height:210px;overflow:auto;margin-top:6px}.result{display:block;width:100%;text-align:left;border:0;border-radius:8px;background:transparent;padding:10px}.result:hover{background:#303b48}
+.searchrow{display:flex;gap:8px;margin-top:10px}.searchrow input{min-width:0;flex:1;background:var(--input);border:1px solid var(--line);border-radius:10px;padding:12px;color:var(--text);font:inherit;outline:none}.searchrow input:focus{border-color:var(--green)}
+button,select{background:var(--button);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}button{cursor:pointer}button.primary{background:var(--green);border-color:var(--green);color:#07170e;font-weight:700}button:disabled{opacity:.45;cursor:not-allowed}
+.results{display:none;max-height:210px;overflow:auto;margin-top:6px}.result{display:block;width:100%;text-align:left;border:0;border-radius:8px;background:transparent;padding:10px}.result:hover{background:var(--hover)}
 .routebar{display:flex;gap:8px;align-items:center;margin-top:10px}.routebar select{flex:1;min-width:0}.routeinfo{color:var(--muted);font-size:13px;margin-top:8px;min-height:18px}
-.fab{position:absolute;z-index:4;right:16px;bottom:calc(22px + env(safe-area-inset-bottom,0px));width:52px;height:52px;border-radius:50%;background:#121a22;border:1px solid #526171;color:white;font-size:21px;box-shadow:0 4px 18px #0008}
-.status{position:absolute;z-index:4;left:12px;bottom:calc(24px + env(safe-area-inset-bottom,0px));background:#19212a;border:1px solid var(--line);border-radius:10px;padding:8px 11px;color:var(--muted);font-size:12px;max-width:calc(100% - 90px)}
-.marker{width:16px;height:16px;border-radius:50%;background:#25c878;border:3px solid white;box-shadow:0 1px 8px #0009}\n#guidance{padding:14px;background:rgba(17,25,34,.98)}#guidance .navhead{display:flex;align-items:center;justify-content:space-between;gap:8px}#guidance #maneuver{font-size:19px;line-height:1.25}#guidance #maneuverdetail{font-size:14px;color:#d4dde6}#navmetrics{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#e2e9ef}#progress-track{height:6px;background:#35414e;border-radius:8px;overflow:hidden;margin-top:10px}#progress-fill{height:100%;width:0;background:var(--green);transition:width .35s}body.nav-active .top{max-width:540px}body.nav-active .brand,body.nav-active .searchrow,body.nav-active #results,body.nav-active #catalogResults,body.nav-active .routebar,body.nav-active #routeinfo{display:none!important}body.nav-active .top{top:env(safe-area-inset-top,8px)}body.nav-active #guidance{display:block!important}body.nav-active #locate{bottom:calc(22px + env(safe-area-inset-bottom,0px))}
+.fab{position:absolute;z-index:4;right:16px;bottom:calc(22px + env(safe-area-inset-bottom,0px));width:52px;height:52px;border-radius:50%;background:var(--fab);border:1px solid var(--line);color:var(--text);font-size:21px;box-shadow:0 4px 18px #0008}
+.status{position:absolute;z-index:4;left:12px;bottom:calc(24px + env(safe-area-inset-bottom,0px));background:var(--status);border:1px solid var(--line);border-radius:10px;padding:8px 11px;color:var(--muted);font-size:12px;max-width:calc(100% - 90px)}
+.marker{width:16px;height:16px;border-radius:50%;background:#25c878;border:3px solid white;box-shadow:0 1px 8px #0009}\n#guidance{padding:14px;background:var(--guidance)}#guidance .navhead{display:flex;align-items:center;justify-content:space-between;gap:8px}#guidance #maneuver{font-size:19px;line-height:1.25}#guidance #maneuverdetail{font-size:14px;color:var(--muted)}#navmetrics{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--text)}#progress-track{height:6px;background:var(--line);border-radius:8px;overflow:hidden;margin-top:10px}#progress-fill{height:100%;width:0;background:var(--green);transition:width .35s}body.nav-active .top{max-width:540px}body.nav-active .brand>span,body.nav-active .brand>div>small,body.nav-active .searchrow,body.nav-active #results,body.nav-active #catalogResults,body.nav-active .routebar,body.nav-active #routeinfo{display:none!important}body.nav-active .top{top:env(safe-area-inset-top,8px)}body.nav-active #guidance{display:block!important}body.nav-active #locate{bottom:calc(22px + env(safe-area-inset-bottom,0px))}
 @media(min-width:700px){.top{left:18px;right:auto;width:420px}.fab{right:24px;bottom:24px}.status{left:18px;bottom:24px}}
 </style>
 </head>
 <body>
 <div id="map" aria-label="Navigation map"></div>
 <div class="top"><section class="panel">
-<div class="brand"><span>SanMarynaGO <small> / Navigation</small></span><small>ALBANIA</small></div>
+<div class="brand"><span>SanMarynaGO <small> / Navigation</small></span><div style="display:flex;align-items:center;gap:8px"><small>ALBANIA</small><button id="themeToggle" type="button" aria-label="Switch to light theme" title="Switch theme">☀</button></div></div>
 <div class="searchrow"><input id="search" type="search" placeholder="Search place or address…" autocomplete="off"><button id="clear" aria-label="Clear search">×</button></div>
 <div id="results" class="results"></div>
 <div id="catalogResults" class="results"></div>
@@ -40,6 +55,24 @@ button,select{background:#111820;color:var(--text);border:1px solid var(--line);
 <script>
 (()=>{
  const $=id=>document.getElementById(id), status=$('status'), info=$('routeinfo');
+ const themeButton=$('themeToggle'), themeMeta=document.querySelector('meta[name="theme-color"]');
+ const applyTheme=(value,save)=>{
+   const theme=value==='light'?'light':'dark';
+   document.documentElement.dataset.theme=theme;
+   if(themeMeta)themeMeta.setAttribute('content',theme==='light'?'#f8f9fa':'#12161c');
+   if(themeButton){themeButton.textContent=theme==='dark'?'☀':'☾';themeButton.setAttribute('aria-label',theme==='dark'?'Switch to light theme':'Switch to dark theme');themeButton.title=theme==='dark'?'Switch to light theme':'Switch to dark theme';}
+   if(save){try{localStorage.setItem('theme',theme);}catch(e){}}
+   return theme;
+ };
+ applyTheme(document.documentElement.dataset.theme||'dark',false);
+ themeButton.addEventListener('click',()=>{
+   const next=document.documentElement.dataset.theme==='dark'?'light':'dark';
+   applyTheme(next,true);
+   try{if(themeChannel)themeChannel.postMessage({theme:next});}catch(e){}
+ });
+ let themeChannel=null;
+ try{if('BroadcastChannel'in window){themeChannel=new BroadcastChannel('sanmarynago-theme');themeChannel.onmessage=e=>{if(e.data&&['dark','light'].includes(e.data.theme))applyTheme(e.data.theme,false);};}}catch(e){}
+ window.addEventListener('storage',e=>{if(e.key==='theme')applyTheme(e.newValue==='light'?'light':'dark',false);});
  const map=new maplibregl.Map({container:'map',style:{version:8,sources:{osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}},layers:[{id:'osm',type:'raster',source:'osm'}]},center:[19.8,41.2],zoom:7.2, maxBounds:[[18.2,39.4],[21.2,42.8]]});
  map.addControl(new maplibregl.NavigationControl({showCompass:true}),'bottom-right');
  let current=null,destination=null,gpsMarker=null,destMarker=null,watchId=null,searchTimer=null,lastSearch=0,places=[],activeRoute=null,navSteps=[],stepIndex=0,navigating=false,voiceEnabled=true,lastReroute=0,lastSpokenStep=-1,currentSpeed=0,lastCameraUpdate=0;
