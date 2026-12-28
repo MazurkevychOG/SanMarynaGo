@@ -53,4 +53,4 @@ jobs:
           node --test routing/gateway/test-promote-region.mjs
           node routing/gateway/validate-registry.mjs routing/gateway/regions.example.json --strict
       - name: Check OSRM shell scripts
-        run: bash -n routing/osrm/build-region.sh routing/osrm/build-albania.sh routing/osrm/test-route.sh routing/osrm/deploy-region-candidate.sh routing/osrm/run-region-lifecycle.sh routing/enrichment/build-road-data.sh routing/enrichment/deploy-road-enrichment.sh routing/enrichment/install-systemd.sh routing/deployment/deploy-routing-host.sh routing/deployment/install-ubuntu-host.sh
+        run: bash -n routing/osrm/build-region.sh routing/osrm/build-albania.sh routing/osrm/test-route.sh routing/osrm/deploy-region-candidate.sh routing/osrm/run-region-lifecycle.sh routing/enrichment/build-road-data.sh routing/enrichment/deploy-road-enrichment.sh routing/enrichment/install-systemd.sh routing/deployment/deploy-routing-host.sh routing/deployment/install-ubuntu-host.sh routing/deployment/configure-caddy-osrm-region.sh
