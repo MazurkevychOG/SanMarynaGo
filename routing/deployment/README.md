@@ -148,3 +148,22 @@ Both APIs bind to loopback by default. Do not publish their container ports dire
 ## Encrypted routing backups\n\nThe Ubuntu bootstrap installs Restic and the backup/restore-verification systemd units, but deliberately leaves both timers disabled until a remote repository and encryption password are configured. This avoids silently creating a backup on the same server disk or starting with missing credentials.\n\nFollow `../backup/README.md` to configure a remote S3-compatible or SFTP repository, initialize it, and enable the daily backup and weekly restore-verification timers. The backup includes the private routing registry, completed OSRM graph versions and relevant server configuration inside Restic's encrypted repository. It refuses to report success if an active graph is missing. The weekly job restores the active registry and graphs into a temporary location, validates them, and checks a subset of repository data.\n\nDo not treat a same-disk local repository as disaster recovery. Keep the Restic password and remote-storage credentials separately from the host and repository.\n\n## Current deployment status
 
 This is a deployment package, not a running server. No host, domain, TLS certificate, regional graph or public endpoint has been provisioned yet. The script has not been executed against a real Linux host; real data build time, RAM/disk use and route coverage still need first-host validation.
+
+
+## Temporary free PaaS deployment (Gateway only)
+
+The repository root contains a `render.yaml` Blueprint for a temporary Node.js deployment on Render's Free web-service plan. It deploys only the lightweight Routing Gateway; it does **not** build OSM data, run OSRM, deploy road enrichment, or store user/card data.
+
+1. Connect the GitHub repository to Render and create a new Blueprint from the repository.
+2. Select branch `feature/navigation-mvp` while the navigation MVP is being developed.
+3. When prompted for `ROUTING_ALLOWED_ORIGINS`, enter the exact HTTPS origin of the SanMarynaGO site (for example `https://mazurkevychog.github.io`, without a path or trailing slash).
+4. Deploy and wait for the `/health` check to pass.
+5. Copy the generated `https://....onrender.com` address. Do not configure the navigation client to use it until a real routing backend is available and the endpoint has been tested.
+
+The Blueprint uses the tracked empty example registry. Therefore `/health` should return 200, `/v1/regions` should return an empty list, `/ready` should return 503, and route requests will report no routing coverage. This is an intentional infrastructure smoke test, not a working navigation backend.
+
+**Free-plan limitations:** Render's Free web service has 512 MB RAM, spins down after 15 minutes without inbound traffic and can take about a minute to wake. Its filesystem is ephemeral, and it can restart at any time. Render documents these restrictions and says Free instances are for testing/hobby use, not production. Consequently this deployment is for validating the server interface and deployment pipeline only; do not promise uninterrupted navigation to the 50-user audience on this tier. See [Render Free instances](https://render.com/docs/free).
+
+No user accounts, Supabase data, uploaded media, or card records are moved to Render. Keep Supabase as the data/auth/storage layer. The future VPS deployment remains the production path for an always-on Gateway and regional OSRM graphs. The client should use one configurable Gateway base URL so changing providers later requires configuration rather than rewriting routing logic.
+
+The Render Blueprint can be reviewed or removed independently. It does not modify the existing Ubuntu/Docker deployment scripts or the OSRM build pipeline.
