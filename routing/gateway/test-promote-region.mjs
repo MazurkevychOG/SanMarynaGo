@@ -133,3 +133,17 @@ test('fails closed on a pre-existing lock and preserves it for manual review', a
     assert.match(await readFile(lockPath, 'utf8'), /999999/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test('creates distinct exclusive backups across rapid registry promotions', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'smg-promote-backups-'));
+  const registryPath = join(dir, 'regions.json');
+  const nextCandidate = { ...candidate, baseUrl: 'https://third-router.example.net', graphVersion: 'third-graph' };
+  try {
+    await writeFile(registryPath, JSON.stringify({ regions: [oldRegion], crossRegion: null }));
+    const first = await promoteRegion({ registryPath, candidate, routeCoordinates: '13,43;13.5,43.5', fetchImpl: fakeFetch });
+    const second = await promoteRegion({ registryPath, candidate: nextCandidate, routeCoordinates: '13,43;13.5,43.5', fetchImpl: fakeFetch });
+    assert.notEqual(first.backupPath, second.backupPath);
+    assert.equal(JSON.parse(await readFile(first.backupPath, 'utf8')).regions[0].baseUrl, oldRegion.baseUrl);
+    assert.equal(JSON.parse(await readFile(second.backupPath, 'utf8')).regions[0].baseUrl, candidate.baseUrl);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
