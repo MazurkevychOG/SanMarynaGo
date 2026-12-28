@@ -10,9 +10,9 @@ const script = new URL('./validate-coverage-suite.mjs', import.meta.url).pathnam
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'osrm-coverage-'));
 const suiteFile = path.join(temp, 'suite.json');
 const routes = [
-  {id:'urban',origin:'10.0000,50.0000',destination:'10.0100,50.0100'},
-  {id:'rural',origin:'11.0000,51.0000',destination:'11.0200,51.0200'},
-  {id:'intercity',origin:'12.0000,52.0000',destination:'12.0500,52.0500'}
+  {id:'urban',type:'urban',origin:'10.0000,50.0000',destination:'10.0100,50.0100'},
+  {id:'rural',type:'rural',origin:'11.0000,51.0000',destination:'11.0200,51.0200'},
+  {id:'intercity',type:'inter-settlement',origin:'12.0000,52.0000',destination:'12.0500,52.0500'}
 ];
 const writeSuite = value => fs.writeFileSync(suiteFile, JSON.stringify(value));
 const serverFor = handler => new Promise(resolve => {
@@ -35,6 +35,12 @@ test('validates representative suite schema and minimum sample count', () => {
   writeSuite(routes.slice(0,2));
   const tooSmall = spawnSync(process.execPath,[script,'--validate-only',suiteFile],{encoding:'utf8'});
   assert.equal(tooSmall.status,2);
+  writeSuite(routes.map((route,index)=>index===2?{...route,type:'rural'}:route));
+  const missingCorridorType=spawnSync(process.execPath,[script,'--validate-only',suiteFile],{encoding:'utf8'});
+  assert.equal(missingCorridorType.status,2);
+  writeSuite({requiredTypes:['urban','rural','inter-settlement','edge'],routes});
+  const missingEdge=spawnSync(process.execPath,[script,'--validate-only',suiteFile],{encoding:'utf8'});
+  assert.equal(missingEdge.status,2);
 });
 test('rejects duplicate ids, duplicate pairs and invalid coordinates', () => {
   writeSuite([routes[0],{...routes[1],id:'urban'},routes[2]]);
@@ -56,6 +62,8 @@ test('passes only when every representative route is valid and snaps close enoug
   const output = JSON.parse(result.stdout.trim().split('\n').at(-1));
   assert.equal(output.status,'passed');
   assert.equal(output.testCount,3);
+  assert.deepEqual(output.requiredTypes,['urban','rural','inter-settlement']);
+  assert.deepEqual(output.coveredTypes,['urban','inter-settlement','rural']);
 });
 test('rejects route gaps and distant endpoint snapping', async t => {
   writeSuite(routes);
