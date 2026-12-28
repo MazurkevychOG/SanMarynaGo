@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#12161c">
+<title>SanMarynaGO · Navigation</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css">
+<style>
+:root{color-scheme:dark;--bg:#12161c;--panel:#1c232c;--line:#303b48;--text:#f3f6f9;--muted:#aab5c1;--green:#20b56b;--danger:#e05252}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+#map{position:absolute;inset:0;background:#18212a}.top{position:absolute;z-index:5;top:env(safe-area-inset-top,10px);left:12px;right:12px;max-width:620px;margin:auto;display:grid;gap:9px}
+.panel{background:rgba(25,32,41,.96);border:1px solid var(--line);border-radius:15px;padding:12px;box-shadow:0 8px 28px #0006;backdrop-filter:blur(12px)}
+.brand{display:flex;align-items:center;justify-content:space-between;font-weight:700;letter-spacing:.2px}.brand small{font-weight:500;color:var(--muted)}
+.searchrow{display:flex;gap:8px;margin-top:10px}.searchrow input{min-width:0;flex:1;background:#10161d;border:1px solid var(--line);border-radius:10px;padding:12px;color:var(--text);font:inherit;outline:none}.searchrow input:focus{border-color:var(--green)}
+button,select{background:#111820;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}button{cursor:pointer}button.primary{background:var(--green);border-color:var(--green);color:#07170e;font-weight:700}button:disabled{opacity:.45;cursor:not-allowed}
+.results{display:none;max-height:210px;overflow:auto;margin-top:6px}.result{display:block;width:100%;text-align:left;border:0;border-radius:8px;background:transparent;padding:10px}.result:hover{background:#303b48}
+.routebar{display:flex;gap:8px;align-items:center;margin-top:10px}.routebar select{flex:1;min-width:0}.routeinfo{color:var(--muted);font-size:13px;margin-top:8px;min-height:18px}
+.fab{position:absolute;z-index:4;right:16px;bottom:calc(22px + env(safe-area-inset-bottom,0px));width:52px;height:52px;border-radius:50%;background:#121a22;border:1px solid #526171;color:white;font-size:21px;box-shadow:0 4px 18px #0008}
+.status{position:absolute;z-index:4;left:12px;bottom:calc(24px + env(safe-area-inset-bottom,0px));background:#19212a;border:1px solid var(--line);border-radius:10px;padding:8px 11px;color:var(--muted);font-size:12px;max-width:calc(100% - 90px)}
+.marker{width:16px;height:16px;border-radius:50%;background:#25c878;border:3px solid white;box-shadow:0 1px 8px #0009}
+@media(min-width:700px){.top{left:18px;right:auto;width:420px}.fab{right:24px;bottom:24px}.status{left:18px;bottom:24px}}
+</style>
+</head>
+<body>
+<div id="map" aria-label="Navigation map"></div>
+<div class="top"><section class="panel">
+<div class="brand"><span>SanMarynaGO <small> / Navigation</small></span><small>ALBANIA</small></div>
+<div class="searchrow"><input id="search" type="search" placeholder="Search place or address…" autocomplete="off"><button id="clear" aria-label="Clear search">×</button></div>
+<div id="results" class="results"></div>
+<div class="routebar"><select id="mode" aria-label="Travel mode"><option value="driving">Car</option><option value="walking">Walking · coming soon</option></select><button id="route" class="primary" disabled>Route</button></div>
+<div id="routeinfo" class="routeinfo">Choose a destination or use your current location.</div>
+</section></div>
+<button id="locate" class="fab" aria-label="Find my location" title="Find my location">◎</button>
+<div id="status" class="status">Map ready · GPS not started</div>
+<script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id), status=$('status'), info=$('routeinfo');
+ const map=new maplibregl.Map({container:'map',style:{version:8,sources:{osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}},layers:[{id:'osm',type:'raster',source:'osm'}]},center:[19.8,41.2],zoom:7.2, maxBounds:[[18.2,39.4],[21.2,42.8]]});
+ map.addControl(new maplibregl.NavigationControl({showCompass:true}),'bottom-right');
+ let current=null,destination=null,gpsMarker=null,destMarker=null,watchId=null,searchTimer=null,lastSearch=0;
+ const routeSource='route-line';
+ map.on('load',()=>{map.addSource(routeSource,{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'route-line',type:'line',source:routeSource,paint:{'line-color':'#20c878','line-width':5,'line-opacity':.9}});status.textContent='Map ready · Albania';});
+ function setDestination(lng,lat,label){destination=[lng,lat];if(destMarker)destMarker.remove();const el=document.createElement('div');el.style.cssText='width:18px;height:18px;border-radius:50% 50% 50% 0;background:#e05252;border:3px solid white;transform:rotate(-45deg);box-shadow:0 1px 8px #0009';destMarker=new maplibregl.Marker({element:el}).setLngLat(destination).addTo(map);$('route').disabled=false;info.textContent='Destination: '+label;map.flyTo({center:destination,zoom:14});}
+ function showResults(items){const box=$('results');box.replaceChildren();items.forEach(item=>{const b=document.createElement('button');b.className='result';b.textContent=item.display_name;b.onclick=()=>{setDestination(+item.lon,+item.lat,item.display_name);box.style.display='none';$('search').value=item.display_name;};box.append(b);});box.style.display=items.length?'block':'none';}
+ $('search').addEventListener('input',()=>{clearTimeout(searchTimer);const q=$('search').value.trim();if(q.length<3){$('results').style.display='none';return;}searchTimer=setTimeout(async()=>{const wait=Math.max(0,1100-(Date.now()-lastSearch));if(wait)await new Promise(r=>setTimeout(r,wait));lastSearch=Date.now();try{const u='https://nominatim.openstreetmap.org/search?format=jsonv2&country=Albania&limit=6&q='+encodeURIComponent(q);const res=await fetch(u,{headers:{'Accept-Language':'en'}});if(!res.ok)throw Error('Search service unavailable');showResults(await res.json());}catch(e){info.textContent='Search is temporarily unavailable. Try again.';}},650);});
+ $('clear').onclick=()=>{$('search').value='';$('results').style.display='none';};
+ $('locate').onclick=()=>{if(!navigator.geolocation){status.textContent='GPS is not supported by this browser';return;}status.textContent='Getting GPS position…';navigator.geolocation.getCurrentPosition(p=>{current=[p.coords.longitude,p.coords.latitude];if(!gpsMarker){const el=document.createElement('div');el.className='marker';gpsMarker=new maplibregl.Marker({element:el});}gpsMarker.setLngLat(current).addTo(map);map.flyTo({center:current,zoom:15});status.textContent='GPS accuracy ±'+Math.round(p.coords.accuracy)+' m';if(!watchId)watchId=navigator.geolocation.watchPosition(pos=>{current=[pos.coords.longitude,pos.coords.latitude];gpsMarker.setLngLat(current);},()=>{}, {enableHighAccuracy:true,maximumAge:5000});},e=>{status.textContent=e.code===1?'Location permission denied':'Could not get GPS position';},{enableHighAccuracy:true,timeout:15000,maximumAge:5000});};
+ $('route').onclick=async()=>{if(!destination)return;if($('mode').value!=='driving'){info.textContent='Walking routes will be enabled when a walking router is connected.';return;}if(!current){info.textContent='First allow GPS using the location button.';return;}info.textContent='Building route…';$('route').disabled=true;try{const url='https://router.project-osrm.org/route/v1/driving/'+current.join(',')+';'+destination.join(',')+'?overview=full&geometries=geojson&steps=true';const r=await fetch(url);if(!r.ok)throw Error('Routing service unavailable');const data=await r.json();if(data.code!=='Ok'||!data.routes?.length)throw Error('No route found');const route=data.routes[0];map.getSource(routeSource).setData({type:'Feature',properties:{},geometry:route.geometry});const km=(route.distance/1000).toFixed(1),mins=Math.round(route.duration/60);info.textContent=km+' km · about '+mins+' min · driving';const coords=route.geometry.coordinates;const bounds=coords.reduce((b,c)=>b.extend(c),new maplibregl.LngLatBounds(coords[0],coords[0]));map.fitBounds(bounds,{padding:{top:210,bottom:100,left:35,right:35},maxZoom:15});}catch(e){info.textContent=e.message||'Could not build route';}finally{$('route').disabled=false;}};
+ map.on('click',e=>{setDestination(e.lngLat.lng,e.lngLat.lat,'map location');});
+})();
+</script>
+</body></html>
