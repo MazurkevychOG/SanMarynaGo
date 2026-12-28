@@ -38,6 +38,9 @@ else
   exit 2
 fi
 
+echo "Detecting adaptive OSRM build limits…"
+eval "$(bash "$ROOT/detect-host-profile.sh")"
+
 mkdir -p "$VERSION_ROOT"
 if [[ -e "$BUILD_DIR" ]]; then echo "Version already exists: $BUILD_DIR (refusing to overwrite)." >&2; exit 2; fi
 mkdir -p "$BUILD_DIR"
@@ -68,9 +71,9 @@ OSM_DATA_TIMESTAMP="$(date -u -d "$OSM_LAST_MODIFIED" +%Y-%m-%dT%H:%M:%SZ 2>/dev
 GRAPH_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 echo "Building versioned MLD graph: $GRAPH_NAME"
-docker run --rm -t -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-extract -p /opt/car.lua "/data/$OSM_DATASET_NAME-latest.osm.pbf"
-docker run --rm -t -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-partition "/data/$RAW_GRAPH_NAME.osrm"
-docker run --rm -t -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-customize "/data/$RAW_GRAPH_NAME.osrm"
+docker run --rm -t --cpus="$OSRM_BUILD_CPUS" --memory="$OSRM_BUILD_MEMORY_BYTES" -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-extract --threads "$OSRM_BUILD_THREADS" -p /opt/car.lua "/data/$OSM_DATASET_NAME-latest.osm.pbf"
+docker run --rm -t --cpus="$OSRM_BUILD_CPUS" --memory="$OSRM_BUILD_MEMORY_BYTES" -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-partition --threads "$OSRM_BUILD_THREADS" "/data/$RAW_GRAPH_NAME.osrm"
+docker run --rm -t --cpus="$OSRM_BUILD_CPUS" --memory="$OSRM_BUILD_MEMORY_BYTES" -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-customize --threads "$OSRM_BUILD_THREADS" "/data/$RAW_GRAPH_NAME.osrm"
 
 # Keep OSRM's expected basename stable within this immutable version directory.
 for file in "$BUILD_DIR"/"$RAW_GRAPH_NAME.osrm"*; do
@@ -82,7 +85,7 @@ done
 SMOKE_STATUS="not-run"
 if [[ -n "${OSRM_TEST_COORDINATES:-}" ]]; then
   echo "Starting temporary local OSRM instance for route smoke test…"
-  CONTAINER_ID="$(docker run -d --rm -p 127.0.0.1::5000 -v "$BUILD_DIR:/data:ro" "$OSRM_IMAGE" osrm-routed --algorithm mld "/data/$GRAPH_NAME.osrm")"
+  CONTAINER_ID="$(docker run -d --rm --cpus="$OSRM_RUNTIME_CPUS" --memory="$OSRM_RUNTIME_MEMORY_BYTES" -p 127.0.0.1::5000 -v "$BUILD_DIR:/data:ro" "$OSRM_IMAGE" osrm-routed --threads "$OSRM_RUNTIME_THREADS" --algorithm mld "/data/$GRAPH_NAME.osrm")"
   stop_router() { docker stop "$CONTAINER_ID" >/dev/null 2>&1 || true; }
   trap 'stop_router; cleanup' EXIT
   HOST_PORT=""
@@ -118,6 +121,7 @@ cat > "$BUILD_DIR/manifest.json" <<EOF
   "graphBuiltAt": "$GRAPH_BUILT_AT",
   "pbfSha256": "$PBF_SHA256",
   "osrmImage": "$OSRM_IMAGE",
+  "buildResources": {"threads": $OSRM_BUILD_THREADS, "cpus": $OSRM_BUILD_CPUS, "memoryBytes": $OSRM_BUILD_MEMORY_BYTES},
   "coverageStatus": "$([[ "$SMOKE_STATUS" == passed ]] && echo validated || echo unverified)",
   "smokeTestStatus": "$SMOKE_STATUS"
 }
