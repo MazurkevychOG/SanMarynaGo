@@ -155,13 +155,15 @@ const normalizeGeocoderResults = context.normalizeGeocoderResults;
 const geocoderResults = normalizeGeocoderResults([
   { lat: '41.3275', lon: '19.8187', display_name: 'Tirana, Albania' },
   { lat: '48.8566', lon: '2.3522', display_name: 'Paris, France' },
+  { lat: '-33.8688', lon: '151.2093', display_name: 'Sydney, Australia' },
   { lat: '41.3', lon: '19.8', display_name: '  ' },
   { lat: 'not-a-number', lon: '19.8', display_name: 'Invalid coordinates' },
   { lat: '40.7', lon: '19.9', display_name: 'Vlore, Albania' }
 ]);
-assert.equal(geocoderResults.length, 2, 'Only named results with valid coordinates inside Albania should remain');
+assert.equal(geocoderResults.length, 3, 'Accept valid named results from different world regions');
 assert.equal(geocoderResults[0].display_name, 'Tirana, Albania');
-assert.equal(geocoderResults[1].lon, 19.9);
+assert.equal(geocoderResults[1].lon, 2.3522);
+assert.equal(geocoderResults[2].lat, -33.8688);
 assert.deepEqual(
   JSON.parse(JSON.stringify(normalizeGeocoderResults(null))),
   [],
