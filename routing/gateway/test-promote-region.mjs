@@ -52,3 +52,37 @@ test('does not change registry when candidate route test fails', async () => {
     assert.deepEqual(JSON.parse(await readFile(registryPath, 'utf8')), initial);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test('registers a first region with --add semantics and preserves existing regions', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'smg-promote-add-'));
+  const registryPath = join(dir, 'regions.json');
+  const first = { ...oldRegion, id: 'region-existing' };
+  const added = { ...candidate, id: 'region-new' };
+  try {
+    const initial = { regions: [first], crossRegion: null };
+    await writeFile(registryPath, JSON.stringify(initial));
+    const result = await promoteRegion({
+      registryPath, candidate: added, mode: 'add',
+      routeCoordinates: '13,43;13.5,43.5', fetchImpl: fakeFetch
+    });
+    const saved = JSON.parse(await readFile(registryPath, 'utf8'));
+    assert.equal(saved.regions.length, 2);
+    assert.equal(saved.regions[0].id, 'region-existing');
+    assert.equal(saved.regions[1].id, 'region-new');
+    assert.equal(result.id, 'region-new');
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('add mode refuses duplicate IDs without modifying registry', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'smg-promote-add-duplicate-'));
+  const registryPath = join(dir, 'regions.json');
+  try {
+    const initial = { regions: [oldRegion], crossRegion: null };
+    await writeFile(registryPath, JSON.stringify(initial));
+    await assert.rejects(promoteRegion({
+      registryPath, candidate, mode: 'add',
+      routeCoordinates: '13,43;13.5,43.5', fetchImpl: fakeFetch
+    }), /already exists/);
+    assert.deepEqual(JSON.parse(await readFile(registryPath, 'utf8')), initial);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
