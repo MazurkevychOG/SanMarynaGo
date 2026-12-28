@@ -1,46 +1,97 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build an OSRM MLD graph for any Geofabrik OSM extract.
-# Example: OSM_REGION_PATH=europe/albania ./build-region.sh
-# Example: OSM_REGION_PATH=north-america/us/california ./build-region.sh
+# Build an immutable, versioned OSRM MLD graph. Never overwrite a graph used by a running service.
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DATA_DIR="$ROOT/data"
-OSM_REGION_PATH="${OSM_REGION_PATH:?Set OSM_REGION_PATH to a Geofabrik region path, e.g. europe/albania}"
+DATA_DIR="${OSRM_DATA_DIR:-$ROOT/data}"
+OSM_REGION_PATH="${OSM_REGION_PATH:?Set OSM_REGION_PATH, e.g. europe/albania}"
 OSM_DATASET_NAME="${OSM_DATASET_NAME:-${OSM_REGION_PATH##*/}}"
 OSRM_IMAGE="${OSRM_IMAGE:-ghcr.io/project-osrm/osrm-backend:latest}"
+KEEP_PBF="${KEEP_PBF:-false}"
 BASE_URL="https://download.geofabrik.de/${OSM_REGION_PATH%/}"
 
 if [[ ! "$OSM_REGION_PATH" =~ ^[a-zA-Z0-9_/-]+$ || "$OSM_REGION_PATH" == /* || "$OSM_REGION_PATH" == *".."* ]]; then
-  echo "Invalid OSM_REGION_PATH. Use a relative Geofabrik path." >&2
-  exit 2
+  echo "Invalid OSM_REGION_PATH. Use a relative Geofabrik path." >&2; exit 2
 fi
-if [[ ! "$OSM_DATASET_NAME" =~ ^[a-zA-Z0-9_-]+$ ]]; then
-  echo "Invalid OSM_DATASET_NAME." >&2
-  exit 2
+if [[ ! "$OSM_DATASET_NAME" =~ ^[a-zA-Z0-9_-]+$ ]]; then echo "Invalid OSM_DATASET_NAME." >&2; exit 2; fi
+if [[ -n "${OSRM_TEST_COORDINATES:-}" && ! "$OSRM_TEST_COORDINATES" =~ ^-?[0-9]+([.][0-9]+)?,-?[0-9]+([.][0-9]+)?\;-?[0-9]+([.][0-9]+)?,-?[0-9]+([.][0-9]+)?$ ]]; then
+  echo "OSRM_TEST_COORDINATES must be 'originLon,originLat;destinationLon,destinationLat'." >&2; exit 2
 fi
 
-mkdir -p "$DATA_DIR"
-cd "$DATA_DIR"
-PBF_FILE="${OSM_DATASET_NAME}-latest.osm.pbf"
+VERSION="${OSM_DATA_VERSION:-$(date -u +%Y%m%dT%H%M%SZ)}"
+if [[ ! "$VERSION" =~ ^[A-Za-z0-9._-]+$ ]]; then echo "Invalid OSM_DATA_VERSION." >&2; exit 2; fi
+VERSION_ROOT="$DATA_DIR/versions/$OSM_DATASET_NAME"
+BUILD_DIR="$VERSION_ROOT/$VERSION"
+PBF_FILE="$BUILD_DIR/source.osm.pbf"
+GRAPH_NAME="$OSM_DATASET_NAME-$VERSION"
+GRAPH_PATH="$BUILD_DIR/$GRAPH_NAME.osrm"
+
+mkdir -p "$VERSION_ROOT"
+if [[ -e "$BUILD_DIR" ]]; then echo "Version already exists: $BUILD_DIR (refusing to overwrite)." >&2; exit 2; fi
+mkdir -p "$BUILD_DIR"
+cleanup() { if [[ "${BUILD_OK:-false}" != true ]]; then echo "Build failed; incomplete staging directory retained for diagnosis: $BUILD_DIR" >&2; fi; }
+trap cleanup EXIT
 
 echo "Downloading Geofabrik extract: $OSM_REGION_PATH"
-curl -fL --retry 3 "$BASE_URL/${PBF_FILE}" -o "$PBF_FILE"
-curl -fL --retry 3 "$BASE_URL/${PBF_FILE}.md5" -o "${PBF_FILE}.md5"
-md5sum -c "${PBF_FILE}.md5"
+curl -fL --retry 3 "$BASE_URL/$OSM_DATASET_NAME-latest.osm.pbf" -o "$PBF_FILE"
+curl -fL --retry 3 "$BASE_URL/$OSM_DATASET_NAME-latest.osm.pbf.md5" -o "$PBF_FILE.md5"
+(cd "$BUILD_DIR" && md5sum -c source.osm.pbf.md5)
+PBF_SHA256="$(sha256sum "$PBF_FILE" | awk '{print $1}')"
+OSM_LAST_MODIFIED="$(curl -fsSI "$BASE_URL/$OSM_DATASET_NAME-latest.osm.pbf" | awk 'BEGIN{IGNORECASE=1} /^Last-Modified:/ {sub(/\r$/,""); sub(/^[^:]*:[[:space:]]*/,""); value=$0} END{print value}')"
+OSM_DATA_TIMESTAMP="$(date -u -d "$OSM_LAST_MODIFIED" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || true)"
+GRAPH_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-echo "Extracting road network with the OSRM car profile…"
-docker run --rm -t -v "$DATA_DIR:/data" "$OSRM_IMAGE" \
-  osrm-extract -p /opt/car.lua "/data/$PBF_FILE"
+echo "Building versioned MLD graph: $GRAPH_NAME"
+docker run --rm -t -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-extract -p /opt/car.lua "/data/source.osm.pbf"
+docker run --rm -t -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-partition "/data/source.osrm"
+docker run --rm -t -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-customize "/data/source.osrm"
 
-echo "Preparing the Multi-Level Dijkstra routing graph…"
-docker run --rm -t -v "$DATA_DIR:/data" "$OSRM_IMAGE" \
-  osrm-partition "/data/${OSRM_DATASET_NAME}-latest.osrm"
-docker run --rm -t -v "$DATA_DIR:/data" "$OSRM_IMAGE" \
-  osrm-customize "/data/${OSRM_DATASET_NAME}-latest.osrm"
+# Keep OSRM's expected basename stable within this immutable version directory.
+for file in "$BUILD_DIR"/source.osrm*; do
+  [[ -e "$file" ]] || continue
+  suffix="${file#"$BUILD_DIR/source.osrm"}"
+  mv "$file" "$BUILD_DIR/$GRAPH_NAME.osrm$suffix"
+done
 
+SMOKE_STATUS="not-run"
+if [[ -n "${OSRM_TEST_COORDINATES:-}" ]]; then
+  echo "Starting temporary local OSRM instance for route smoke test…"
+  CONTAINER_ID="$(docker run -d --rm -p 127.0.0.1::5000 -v "$BUILD_DIR:/data:ro" "$OSRM_IMAGE" osrm-routed --algorithm mld "/data/$GRAPH_NAME.osrm")"
+  stop_router() { docker stop "$CONTAINER_ID" >/dev/null 2>&1 || true; }
+  trap 'stop_router; cleanup' EXIT
+  HOST_PORT=""
+  for _ in $(seq 1 30); do
+    HOST_PORT="$(docker port "$CONTAINER_ID" 5000/tcp 2>/dev/null | awk -F: 'NR==1 {print $NF}')"
+    [[ -n "$HOST_PORT" ]] && break
+    sleep 1
+  done
+  if [[ -z "$HOST_PORT" ]]; then echo "Could not obtain temporary OSRM port." >&2; exit 1; fi
+  OSRM_BASE_URL="http://127.0.0.1:$HOST_PORT" OSRM_TEST_COORDINATES="$OSRM_TEST_COORDINATES" "$ROOT/test-route.sh"
+  SMOKE_STATUS="passed"
+  stop_router
+  trap cleanup EXIT
+else
+  echo "No OSRM_TEST_COORDINATES supplied; graph will remain unverified until a route smoke test is run."
+fi
+
+if [[ "$KEEP_PBF" != true ]]; then rm -f "$PBF_FILE" "$PBF_FILE.md5"; fi
+cat > "$BUILD_DIR/manifest.json" <<EOF
+{
+  "dataset": "$OSM_DATASET_NAME",
+  "dataSource": "geofabrik",
+  "dataRegionPath": "$OSM_REGION_PATH",
+  "osmDataTimestamp": "$OSM_DATA_TIMESTAMP",
+  "graphVersion": "$GRAPH_NAME",
+  "graphBuiltAt": "$GRAPH_BUILT_AT",
+  "pbfSha256": "$PBF_SHA256",
+  "osrmImage": "$OSRM_IMAGE",
+  "coverageStatus": "$([[ "$SMOKE_STATUS" == passed ]] && echo validated || echo unverified)",
+  "smokeTestStatus": "$SMOKE_STATUS"
+}
+EOF
+BUILD_OK=true
 echo
-echo "Graph build complete for: $OSM_REGION_PATH"
-echo "Start the routing service with:"
-echo "  cd \"$ROOT\" && OSM_DATASET_NAME=\"$OSRM_DATASET_NAME\" docker compose up -d"
-echo "The service listens on 127.0.0.1:5000 only. Do not expose port 5000 directly."
+echo "Immutable graph build complete: $GRAPH_PATH"
+echo "Manifest: $BUILD_DIR/manifest.json"
+echo "Next: deploy this graph as a new backend, test it through the gateway, then update the registry."
+echo "The currently serving graph was not changed."
