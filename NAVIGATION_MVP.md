@@ -135,6 +135,16 @@ Response JSON:
 The client currently recognizes only a conservative allowlist: explicitly rough/unpaved OSM `surface` values, poor `smoothness` values, and numeric incline percentages with absolute grade of at least 8%. It ignores unknown tags, unknown values, malformed payloads and all unrecognized hazard labels. Warning text is created with DOM text nodes, not HTML. The endpoint must itself perform route-to-road matching, return only verified tags from identifiable OSM road elements, and avoid extrapolating across missing tags. Missing data means unknown, never safe. The endpoint is not yet deployed, and no steep-grade or surface warnings will appear until a validated service is configured. Public Overpass is not called directly by the browser.
 
 
+### Self-hosted OSM road-enrichment service
+
+A first implementation is available in `routing/enrichment/`:
+- `build-road-data.sh` creates a region-specific road-tag extract from Geofabrik and verifies its checksum.
+- `server.mjs` serves a local HTTP API and matches simplified route points to tagged road segments using an in-memory spatial index.
+- Docker Compose binds the API to loopback; place it behind the existing HTTPS reverse proxy.
+- Synthetic tests cover rough surfaces, smoothness, incline, no-match behavior, input limits and the HTTP contract.
+
+The service is optional and is not enabled in the browser until `SANMARYNA_ROAD_ENRICHMENT_URL` is configured. The first Albania extract, deployment and real-route accuracy validation are still outstanding. See `routing/enrichment/README.md` for the build and deployment procedure.
+
 ## Global geography and regional data architecture
 
 The navigation client is country-agnostic. The map has no country boundary clamp; address search accepts valid coordinates anywhere on Earth. Optional search scoping is configuration-driven: `SANMARYNA_GEOCODING_COUNTRY_CODES`, `SANMARYNA_GEOCODING_VIEWBOX` and `SANMARYNA_GEOCODING_BOUNDED`. With these unset, geocoding is global. Place-catalogue coordinates are validated against global latitude/longitude limits rather than a country rectangle.
