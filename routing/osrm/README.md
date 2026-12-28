@@ -6,6 +6,21 @@ This package builds immutable, versioned OSRM car-routing graphs from any Geofab
 
 Linux host, Docker Engine/Compose, curl, md5sum, sha256sum, jq (for route smoke tests), and enough CPU/RAM/disk for the selected OSM extract. The repository does not provision servers or hosting.
 
+## Estimate server capacity before downloading a region
+
+The build pipeline first checks the remote PBF file size using HTTPS response headers. It does not download the map for this estimate. It then compares the recommended resources with the target host and blocks the download if the host is below the estimate.
+
+Run the estimate independently at any time:
+
+~~~bash
+cd routing/osrm
+./estimate-region-resources.sh https://download.geofabrik.de/europe/albania-latest.osm.pbf /opt/sanmarynago/routing/osrm/data
+~~~
+
+Default planning heuristic (not a hardware guarantee): disk = max(30 GiB, PBF size × 5 + 10 GiB); RAM = max(8 GiB total RAM, PBF size × 2 + 4 GiB). The extra disk headroom allows for temporary build files and a candidate graph; retained old versions require additional storage. Actual use depends on road-network complexity, OSRM profile, concurrency and graph versions kept.
+
+Settings can be overridden for a deliberately smaller test host: `OSRM_MIN_DISK_GB`, `OSRM_MIN_RAM_GB`, `OSRM_DISK_MULTIPLIER`, `OSRM_RAM_MULTIPLIER`, `OSRM_DISK_OVERHEAD_GB`, and `OSRM_RAM_OVERHEAD_GB`. To bypass a failed recommendation explicitly, set `OSRM_ALLOW_RESOURCE_OVERRIDE=true`; this is at the operator's risk and is not recommended for production. If the source does not publish a usable Content-Length header, the estimator stops rather than downloading blindly.
+
 ## Build a new graph version without touching the live graph
 
 ~~~bash
