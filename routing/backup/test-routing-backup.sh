@@ -50,6 +50,9 @@ mv "$graph_file.missing" "$graph_file"
 grep -q "missing from completed OSRM versions" "$TMP/missing-graph.log"
 [[ "$(grep -c '^backup ' "$TMP/restic.log")" -eq 1 ]]
 bash "$SCRIPT_DIR/verify-routing-backup.sh"
-grep -q '^check --read-data-subset=5%' "$TMP/restic.log"
+grep -q '^check
+grep -q '^restore latest' "$TMP/restic.log"
+echo "Routing backup and restore verification tests passed."
+ "$TMP/restic.log"
 grep -q '^restore latest' "$TMP/restic.log"
 echo "Routing backup and restore verification tests passed."
