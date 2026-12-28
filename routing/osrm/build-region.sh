@@ -106,7 +106,7 @@ for manifest in "$VERSION_ROOT"/*/manifest.json; do
         '{status:$status,version:$version,graphVersion:$graphVersion}' > "$RESULT_TEMP"
       mv -f "$RESULT_TEMP" "$OSRM_BUILD_RESULT_FILE"
     fi
-    rm -f "$PBF_FILE" "$PBF_FILE.md5"
+    rm -f "$PBF_FILE" "$PBF_FILE.md5" "$BUILD_DIR/coverage-test.json" "$BUILD_DIR/baseline-comparison.json" "$BUILD_DIR/osm-connectivity-report.json"
     rmdir "$BUILD_DIR"
     BUILD_OK=true
     echo "No OSM data or OSRM image change detected; reusing validated graph $EXISTING_GRAPH_VERSION."
@@ -182,7 +182,7 @@ jq -n \
   --argjson buildThreads "$OSRM_BUILD_THREADS" \
   --argjson buildCpus "$OSRM_BUILD_CPUS" \
   --argjson buildMemory "$OSRM_BUILD_MEMORY_BYTES" \
-  --slurpfile coverageTest "$BUILD_DIR/coverage-test.json" \\
+  --slurpfile coverageTest "$BUILD_DIR/coverage-test.json" \
   --slurpfile osmConnectivity "$BUILD_DIR/osm-connectivity-report.json" \
   --slurpfile baselineComparison "$BUILD_DIR/baseline-comparison.json" \
   '{
