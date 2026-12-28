@@ -94,3 +94,8 @@ The route matcher can use a fresh smoothed GPS heading when vehicle speed is at 
 ## Speed- and maneuver-aware turn announcements
 
 The first voice warning adapts to vehicle speed: 350 m below 40 km/h, 500 m from 40 to below 70 km/h, and 800 m from 70 km/h upward. Complex maneuvers (forks, merges, roundabouts, ramps, end-of-road maneuvers and sharp turns) receive an extended lead distance of 700 m at lower speeds or 1,100 m at higher speeds. The final warning remains 150 m for ordinary turns and moves to 220 m for complex maneuvers. Each warning stage is still announced only once per maneuver, and voice guidance can be disabled independently. Automated tests cover speed bands, complex maneuver classes and repeat suppression.
+
+
+## Road caution warnings — first data-backed stage
+
+The navigation UI now displays a caution line for OSRM maneuver modifiers explicitly marked `sharp left`, `sharp right` or `uturn`. This is a maneuver advisory, not a measured road-safety assessment. The current OSRM route response does not provide a complete per-segment set of OSM `incline`, `surface`, `smoothness` or `hazard` tags, and those tags are not consistently mapped for every road. Therefore the MVP does not infer that an untagged road is safe, does not invent steep-slope alerts, and does not label a road mountainous based only on visual assumptions. A future enrichment service can add those warnings only after route-correlated OSM metadata coverage and data freshness are validated for Albania.
