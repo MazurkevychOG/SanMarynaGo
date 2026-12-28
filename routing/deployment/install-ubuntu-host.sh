@@ -56,7 +56,7 @@ echo "deb [arch=$ARCH signed-by=/etc/apt/keyrings/docker.gpg] https://download.d
 echo "== Install Node.js 22 for host-side registry validation =="
 curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
 apt-get update
-apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin nodejs
+apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin nodejs restic
 systemctl enable --now docker
 
 echo "== Install Caddy from its official stable apt repository =="
@@ -112,6 +112,13 @@ set -a
 set +a
 bash "$REPO_DIR/routing/deployment/deploy-routing-host.sh"
 
+echo "== Install routing backup tooling (timers remain disabled until storage is configured) =="
+install -d -m 0700 /etc/sanmarynago
+install -m 0644 "$REPO_DIR/routing/backup/routing-backup.env.example" /etc/sanmarynago/routing-backup.env.example
+install -m 0644 "$REPO_DIR"/routing/backup/systemd/*.service /etc/systemd/system/
+install -m 0644 "$REPO_DIR"/routing/backup/systemd/*.timer /etc/systemd/system/
+systemctl daemon-reload
+
 echo "== Install and enable weekly road-data refresh =="
 bash "$REPO_DIR/routing/enrichment/install-systemd.sh"
 systemctl enable --now sanmarynago-road-enrichment.timer
@@ -127,4 +134,5 @@ echo
 echo "Caddy package is installed; service activation depends on domain/DNS readiness."
 echo "Configure and start Caddy after DNS points to this host; allow inbound TCP 80/443 in provider and host firewalls."
 echo "The Gateway has no active route coverage until a validated regional OSRM graph is deployed and registered."
+echo "Encrypted routing backup units are installed but disabled. Configure /etc/sanmarynago/routing-backup.env and the Restic password before enabling them."
 echo "Review firewall rules; expose only SSH and HTTPS (normally 22/tcp, 80/tcp and 443/tcp)."
