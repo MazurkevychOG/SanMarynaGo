@@ -15,7 +15,7 @@ On a Linux build host with osmium-tool, curl, md5sum and sha256sum:
 
 ~~~bash
 cd routing/enrichment
-OSM_REGION_PATH=europe/albania OSM_DATASET_NAME=albania ./build-road-data.sh
+OSM_REGION_PATH=europe/albania OSM_DATASET_NAME=albania bash build-road-data.sh
 ~~~
 
 The script verifies Geofabrik MD5, records SHA-256 and source timestamp, extracts highway ways and exports GeoJSON Text Sequences into data/albania/. Generated regional data is not committed to Git. Refresh periodically (weekly is a reasonable starting point).
