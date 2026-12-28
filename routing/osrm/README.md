@@ -113,3 +113,8 @@ Example (illustrative values only):
 ~~~
 
 The command downloads and verifies the Geofabrik extract, builds an immutable MLD graph, performs a real local route smoke test, starts a parallel candidate container, and writes a candidate Gateway JSON entry after strict validation. It stops before production promotion by design. Configure and externally verify the TLS reverse proxy, then use the Gateway rollout procedure. A failed stage exits immediately; the active Gateway registry is never changed by this command. Use a unique VERSION for each build and pin OSRM_IMAGE to a tested tag or digest for production.
+
+
+## Optional automated Caddy candidate registration
+
+Append `--configure-caddy` to the final argument list of `deploy-region-candidate.sh` or `run-region-lifecycle.sh`. After the local OSRM checks pass, the script adds the region path to Caddy, reloads it, and verifies both the public HTTPS nearest endpoint and a real route. DNS must already point to this host and TCP ports 80/443 must be reachable. This option does not create DNS, TLS or firewall rules, refuses to overwrite an existing regional snippet, and does not promote the Gateway registry. If an external check fails, the new Caddy snippet is removed, Caddy is reloaded, and the candidate container is removed. The default mode remains unchanged and leaves Caddy configuration untouched.
