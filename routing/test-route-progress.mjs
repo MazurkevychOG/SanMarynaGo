@@ -60,19 +60,24 @@ assert.ok(allowedLaterLeg.nearestMeters < 1, 'Matching should accept the paralle
 
 
 vm.runInContext(
+  extractFunction('getAnnouncementLeadDistance') + '\n' +
   extractFunction('getAnnouncementStage') + '\n' +
   extractFunction('usableHeading') + '\n' +
   extractFunction('smoothHeading') +
-  '\nthis.announcementStage = getAnnouncementStage; this.headingMath = { usableHeading, smoothHeading };',
+  '\nthis.announcementStage = getAnnouncementStage; this.announcementLeadDistance = getAnnouncementLeadDistance; this.headingMath = { usableHeading, smoothHeading };',
   context
 );
 const getAnnouncementStage = context.announcementStage;
+const getAnnouncementLeadDistance = context.announcementLeadDistance;
 const { usableHeading, smoothHeading } = context.headingMath;
-assert.equal(getAnnouncementStage(700, 0), 0, 'Do not announce a maneuver too early');
-assert.equal(getAnnouncementStage(450, 0), 1, 'Announce the first warning at 500 m');
-assert.equal(getAnnouncementStage(400, 1), 0, 'Do not repeat the 500 m warning');
-assert.equal(getAnnouncementStage(120, 1), 2, 'Announce the final warning at 150 m');
-assert.equal(getAnnouncementStage(80, 2), 0, 'Do not repeat the final warning');
+assert.equal(getAnnouncementLeadDistance(45), 500, 'Use the standard lead distance at normal speeds');
+assert.equal(getAnnouncementLeadDistance(85), 800, 'Give more advance warning at higher speeds');
+assert.equal(getAnnouncementStage(700, 0, 45), 0, 'Do not announce too early at normal speeds');
+assert.equal(getAnnouncementStage(450, 0, 45), 1, 'Announce the first warning at 500 m');
+assert.equal(getAnnouncementStage(700, 0, 85), 1, 'Announce earlier at high speed');
+assert.equal(getAnnouncementStage(400, 1, 45), 0, 'Do not repeat the first warning');
+assert.equal(getAnnouncementStage(120, 1, 85), 2, 'Announce the final warning at 150 m');
+assert.equal(getAnnouncementStage(80, 2, 85), 0, 'Do not repeat the final warning');
 
 assert.equal(usableHeading(90, 3), 90, 'Use GPS heading when moving');
 assert.equal(usableHeading(90, 1), null, 'Ignore heading while nearly stationary');
