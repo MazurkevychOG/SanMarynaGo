@@ -119,3 +119,21 @@ test('refuses to replace an active registry symbolic link', async () => {
     assert.equal((await lstat(f.active)).isSymbolicLink(), true);
   } finally { await rm(f.dir, { recursive: true, force: true }); }
 });
+
+test('verifies the cross-region backend before allowing a restore dry-run', async () => {
+  const f = await fixture();
+  try {
+    const crossRegion = { ...registry.regions[0], id: 'cross-region' };
+    const crossRegistry = { regions: [], crossRegion };
+    await writeFile(f.backup, JSON.stringify(crossRegistry));
+    const result = await restoreRegistryBackup({
+      registryPath: f.active,
+      backupPath: f.backup,
+      routeTests: { 'cross-region': [[0, 0], [1, 1]] },
+      fetchImpl: goodFetch
+    });
+    assert.equal(result.regionsVerified.length, 1);
+    assert.equal(result.regionsVerified[0].id, 'cross-region');
+    assert.equal(await readFile(f.active, 'utf8'), '{broken active registry');
+  } finally { await rm(f.dir, { recursive: true, force: true }); }
+});
