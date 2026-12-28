@@ -22,7 +22,8 @@ VERSION="${OSM_DATA_VERSION:-$(date -u +%Y%m%dT%H%M%SZ)}"
 if [[ ! "$VERSION" =~ ^[A-Za-z0-9._-]+$ ]]; then echo "Invalid OSM_DATA_VERSION." >&2; exit 2; fi
 VERSION_ROOT="$DATA_DIR/versions/$OSM_DATASET_NAME"
 BUILD_DIR="$VERSION_ROOT/$VERSION"
-PBF_FILE="$BUILD_DIR/source.osm.pbf"
+PBF_FILE="$BUILD_DIR/$OSM_DATASET_NAME-latest.osm.pbf"
+RAW_GRAPH_NAME="$OSM_DATASET_NAME-latest"
 GRAPH_NAME="$OSM_DATASET_NAME-$VERSION"
 GRAPH_PATH="$BUILD_DIR/$GRAPH_NAME.osrm"
 
@@ -42,14 +43,14 @@ OSM_DATA_TIMESTAMP="$(date -u -d "$OSM_LAST_MODIFIED" +%Y-%m-%dT%H:%M:%SZ 2>/dev
 GRAPH_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 echo "Building versioned MLD graph: $GRAPH_NAME"
-docker run --rm -t -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-extract -p /opt/car.lua "/data/source.osm.pbf"
-docker run --rm -t -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-partition "/data/source.osrm"
+docker run --rm -t -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-extract -p /opt/car.lua "/data/$OSM_DATASET_NAME-latest.osm.pbf"
+docker run --rm -t -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-partition "/data/$RAW_GRAPH_NAME.osrm"
 docker run --rm -t -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-customize "/data/source.osrm"
 
 # Keep OSRM's expected basename stable within this immutable version directory.
-for file in "$BUILD_DIR"/source.osrm*; do
+for file in "$BUILD_DIR"/"$RAW_GRAPH_NAME.osrm"*; do
   [[ -e "$file" ]] || continue
-  suffix="${file#"$BUILD_DIR/source.osrm"}"
+  suffix="${file#"$BUILD_DIR/$RAW_GRAPH_NAME.osrm"}"
   mv "$file" "$BUILD_DIR/$GRAPH_NAME.osrm$suffix"
 done
 
