@@ -31,5 +31,11 @@ jobs:
           node --check /tmp/navigation-inline.js
       - name: Test route progress calculations
         run: node routing/test-route-progress.mjs
+      - name: Check routing gateway JavaScript syntax
+        run: |
+          node --check routing/gateway/server.mjs
+          node --check routing/gateway/test-gateway.mjs
+      - name: Test multi-region routing gateway
+        run: node --test routing/gateway/test-gateway.mjs
       - name: Check OSRM shell scripts
         run: bash -n routing/osrm/build-region.sh routing/osrm/build-albania.sh routing/osrm/test-route.sh
