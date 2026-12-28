@@ -1,0 +1,103 @@
+# Shared Linux host deployment
+
+This folder coordinates the two always-on HTTP services on one Linux Docker host:
+
+- **Routing Gateway** — stable client endpoint and regional OSRM selection.
+- **Road enrichment** — optional OSM road-condition advisory endpoint.
+
+Regional OSRM graph containers remain independently versioned and are started by the candidate lifecycle scripts in `../osrm/`. This separation is intentional: updating the Gateway or enrichment API must not replace a live routing graph.
+
+## Host requirements
+
+- Linux server (Debian/Ubuntu recommended)
+- Docker Engine and Docker Compose v2
+- Node.js 20+ on the host
+- `curl`, `jq`, `osmium-tool`, `md5sum`, `sha256sum`
+- A domain with HTTPS/TLS reverse proxy (Nginx, Caddy or equivalent)
+- Enough RAM, CPU and disk for the chosen OSM regional graph; test capacity before production
+
+On Debian/Ubuntu, the road-data utility can be installed with:
+
+~~~bash
+sudo apt-get update
+sudo apt-get install -y curl jq osmium-tool
+~~~
+
+Install Docker Engine/Compose from the official Docker instructions for the selected Linux distribution. Keep Docker and OS packages updated.
+
+## First deployment
+
+Use a stable checkout path, for example `/opt/sanmarynago`. From the repository root:
+
+~~~bash
+cd /opt/sanmarynago/routing/deployment
+~~~
+
+Set both exact browser origins. The Gateway and enrichment API have separate CORS settings:
+
+~~~bash
+export ROUTING_ALLOWED_ORIGINS='https://your-site.example'
+export ALLOWED_ORIGINS='https://your-site.example'
+export GATEWAY_PORT=8080
+export ROAD_ENRICHMENT_PORT=8082
+~~~
+
+The values must be origins only (scheme + hostname + optional port; no path). Then run:
+
+~~~bash
+bash deploy-routing-host.sh
+~~~
+
+The script validates the private Gateway registry, builds and checksum-verifies road data, deploys the enrichment API, deploys the Gateway and checks both local health endpoints. It binds both APIs to loopback; it does not expose public ports, create DNS/TLS, or alter the active regional registry. The first road-data build can take a while.
+
+The first run creates `../gateway/config/regions.json` from the empty example if it does not exist. This is private host configuration and must not be committed. An empty registry means the Gateway process is healthy but has no route coverage: `/health` returns 200 while `/ready` returns 503 until an enabled regional backend is configured.
+
+## HTTPS reverse proxy
+
+Example Nginx locations (inside the TLS-enabled server block):
+
+~~~nginx
+location /routing/ {
+    proxy_pass http://127.0.0.1:8080/;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+
+location /road-enrichment/ {
+    proxy_pass http://127.0.0.1:8082/;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+~~~
+
+The trailing slash strips the public prefix. Thus public route requests use `/routing/route/v1/driving/...`, and enrichment requests use `/road-enrichment/v1/enrich`. Test both endpoints over HTTPS from outside the server before configuring the web client.
+
+## Add the first regional OSRM graph
+
+Follow `../osrm/README.md` to build an immutable graph and start a parallel candidate. Configure a reverse-proxy path for the candidate's own loopback port, then verify its public HTTPS nearest and route endpoints. Only after external checks pass should the candidate be promoted into `../gateway/config/regions.json` using the Gateway promotion tool.
+
+The Gateway registry stores public HTTPS backend URLs, not localhost URLs. This ensures the Gateway can use the same verified HTTPS endpoint as the external health check and avoids relying on host-network shortcuts. Keep the old OSRM container running during the observation/rollback window.
+
+## Operations
+
+- Gateway logs: `docker compose -f ../gateway/docker-compose.yml -p sanmarynago-gateway logs --tail=100`
+- Enrichment logs: `docker compose -f ../enrichment/docker-compose.yml -p sanmarynago-enrichment logs --tail=100`
+- Gateway process health: `curl -fsS http://127.0.0.1:8080/health`
+- Gateway backend readiness: `curl -i http://127.0.0.1:8080/ready`
+- Enrichment health: `curl -fsS http://127.0.0.1:8082/health`
+
+The weekly enrichment refresh timer remains installed through `../enrichment/install-systemd.sh`; configure its private environment file and enable it as described in `../enrichment/README.md`. OSRM graph refresh remains a separate candidate build and explicit promotion workflow.
+
+## Security and cost
+
+Both APIs bind to loopback by default. Do not publish their container ports directly. Use HTTPS, firewall rules, reverse-proxy request limits and exact CORS origins. The in-process Gateway rate limiter is not a substitute for proxy-level protection. OSM data is © OpenStreetMap contributors and subject to ODbL. The software uses no paid routing API; the Linux host itself may incur hosting charges. No server is provisioned by this repository.
+
+## Current deployment status
+
+This is a deployment package, not a running server. No host, domain, TLS certificate, regional graph or public endpoint has been provisioned yet. The script has not been executed against a real Linux host; real data build time, RAM/disk use and route coverage still need first-host validation.
