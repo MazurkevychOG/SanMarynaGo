@@ -74,6 +74,10 @@ if docker container inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
   exit 2
 fi
 docker run -d --name "$CONTAINER_NAME" --restart unless-stopped \
+  --label "com.sanmarynago.role=osrm-region" \
+  --label "com.sanmarynago.region-id=$REGION_ID" \
+  --label "com.sanmarynago.graph-version=$GRAPH_NAME" \
+  --label "com.sanmarynago.local-port=$PORT" \
   --cpus="$OSRM_RUNTIME_CPUS" --memory="$OSRM_RUNTIME_MEMORY_BYTES" \
   -p "127.0.0.1:$PORT:5000" -v "$BUILD_DIR:/data:ro" "$GRAPH_IMAGE" \
   osrm-routed --threads "$OSRM_RUNTIME_THREADS" --algorithm mld "/data/$GRAPH_NAME.osrm" >/dev/null
