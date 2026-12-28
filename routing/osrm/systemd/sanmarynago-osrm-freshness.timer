@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily SanMarynaGO active graph freshness check
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=15m
+Unit=sanmarynago-osrm-freshness.service
+
+[Install]
+WantedBy=timers.target
