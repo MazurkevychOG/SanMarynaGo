@@ -109,7 +109,8 @@ while IFS= read -r version_dir; do
     continue
   fi
   if (( MIN_FREE_GIB > 0 )); then
-    available_bytes="$(df -Pk "$DATA_DIR" | tail -n 1 | awk '{print $4 * 1024}')"
+    available_kib="$(df -Pk "$DATA_DIR" | tail -n 1 | awk '{print $4}')"
+    available_bytes=$((available_kib * 1024))
     (( available_bytes + planned_reclaim_bytes >= target_bytes )) && { echo "STOP: free-space target reached; leaving remaining versions untouched."; break; }
   fi
   resolved="$(realpath -m "$version_dir")"
@@ -131,7 +132,8 @@ done < <(find "$VERSION_ROOT" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n'
 
 echo "Summary: $removed candidate(s) listed; $skipped protected/incomplete version(s)."
 if (( MIN_FREE_GIB > 0 )); then
-  final_available_bytes="$(df -Pk "$DATA_DIR" | tail -n 1 | awk '{print $4 * 1024}')"
+  final_available_kib="$(df -Pk "$DATA_DIR" | tail -n 1 | awk '{print $4}')"
+  final_available_bytes=$((final_available_kib * 1024))
   if [[ "$APPLY" == true ]]; then echo "Free space after cleanup: $((final_available_bytes/1073741824)) GiB"; else echo "Estimated free space after listed cleanup: $(((final_available_bytes+planned_reclaim_bytes)/1073741824)) GiB"; fi
 fi
 if [[ "$APPLY" != true ]]; then
