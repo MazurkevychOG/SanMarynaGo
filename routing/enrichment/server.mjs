@@ -20,7 +20,10 @@ const cellKey = (lon, lat) => Math.floor(lon / CELL_SIZE) + ':' + Math.floor(lat
 function tagsOf(feature) {
   const p = feature.properties || {};
   const tags = p.tags && typeof p.tags === 'object' ? p.tags : p;
-  return Object.fromEntries(['surface', 'smoothness', 'incline'].map(k => [k, String(tags[k] || '').trim().toLowerCase()]));
+  return {
+    osmId: String(p['@id'] ?? p.id ?? tags['@id'] ?? '').trim(),
+    ...Object.fromEntries(['surface', 'smoothness', 'incline'].map(k => [k, String(tags[k] || '').trim().toLowerCase()]))
+  };
 }
 function addSegment(index, a, b, tags) {
   if (!Array.isArray(a) || !Array.isArray(b) || a.length < 2 || b.length < 2) return;
@@ -87,7 +90,7 @@ function nearestSegment(index, lon, lat, radius) {
       }
     }
   }
-  return bestDistance <= radius ? best : null;
+  return bestDistance <= radius ? { segment: best, distanceMeters: bestDistance } : null;
 }
 const haversine = (a, b) => {
   const p1 = a[1] * Math.PI / 180, p2 = b[1] * Math.PI / 180;
@@ -106,11 +109,12 @@ export function enrichRoute(index, coordinates, corridorMeters = 60, maxWarnings
   const warnings = []; let along = 0; const active = new Map();
   for (let i = 0; i < points.length; i++) {
     if (i) along += haversine(points[i - 1], points[i]);
-    const s = nearestSegment(index, points[i][0], points[i][1], corridorMeters), current = new Map();
-    if (s) for (const type of ['surface', 'smoothness', 'incline']) if (s.tags[type]) current.set(type + ':' + s.tags[type], { type, value: s.tags[type], fromMeters: along, toMeters: along, lastIndex: i });
+    const match = nearestSegment(index, points[i][0], points[i][1], corridorMeters), current = new Map();
+    const s = match?.segment;
+    if (s?.tags.osmId) for (const type of ['surface', 'smoothness', 'incline']) if (s.tags[type]) current.set(type + ':' + s.tags[type] + ':' + s.tags.osmId, { type, value: s.tags[type], sourceId: s.tags.osmId, matchDistanceMeters: Math.round(match.distanceMeters), fromMeters: along, toMeters: along, lastIndex: i });
     for (const [key, item] of current) {
       const previous = active.get(key);
-      if (previous && i - previous.lastIndex <= 1) { previous.toMeters = along; previous.lastIndex = i; }
+      if (previous && i - previous.lastIndex <= 1) { previous.toMeters = along; previous.lastIndex = i; previous.matchDistanceMeters = Math.min(previous.matchDistanceMeters, item.matchDistanceMeters); }
       else { if (previous) warnings.push(previous); active.set(key, item); }
     }
     for (const [key, previous] of active) if (!current.has(key) && along - previous.toMeters > Math.max(100, corridorMeters * 2)) { warnings.push(previous); active.delete(key); }
@@ -121,7 +125,7 @@ export function enrichRoute(index, coordinates, corridorMeters = 60, maxWarnings
     const key = item.type + ':' + item.value + ':' + Math.round(item.fromMeters / 100);
     if (seen.has(key)) continue;
     seen.add(key);
-    unique.push({ type: item.type, value: item.value, fromMeters: Math.round(item.fromMeters), toMeters: Math.round(item.toMeters) });
+    unique.push({ type: item.type, value: item.value, sourceId: item.sourceId, matchDistanceMeters: item.matchDistanceMeters, fromMeters: Math.round(item.fromMeters), toMeters: Math.round(item.toMeters) });
   }
   return unique.slice(0, Math.max(1, Math.min(12, Number(maxWarnings) || 12)));
 }
