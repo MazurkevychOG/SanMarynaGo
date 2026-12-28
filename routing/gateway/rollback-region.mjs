@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-import { readFile } from 'node:fs/promises';
+import { readFile, lstat } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { promoteRegion } from './promote-region.mjs';
+import { validateRegistry } from './validate-registry.mjs';
 
 /**
  * Restore one region from a previous registry snapshot.
@@ -9,8 +10,11 @@ import { promoteRegion } from './promote-region.mjs';
  */
 export async function rollbackRegion({ registryPath, backupPath, regionId, routeCoordinates, fetchImpl = fetch }) {
   if (!regionId || typeof regionId !== 'string') throw new Error('A region id is required.');
+  const backupStat = await lstat(backupPath);
+  if (!backupStat.isFile() || backupStat.isSymbolicLink()) throw new Error('Rollback backup must be a regular file, not a symbolic link.');
   const backup = JSON.parse(await readFile(backupPath, 'utf8'));
-  if (!Array.isArray(backup.regions)) throw new Error('Rollback backup is not a valid routing registry snapshot.');
+  const validation = validateRegistry(backup, { strict: true });
+  if (validation.errors.length) throw new Error('Rollback backup failed strict registry validation: ' + validation.errors.join(' '));
   const candidate = backup.regions.find(region => region.id === regionId);
   if (!candidate) throw new Error('Rollback backup does not contain region: ' + regionId);
   return promoteRegion({ registryPath, candidate, routeCoordinates, mode: 'replace', fetchImpl });
