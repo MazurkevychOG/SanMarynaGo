@@ -86,7 +86,7 @@ export async function probeRoutingBackend(backend, fetchImpl = fetch, timeoutMs 
     return { id: backend.id, status: 'skipped', reason: 'healthCheckCoordinate is not configured' };
   }
   const [lon, lat] = backend.healthCheckCoordinate;
-  const url = new URL('nearest/v1/driving/' + lon + ',' + lat + '?number=1', backend.baseUrl.replace(/\\/$/, '') + '/');
+  const url = new URL('nearest/v1/driving/' + lon + ',' + lat + '?number=1', (backend.baseUrl.endsWith('/') ? backend.baseUrl : backend.baseUrl + '/'));
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
