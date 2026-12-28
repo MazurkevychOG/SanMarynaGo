@@ -15,8 +15,8 @@ if [[ -L "$MANIFEST" || ! -f "$MANIFEST" ]]; then
   echo "Graph manifest must be a regular, non-symlink file: $MANIFEST" >&2
   exit 2
 fi
-jq -e '.coverageStatus == "validated" and (.graphVersion | type == "string" and length > 0)' "$MANIFEST" >/dev/null || {
-  echo "Graph manifest is not valid or not route-validated: $MANIFEST" >&2
+jq -e '.coverageStatus == "validated" and (.graphVersion | type == "string" and length > 0) and .coverageTest.status == "passed" and (.coverageTest.testCount | type == "number" and . >= 3)' "$MANIFEST" >/dev/null || {
+  echo "Graph manifest is not valid or lacks a passing 3+ route coverage suite: $MANIFEST" >&2
   exit 2
 }
 echo "Validated graph manifest found: $MANIFEST"
