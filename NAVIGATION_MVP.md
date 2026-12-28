@@ -11,7 +11,7 @@ The first navigation prototype is a standalone page. It does not modify `index.h
 - Current-position request and continuous foreground GPS updates.
 - Place/address search constrained to Albania using Nominatim.
 - Destination selection from search or map click.
-- Driving route preview with distance and estimated duration using an isolated routing-provider adapter (currently configured for the public OSRM demo endpoint).
+- Driving route preview with alternative routes, fastest-route default selection, distance/ETA comparisons and manual route selection using an isolated routing-provider adapter (currently configured for the public OSRM demo endpoint).
 - Normalized route response shape so a future OSRM/Valhalla/self-hosted provider can be substituted without changing navigation UI or guidance logic.
 - Responsive dark/light UI for desktop and mobile browsers, with safe-area-aware controls and a compact bottom guidance panel on phones during active navigation.
 
@@ -30,7 +30,7 @@ The first navigation prototype is a standalone page. It does not modify `index.h
 6. Add native iOS/Android wrappers or native apps for dependable background GPS and locked-screen behavior.
 
 ## Routing adapter
-`navigation.html` calls `requestDrivingRoute(from, to)`, which returns `{ geometry, distance, duration, steps }`. The active adapter is selected by `ROUTING_CONFIG`. Keep provider-specific response parsing inside the adapter; do not couple UI or guidance code to a provider's raw response. The current OSRM demo endpoint is for testing only and has no production SLA.
+`navigation.html` calls `requestDrivingRoute(from, to)`, which returns `{ routes, provider }`; each normalized route contains `{ geometry, distance, duration, steps }`. The OSRM adapter requests alternatives, validates each candidate independently and discards incomplete candidates. The fastest valid candidate is selected initially; users can choose another route before starting navigation. The selected route is highlighted on the map, while other candidates remain visible for comparison. During an active reroute, the fastest returned candidate is selected automatically so navigation can continue without an interruption. The active adapter is selected by `ROUTING_CONFIG`. Keep provider-specific response parsing inside the adapter; do not couple UI or guidance code to a provider's raw response. The current OSRM demo endpoint is for testing only and has no production SLA.
 
 ## Route progress and maneuver validation
 
@@ -59,3 +59,8 @@ Before paying for a VPS, compare free and low-cost hosting options against the a
 
 ## Preview
 Open `navigation.html` from this branch in a static preview environment. GitHub Pages production settings remain unchanged, so this branch is not automatically published at the existing production URL.
+
+
+## Alternative driving routes
+
+The route request asks OSRM for alternatives. Each returned candidate is independently checked for usable GeoJSON geometry, positive distance/duration and turn instructions. Invalid candidates are ignored; if none remain, route building fails safely. The fastest candidate is selected by default. Before navigation starts, the route chooser displays each option's distance and rounded ETA, marks the fastest option, and shows the time difference against it. The selected line is highlighted while other route geometries remain visible. Selecting an alternative rebuilds the active route's progress measurements and maneuver sequence. During automatic off-route recalculation, the fastest candidate is chosen automatically to avoid interrupting guidance with a manual prompt. OSRM may return only one route for some origin/destination pairs; the chooser is hidden in that case.
