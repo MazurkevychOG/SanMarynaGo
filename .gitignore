@@ -10,3 +10,4 @@ routing/gateway/config/regions.json.next-*
 
 # Generated OSM road enrichment extracts
 routing/enrichment/data/
+routing/enrichment/.env
