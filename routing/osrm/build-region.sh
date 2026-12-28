@@ -22,6 +22,11 @@ if [[ ! "$OSM_DATASET_NAME" =~ ^[a-zA-Z0-9_-]+$ ]]; then echo "Invalid OSM_DATAS
 if [[ -n "${OSRM_TEST_COORDINATES:-}" ]]; then
   node "$ROOT/validate-route-coordinates.mjs" "$OSRM_TEST_COORDINATES"
 fi
+if [[ -n "${OSRM_COVERAGE_TESTS_FILE:-}" ]]; then
+  [[ -n "${OSRM_TEST_COORDINATES:-}" ]] || { echo "Coverage suite requires OSRM_TEST_COORDINATES for the baseline smoke test." >&2; exit 2; }
+  [[ -f "$OSRM_COVERAGE_TESTS_FILE" && ! -L "$OSRM_COVERAGE_TESTS_FILE" ]] || { echo "Coverage suite file must exist and must not be a symlink." >&2; exit 2; }
+  node "$ROOT/validate-coverage-suite.mjs" --validate-only "$OSRM_COVERAGE_TESTS_FILE" >/dev/null
+fi
 
 # Queue all graph builds host-wide, then take the dataset lock used by
 # retention/deployment. The queue slot is held until this entire build exits.
@@ -71,7 +76,7 @@ echo "[BUILD RESERVATION] $OSRM_BUILD_THREADS thread(s), $OSRM_BUILD_CPUS CPU(s)
 mkdir -p "$VERSION_ROOT"
 if [[ -e "$BUILD_DIR" ]]; then echo "Version already exists: $BUILD_DIR (refusing to overwrite)." >&2; exit 2; fi
 mkdir -p "$BUILD_DIR"
-printf 'null\\n' > "$BUILD_DIR/coverage-test.json"
+printf 'null\n' > "$BUILD_DIR/coverage-test.json"
 cleanup() { if [[ "${BUILD_OK:-false}" != true ]]; then echo "Build failed; incomplete staging directory retained for diagnosis: $BUILD_DIR" >&2; fi; }
 trap cleanup EXIT
 
@@ -163,15 +168,17 @@ jq -n \
   --arg graphBuiltAt "$GRAPH_BUILT_AT" --arg pbfSha256 "$PBF_SHA256" \
   --arg osrmImage "$OSRM_IMAGE" --arg coverageStatus "$COVERAGE_STATUS" \
   --arg smokeTestStatus "$SMOKE_STATUS" \
-  --argjson buildResources "{\\"threads\\":$OSRM_BUILD_THREADS,\\"cpus\\":$OSRM_BUILD_CPUS,\\"memoryBytes\\":$OSRM_BUILD_MEMORY_BYTES}" \
+  --argjson buildThreads "$OSRM_BUILD_THREADS" \
+  --argjson buildCpus "$OSRM_BUILD_CPUS" \
+  --argjson buildMemory "$OSRM_BUILD_MEMORY_BYTES" \
   --slurpfile coverageTest "$BUILD_DIR/coverage-test.json" \
   '{
     dataset:$dataset, dataSource:"geofabrik", dataRegionPath:$dataRegionPath,
     osmDataTimestamp:$osmDataTimestamp, graphVersion:$graphVersion,
     graphBuiltAt:$graphBuiltAt, pbfSha256:$pbfSha256, osrmImage:$osrmImage,
-    buildResources:$buildResources, coverageStatus:$coverageStatus,
-    smokeTestStatus:$smokeTestStatus,
-    coverageTest:(if ($coverageTest|length)>0 then $coverageTest[0] else null end)
+    buildResources:{threads:$buildThreads,cpus:$buildCpus,memoryBytes:$buildMemory},
+    coverageStatus:$coverageStatus, smokeTestStatus:$smokeTestStatus,
+    coverageTest:(if ($coverageTest|length)>0 and $coverageTest[0] != null then $coverageTest[0] else null end)
   }' > "$BUILD_DIR/manifest.json"
 rm -f "$BUILD_DIR/coverage-test.json"
 BUILD_OK=true
