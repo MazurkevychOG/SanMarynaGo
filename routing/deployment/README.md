@@ -101,6 +101,28 @@ location /road-enrichment/ {
 
 The trailing slash strips the public prefix. Thus public route requests use `/routing/route/v1/driving/...`, and enrichment requests use `/road-enrichment/v1/enrich`. Test both endpoints over HTTPS from outside the server before configuring the web client.
 
+
+### Caddy option (automatic HTTPS)
+
+For a simpler first-host setup, the repository includes `Caddyfile.example`. Install Caddy using its official package instructions, copy the example to `/etc/caddy/Caddyfile`, replace `routing.example.net` with a domain you control, and ensure its DNS A/AAAA records point to this host. Allow inbound TCP 80 and 443 in the host and provider firewall. Caddy will obtain and renew the certificate automatically.
+
+The example proxies `/routing/*` to the Gateway and `/road-enrichment/*` to road enrichment, stripping each prefix. It also imports per-region OSRM snippets from `/etc/caddy/sanmarynago/osrm/`. After copying and editing the Caddyfile, validate and reload it:
+
+~~~bash
+sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+sudo systemctl reload caddy
+~~~
+
+After a regional OSRM candidate is running on loopback (for example port 5101), add its HTTPS path:
+
+~~~bash
+sudo bash routing/deployment/configure-caddy-osrm-region.sh albania 5101
+~~~
+
+This creates `/osrm/albania/* -> 127.0.0.1:5101/*`, validates the complete Caddyfile and reloads Caddy. Existing snippets are not overwritten unless `--replace` is supplied. The script does not alter the Gateway registry. Set the candidate `baseUrl` to `https://YOUR_DOMAIN/osrm/albania`, verify public HTTPS nearest and route requests, and only then promote the candidate. The same pattern works for other region IDs and ports.
+
+Caddy automatic TLS requires a real domain you control; a GitHub Pages hostname is not a substitute. Do not open OSRM or Gateway loopback ports publicly.
+
 ## Add the first regional OSRM graph
 
 Follow `../osrm/README.md` to build an immutable graph and start a parallel candidate. Configure a reverse-proxy path for the candidate's own loopback port, then verify its public HTTPS nearest and route endpoints. Only after external checks pass should the candidate be promoted into `../gateway/config/regions.json` using the Gateway promotion tool.
