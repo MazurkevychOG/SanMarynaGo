@@ -122,7 +122,7 @@ export function enrichRoute(index, coordinates, corridorMeters = 60, maxWarnings
   warnings.push(...active.values());
   const seen = new Set(), unique = [];
   for (const item of warnings) {
-    const key = item.type + ':' + item.value + ':' + Math.round(item.fromMeters / 100);
+    const key = item.type + ':' + item.value + ':' + item.sourceId + ':' + Math.round(item.fromMeters / 100);
     if (seen.has(key)) continue;
     seen.add(key);
     unique.push({ type: item.type, value: item.value, sourceId: item.sourceId, matchDistanceMeters: item.matchDistanceMeters, fromMeters: Math.round(item.fromMeters), toMeters: Math.round(item.toMeters) });
@@ -140,7 +140,7 @@ export function createServer(roadIndex, options = {}) {
     res.setHeader('Access-Control-Allow-Methods', 'POST, GET, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept');
     if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
-    if (req.method === 'GET' && req.url === '/health') return send(res, 200, { status: 'ok', indexedSegments: roadIndex.segmentCount });
+    if (req.method === 'GET' && req.url === '/health') return send(res, 200, { status: 'ok', indexedSegments: roadIndex.segmentCount, ...(options.metadata || {}) });
     if (req.method !== 'POST' || req.url !== '/v1/enrich') return send(res, 404, { error: 'Not found' });
     let body = '', bytes = 0;
     try {
@@ -157,6 +157,14 @@ export function createServer(roadIndex, options = {}) {
 async function main() {
   if (!fs.existsSync(DATA_FILE)) throw Error('Road data file not found: ' + DATA_FILE);
   const roadIndex = await loadRoadIndex(DATA_FILE);
-  createServer(roadIndex).listen(PORT, '0.0.0.0', () => console.log('Road enrichment listening on :' + PORT + ' with ' + roadIndex.segmentCount + ' tagged segments'));
+  const manifestPath = DATA_FILE.replace(/[^/]+$/, 'manifest.json');
+  let metadata = {};
+  try {
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    metadata = { dataset: manifest.dataset, dataBuiltAt: manifest.builtAt, sourceLastModified: manifest.sourceLastModified, sourceSha256: manifest.sourceSha256 };
+  } catch (error) {
+    console.warn('Road data manifest unavailable:', error.message);
+  }
+  createServer(roadIndex, { metadata }).listen(PORT, '0.0.0.0', () => console.log('Road enrichment listening on :' + PORT + ' with ' + roadIndex.segmentCount + ' indexed segments'));
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch(e => { console.error(e); process.exit(1); });
