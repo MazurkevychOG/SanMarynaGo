@@ -21,6 +21,12 @@ test('does not warn when no tagged road is within corridor', () => {
   const index = buildRoadIndex([feature({ surface: 'gravel' })]);
   assert.deepEqual(enrichRoute(index.index, [[19.002, 40.01], [19.004, 40.01]]), []);
 });
+test('does not borrow tags from a farther parallel road when nearest road is untagged', () => {
+  const tagged = feature({ surface: 'gravel' }, [[19, 40], [19.01, 40]]);
+  const nearest = feature({ highway: 'residential' }, [[19, 40.0002], [19.01, 40.0002]]);
+  const index = buildRoadIndex([tagged, nearest]);
+  assert.deepEqual(enrichRoute(index.index, [[19.002, 40.0002], [19.004, 40.0002]]), []);
+});
 test('returns incline and smoothness tags', () => {
   const index = buildRoadIndex([feature({ incline: '9%', smoothness: 'bad' })]);
   const warnings = enrichRoute(index.index, [[19.002, 40], [19.004, 40]]);
