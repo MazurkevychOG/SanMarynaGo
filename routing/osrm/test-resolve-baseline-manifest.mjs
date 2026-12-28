@@ -9,7 +9,7 @@ const script=new URL('./resolve-baseline-manifest.mjs',import.meta.url).pathname
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'osrm-baseline-'));
 const registry=path.join(root,'registry.json'), data=path.join(root,'data');
 const manifestPath=path.join(data,'versions','dataset-a','v1','manifest.json');
-const manifest={dataset:'dataset-a',dataRegionPath:'europe/dataset-a',graphVersion:'graph-v1',coverageStatus:'validated',coverageTest:{status:'passed',testCount:3}};
+const manifest={dataset:'dataset-a',dataRegionPath:'europe/dataset-a',graphVersion:'graph-v1',coverageStatus:'validated',coverageTest:{status:'passed',testCount:3,requiredTypes:['urban','rural','inter-settlement'],results:[{type:'urban'},{type:'rural'},{type:'inter-settlement'}]}};
 const entry={id:'region-a',enabled:true,dataRegionPath:'europe/dataset-a',graphVersion:'graph-v1',coverageStatus:'validated'};
 const run=()=>spawnSync(process.execPath,[script,registry,data,'region-a','dataset-a','europe/dataset-a'],{encoding:'utf8'});
 test.before(()=>{fs.mkdirSync(path.dirname(manifestPath),{recursive:true});fs.writeFileSync(manifestPath,JSON.stringify(manifest));fs.writeFileSync(registry,JSON.stringify({regions:[entry],crossRegion:null}));});
