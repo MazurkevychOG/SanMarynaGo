@@ -106,3 +106,28 @@ The navigation UI now displays a caution line for OSRM maneuver modifiers explic
 Do not query public Overpass from every GPS update. If road-condition warnings are added, request enrichment only after a route is accepted (and again after rerouting), using a simplified route geometry and a bounded corridor. The enrichment adapter must be optional, time out quickly, cache by route/corridor and data version, and never block route display or turn guidance. A server-side proxy is preferred so query rate, caching, response size and provider fallback can be controlled; the browser must not depend directly on a public Overpass instance for continuous navigation.
 
 The response contract should return route-correlated segments with source OSM element IDs, normalized tags, confidence/coverage metadata and retrieval timestamp. Only explicit, validated tags may produce a warning: for example, `surface`/`smoothness` for rough or poor surfaces and `incline` for a steep grade when its value can be parsed safely. Missing tags mean unknown, not safe. Do not infer a mountain road from terrain appearance or classify a curve as dangerous from sparse route geometry alone. Any warning must identify its basis and be dismissible/non-blocking. Before enabling it for Albania, measure tag coverage on representative urban, coastal, rural and mountain routes, verify matching accuracy against the routed geometry, and set conservative thresholds. Public Overpass availability and usage policy must be reviewed; no paid service or always-on server is introduced without approval.
+
+
+## Optional route road-enrichment adapter
+
+The browser now supports an optional enrichment endpoint configured before the navigation script loads with `window.SANMARYNA_ROAD_ENRICHMENT_URL`. It is deliberately unset by default, so the MVP makes no extra external requests and existing routing/guidance works unchanged. When configured, the client sends one POST after a route is selected (including after a reroute), not on GPS ticks. The request contains a simplified route geometry (maximum 180 coordinates), a 60 m corridor request and a 12-warning cap. Requests time out after 4.5 seconds, are cancelled when a newer route is selected, and use a small in-memory route cache. Enrichment failure never blocks route display or navigation.
+
+### Endpoint contract
+
+Request JSON:
+```json
+{ "coordinates": [[19.8, 41.3], [19.81, 41.31]], "corridorMeters": 60, "maxWarnings": 12 }
+```
+
+Response JSON:
+```json
+{
+  "warnings": [
+    { "type": "surface", "value": "gravel", "fromMeters": 100, "toMeters": 450 },
+    { "type": "smoothness", "value": "very_bad" },
+    { "type": "incline", "value": "9%", "fromMeters": 1200, "toMeters": 1600 }
+  ]
+}
+```
+
+The client currently recognizes only a conservative allowlist: explicitly rough/unpaved OSM `surface` values, poor `smoothness` values, and numeric incline percentages with absolute grade of at least 8%. It ignores unknown tags, unknown values, malformed payloads and all unrecognized hazard labels. Warning text is created with DOM text nodes, not HTML. The endpoint must itself perform route-to-road matching, return only verified tags from identifiable OSM road elements, and avoid extrapolating across missing tags. Missing data means unknown, never safe. The endpoint is not yet deployed, and no steep-grade or surface warnings will appear until a validated service is configured. Public Overpass is not called directly by the browser.
