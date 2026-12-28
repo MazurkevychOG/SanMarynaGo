@@ -19,6 +19,11 @@ test('matches nearby rough road and returns route-relative distance', () => {
   assert.ok(warnings[0].matchDistanceMeters >= 0);
   assert.ok(warnings[0].toMeters >= warnings[0].fromMeters);
 });
+test('normalizes numeric OSM IDs with their element type', () => {
+  const index = buildRoadIndex([feature({ '@id': 123456, '@type': 'way', surface: 'gravel' })]);
+  const warnings = enrichRoute(index.index, [[19.002, 40.0001], [19.004, 40.0001]]);
+  assert.equal(warnings[0].sourceId, 'way/123456');
+});
 test('does not warn when no tagged road is within corridor', () => {
   const index = buildRoadIndex([feature({ surface: 'gravel' })]);
   assert.deepEqual(enrichRoute(index.index, [[19.002, 40.01], [19.004, 40.01]]), []);
