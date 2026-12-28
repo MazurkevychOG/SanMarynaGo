@@ -32,12 +32,12 @@ For a new Ubuntu 22.04 or 24.04 server, the repository includes a one-time boots
 Run from a fresh server as root (or with sudo):
 
 ~~~bash
-sudo bash install-ubuntu-host.sh https://your-site.example feature/navigation-mvp
+sudo bash install-ubuntu-host.sh https://your-site.example feature/navigation-mvp routing.example.net
 ~~~
 
 Use the exact HTTPS origin of the site that will call the APIs. If omitted, the script asks interactively. The default repository location is `/opt/sanmarynago`; override it with `SANMARYNAGO_REPO_DIR` if required. The script deliberately refuses to overwrite an existing repository directory. It supports Ubuntu 22.04 and 24.04 only.
 
-The script does not install a public reverse proxy, issue a TLS certificate, change cloud firewall/security-list rules, open public ports, or deploy an OSRM graph. Those steps require a domain and provider-specific access. Keep SSH available and expose only HTTPS publicly once the proxy is configured. The Gateway will report no route coverage until a regional OSRM candidate has passed route tests and been promoted.
+The script installs Caddy from its official stable apt repository but leaves its service stopped. If the optional third argument `routing.example.net` is supplied, it writes and validates a Caddy site configuration for that hostname; it still does not start Caddy because DNS and firewall readiness must be checked first. Without the third argument, it leaves a Caddyfile template under `/etc/caddy/sanmarynago/`. After confirming the domain points to this server and inbound TCP 80/443 are allowed, start Caddy with `sudo systemctl enable --now caddy`. Caddy then obtains and renews the TLS certificate automatically. The script does not change cloud firewall/security-list rules, open public ports, or deploy an OSRM graph. Keep SSH available. The Gateway will report no route coverage until a regional OSRM candidate has passed route tests and been promoted.
 
 Private settings are stored in `/etc/sanmaryna/routing.env` and `/etc/sanmaryna/road-enrichment.env` with root-only permissions. The weekly timer uses the latter. To inspect it:
 
@@ -104,13 +104,15 @@ The trailing slash strips the public prefix. Thus public route requests use `/ro
 
 ### Caddy option (automatic HTTPS)
 
-For a simpler first-host setup, the repository includes `Caddyfile.example`. Install Caddy using its official package instructions, copy the example to `/etc/caddy/Caddyfile`, replace `routing.example.net` with a domain you control, and ensure its DNS A/AAAA records point to this host. Allow inbound TCP 80 and 443 in the host and provider firewall. Caddy will obtain and renew the certificate automatically.
+For a simpler first-host setup, the bootstrap script installs Caddy. If you did not provide a routing domain during bootstrap, copy `/etc/caddy/sanmarynago/Caddyfile.example` to `/etc/caddy/Caddyfile`, replace `routing.example.net` with a domain you control, and create the regional snippets directory plus its initial placeholder. Ensure DNS A/AAAA records point to this host and allow inbound TCP 80 and 443 in the host and provider firewall. Then validate and start Caddy; it will obtain and renew the certificate automatically.
 
 The example proxies `/routing/*` to the Gateway and `/road-enrichment/*` to road enrichment, stripping each prefix. It also imports per-region OSRM snippets from `/etc/caddy/sanmarynago/osrm/`. After copying and editing the Caddyfile, validate and reload it:
 
 ~~~bash
+sudo install -d -m 0755 /etc/caddy/sanmarynago/osrm
+printf '# No regional OSRM routes configured yet.\\n' | sudo tee /etc/caddy/sanmarynago/osrm/00-placeholder.caddy >/dev/null
 sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-sudo systemctl reload caddy
+sudo systemctl enable --now caddy
 ~~~
 
 After a regional OSRM candidate is running on loopback (for example port 5101), add its HTTPS path:
