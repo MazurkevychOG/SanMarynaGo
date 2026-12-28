@@ -133,22 +133,40 @@ button,select{background:var(--button);color:var(--text);border:1px solid var(--
  function showStep(){if(!navSteps.length)return;const s=navSteps[Math.min(stepIndex,navSteps.length-1)];$('maneuver').textContent=instruction(s);$('maneuverdetail').textContent=(s.distance>=1000?(s.distance/1000).toFixed(1)+' km':Math.round(s.distance)+' m')+' · '+(s.name||'');if(lastSpokenStep!==stepIndex){speak(instruction(s));lastSpokenStep=stepIndex;}}
  function updateGuidance(){if(!navigating||!activeRoute||!current)return;const coords=activeRoute.geometry.coordinates;let nearest=Infinity;for(const p of coords)nearest=Math.min(nearest,haversine(current,p));if(nearest>85&&Date.now()-lastReroute>20000){lastReroute=Date.now();info.textContent='Off route · recalculating…';buildRoute(true).catch(e=>info.textContent=e.message||'Rerouting failed');return;}let target=navSteps[Math.min(stepIndex,navSteps.length-1)],targetLoc=target&&target.maneuver.location,bestDist=targetLoc?haversine(current,targetLoc):Infinity;if(bestDist<35&&stepIndex<navSteps.length-1){stepIndex++;showStep();target=navSteps[stepIndex];targetLoc=target&&target.maneuver.location;bestDist=targetLoc?haversine(current,targetLoc):Infinity;}const remaining=Math.max(0,activeRoute.distance-haversine(current,destination)),progress=Math.min(100,Math.max(0,(1-remaining/Math.max(1,activeRoute.distance))*100));$('progress-fill').style.width=progress.toFixed(1)+'%';const step=navSteps[Math.min(stepIndex,navSteps.length-1)];$('maneuverdetail').textContent=(bestDist>=1000?(bestDist/1000).toFixed(1)+' km':Math.round(bestDist)+' m')+' · '+(step.name||'');$('navmetrics').textContent='Remaining '+(remaining/1000).toFixed(1)+' km · ETA '+Math.max(1,Math.round(activeRoute.duration*remaining/Math.max(1,activeRoute.distance)/60))+' min · '+Math.round(currentSpeed)+' km/h';if(haversine(current,destination)<25){$('maneuver').textContent='You have arrived';$('maneuverdetail').textContent='Destination reached';$('progress-fill').style.width='100%';speak('You have arrived at your destination');navigating=false;$('stopnav').style.display='none';$('startnav').style.display='block';$('startnav').textContent='Start navigation';document.body.classList.remove('nav-active');}}
  // Routing provider adapter: UI and guidance consume one normalized route shape.
- const ROUTING_CONFIG={provider:'osrm',osrmBaseUrl:(window.SANMARYNA_ROUTING_BASE_URL||'https://router.project-osrm.org').replace(/\\/$/,'')};
- async function requestDrivingRoute(from,to){
-  if(ROUTING_CONFIG.provider==='osrm'){
-   const base=ROUTING_CONFIG.osrmBaseUrl.replace(/\\/$/,'');
-   const url=base+'/route/v1/driving/'+from.join(',')+';'+to.join(',')+'?overview=full&geometries=geojson&steps=true';
-   const response=await fetch(url,{headers:{'Accept':'application/json'}});
-   if(!response.ok)throw Error('Routing service unavailable');
-   const payload=await response.json();
-   if(payload.code!=='Ok'||!Array.isArray(payload.routes)||!payload.routes.length)throw Error('No route found');
-   const route=payload.routes[0];
-   if(!route.geometry||!Array.isArray(route.geometry.coordinates)||!Number.isFinite(route.distance)||!Number.isFinite(route.duration))throw Error('Routing service returned an invalid route');
-   return {geometry:route.geometry,distance:route.distance,duration:route.duration,steps:(route.legs||[]).flatMap(leg=>leg.steps||[]).filter(step=>step.maneuver)};
-  }
-  throw Error('The selected routing provider is not configured.');
+ const ROUTING_CONFIG={provider:'osrm',osrmBaseUrl:(window.SANMARYNA_ROUTING_BASE_URL||'https://router.project-osrm.org').replace(/\/$/,'')};
+ const PUBLIC_OSRM_FALLBACK='https://router.project-osrm.org';
+ async function fetchOsrmRoute(base,from,to){
+  const url=base.replace(/\/$/,'')+'/route/v1/driving/'+from.join(',')+';'+to.join(',')+'?overview=full&geometries=geojson&steps=true';
+  const response=await fetch(url,{headers:{'Accept':'application/json'}});
+  if(!response.ok)throw Error('Routing service returned HTTP '+response.status);
+  const payload=await response.json();
+  if(payload.code!=='Ok'||!Array.isArray(payload.routes)||!payload.routes.length)throw Error(payload.message||'No route found');
+  const route=payload.routes[0];
+  if(!route.geometry||!Array.isArray(route.geometry.coordinates)||!Number.isFinite(route.distance)||!Number.isFinite(route.duration))throw Error('Routing service returned an invalid route');
+  const steps=(route.legs||[]).flatMap(leg=>leg.steps||[]).filter(step=>step.maneuver);
+  if(!steps.length)throw Error('Routing service returned no navigation instructions');
+  return {geometry:route.geometry,distance:route.distance,duration:route.duration,steps:steps};
  }
- async function buildRoute(isReroute=false){if(!destination||!current)throw Error('First allow GPS using the location button.');if($('mode').value!=='driving')throw Error('Walking routes will be enabled when a walking router is connected.');if(!isReroute){info.textContent='Building route…';$('route').disabled=true;}const route=await requestDrivingRoute(current,destination);activeRoute={geometry:route.geometry,distance:route.distance,duration:route.duration};navSteps=route.steps;stepIndex=0;lastSpokenStep=-1;map.getSource(routeSource).setData({type:'Feature',properties:{},geometry:route.geometry});info.textContent=(route.distance/1000).toFixed(1)+' km · about '+Math.round(route.duration/60)+' min · driving';$('guidance').style.display='block';$('startnav').disabled=!navSteps.length;if(isReroute){navigating=true;$('startnav').style.display='none';$('stopnav').style.display='block';}else{$('startnav').style.display='block';$('startnav').textContent='Start navigation';$('stopnav').style.display='none';}const cs=route.geometry.coordinates;const bounds=cs.reduce((b,p)=>b.extend(p),new maplibregl.LngLatBounds(cs[0],cs[0]));map.fitBounds(bounds,{padding:{top:300,bottom:100,left:35,right:35},maxZoom:15});if(isReroute)showStep();}
+ async function requestDrivingRoute(from,to){
+  if(ROUTING_CONFIG.provider!=='osrm')throw Error('The selected routing provider is not configured.');
+  try{
+   const route=await fetchOsrmRoute(ROUTING_CONFIG.osrmBaseUrl,from,to);
+   route.provider='primary';
+   return route;
+  }catch(primaryError){
+   const allowFallback=window.SANMARYNA_ALLOW_PUBLIC_ROUTING_FALLBACK===true;
+   const primaryIsDemo=ROUTING_CONFIG.osrmBaseUrl===PUBLIC_OSRM_FALLBACK;
+   if(!allowFallback||primaryIsDemo)throw Error(primaryError.message||'Routing service unavailable');
+   try{
+    const route=await fetchOsrmRoute(PUBLIC_OSRM_FALLBACK,from,to);
+    route.provider='public-demo-fallback';
+    return route;
+   }catch(fallbackError){
+    throw Error('Own routing server and public test fallback are unavailable. '+(fallbackError.message||''));
+   }
+  }
+ }
+ async function buildRoute(isReroute=false){if(!destination||!current)throw Error('First allow GPS using the location button.');if($('mode').value!=='driving')throw Error('Walking routes will be enabled when a walking router is connected.');if(!isReroute){info.textContent='Building route…';$('route').disabled=true;}const route=await requestDrivingRoute(current,destination);activeRoute={geometry:route.geometry,distance:route.distance,duration:route.duration};navSteps=route.steps;stepIndex=0;lastSpokenStep=-1;map.getSource(routeSource).setData({type:'Feature',properties:{},geometry:route.geometry});info.textContent=(route.distance/1000).toFixed(1)+' km · about '+Math.round(route.duration/60)+' min · driving'+(route.provider==='public-demo-fallback'?' · WARNING: using public test fallback':'');$('guidance').style.display='block';$('startnav').disabled=!navSteps.length;if(isReroute){navigating=true;$('startnav').style.display='none';$('stopnav').style.display='block';}else{$('startnav').style.display='block';$('startnav').textContent='Start navigation';$('stopnav').style.display='none';}const cs=route.geometry.coordinates;const bounds=cs.reduce((b,p)=>b.extend(p),new maplibregl.LngLatBounds(cs[0],cs[0]));map.fitBounds(bounds,{padding:{top:300,bottom:100,left:35,right:35},maxZoom:15});if(isReroute)showStep();}
  $('route').onclick=async()=>{try{await buildRoute(false);}catch(e){info.textContent=e.message||'Could not build route';}finally{$('route').disabled=false;}};
  $('startnav').onclick=()=>{if(!activeRoute||!navSteps.length)return;navigating=true;stepIndex=0;lastSpokenStep=-1;document.body.classList.add('nav-active');$('startnav').style.display='none';$('stopnav').style.display='block';showStep();ensureGpsWatch();status.textContent='Navigation active · keep this page open';if(current)map.easeTo({center:current,zoom:16,duration:500});};
  $('stopnav').onclick=()=>{navigating=false;document.body.classList.remove('nav-active');if('speechSynthesis'in window)window.speechSynthesis.cancel();$('stopnav').style.display='none';$('startnav').style.display='block';$('startnav').textContent='Resume navigation';status.textContent='Navigation paused';};
