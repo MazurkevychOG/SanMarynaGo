@@ -6,19 +6,21 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GATEWAY_DIR="$(cd "$ROOT/../gateway" && pwd)"
 DATA_DIR="${OSRM_DATA_DIR:-$ROOT/data}"
 usage() {
-  echo "Usage: manage-region-versions.sh DATASET [--keep N] [--apply]" >&2
-  echo "Dry-run is the default; --apply is required to delete files." >&2
+  echo "Usage: manage-region-versions.sh DATASET [--keep N] [--min-free-gib N] [--apply]" >&2
+  echo "Dry-run is the default; --apply is required to delete files. --min-free-gib prunes eligible old versions only until the free-space target is met." >&2
   exit 2
 }
 [[ $# -ge 1 ]] || usage
 DATASET="$1"; shift
 [[ "$DATASET" =~ ^[A-Za-z0-9_-]+$ ]] || usage
 KEEP="${OSRM_KEEP_VERSIONS:-3}"
+MIN_FREE_GIB=0
 APPLY=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --apply) APPLY=true; shift ;;
     --keep) [[ $# -ge 2 && "$2" =~ ^[1-9][0-9]*$ ]] || usage; KEEP="$2"; shift 2 ;;
+    --min-free-gib) [[ $# -ge 2 && "$2" =~ ^[1-9][0-9]*$ ]] || usage; MIN_FREE_GIB="$2"; shift 2 ;;
     *) usage ;;
   esac
 done
@@ -79,10 +81,13 @@ done < <(docker ps -aq)
 
 echo "Dataset: $DATASET"
 echo "Retention: newest $KEEP complete versions, plus every referenced or mounted graph"
+if (( MIN_FREE_GIB > 0 )); then echo "Free-space target: ${MIN_FREE_GIB} GiB"; fi
 df -h "$DATA_DIR" | tail -n 1 | awk '{print "Disk: "$4" available of "$2" ("$5" used)"}'
 echo "Mode: $([[ "$APPLY" == true ]] && echo APPLY || echo DRY-RUN)"
 removed=0
 skipped=0
+planned_reclaim_bytes=0
+target_bytes=$((MIN_FREE_GIB * 1073741824))
 while IFS= read -r version_dir; do
   [[ -d "$version_dir" ]] || continue
   version="${version_dir##*/}"
@@ -103,22 +108,32 @@ while IFS= read -r version_dir; do
     skipped=$((skipped + 1))
     continue
   fi
+  if (( MIN_FREE_GIB > 0 )); then
+    available_bytes="$(df -Pk "$DATA_DIR" | tail -n 1 | awk '{print $4 * 1024}')"
+    (( available_bytes + planned_reclaim_bytes >= target_bytes )) && { echo "STOP: free-space target reached; leaving remaining versions untouched."; break; }
+  fi
   resolved="$(realpath -m "$version_dir")"
   [[ "$resolved" == "$VERSION_ROOT/"* && ! -L "$version_dir" ]] || {
     echo "KEEP $version (path safety check failed)"
     skipped=$((skipped + 1)); continue;
   }
+  candidate_bytes="$(du -sb -- "$resolved" | awk '{print $1}')"
   if [[ "$APPLY" == true ]]; then
     rm -rf --one-file-system -- "$resolved"
-    echo "REMOVED $version"
+    echo "REMOVED $version (${candidate_bytes} bytes)"
     removed=$((removed + 1))
   else
-    echo "WOULD REMOVE $version"
+    echo "WOULD REMOVE $version (${candidate_bytes} bytes)"
     removed=$((removed + 1))
+    planned_reclaim_bytes=$((planned_reclaim_bytes + candidate_bytes))
   fi
 done < <(find "$VERSION_ROOT" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' | sort -nr | cut -d' ' -f2-)
 
 echo "Summary: $removed candidate(s) listed; $skipped protected/incomplete version(s)."
+if (( MIN_FREE_GIB > 0 )); then
+  final_available_bytes="$(df -Pk "$DATA_DIR" | tail -n 1 | awk '{print $4 * 1024}')"
+  if [[ "$APPLY" == true ]]; then echo "Free space after cleanup: $((final_available_bytes/1073741824)) GiB"; else echo "Estimated free space after listed cleanup: $(((final_available_bytes+planned_reclaim_bytes)/1073741824)) GiB"; fi
+fi
 if [[ "$APPLY" != true ]]; then
   echo "No files were deleted. Re-run with --apply to perform the listed cleanup."
 fi
