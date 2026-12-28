@@ -74,6 +74,8 @@ git clone --depth 1 --branch "$REPO_BRANCH" "$REPO_URL" "$REPO_DIR"
 cd "$REPO_DIR"
 
 install -d -m 0755 /etc/caddy/sanmarynago/osrm
+printf "# Regional OSRM routes are added here.\\n" > /etc/caddy/sanmarynago/osrm/00-placeholder.caddy
+chmod 0644 /etc/caddy/sanmarynago/osrm/00-placeholder.caddy
 install -m 0644 "$REPO_DIR/routing/deployment/Caddyfile.example" /etc/caddy/sanmarynago/Caddyfile.example
 if [[ -n "$ROUTING_DOMAIN" ]]; then
   sed "s/routing.example.net/$ROUTING_DOMAIN/g" "$REPO_DIR/routing/deployment/Caddyfile.example" > /etc/caddy/Caddyfile
