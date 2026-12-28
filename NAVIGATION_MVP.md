@@ -43,11 +43,12 @@ The OSRM adapter rejects incomplete geometries, non-positive distance/duration a
 ## Self-hosted regional routing package
 
 A reusable regional OSRM deployment package is available under `routing/osrm/`:
-- `build-region.sh` downloads any selected Geofabrik extract using `OSM_REGION_PATH`, verifies its MD5, then runs OSRM car-profile extraction, MLD partition and customization.
-- `docker-compose.yml` selects the graph using `OSRM_DATASET_NAME` and binds the service to localhost by default.
-- `build-albania.sh` remains only as a backward-compatible shortcut for the first region; new deployments use the generic builder.
-- `routing/osrm/README.md` documents multi-region deployment, routing gateway/region registry, smoke tests, network security, data updates and attribution.
-- `routing/osrm/.gitignore` keeps downloaded PBF and generated graph files out of Git.
+- `build-region.sh` downloads any Geofabrik extract, verifies MD5, records SHA-256/source timestamp, and builds an immutable versioned MLD graph without overwriting the live graph.
+- When two known routable coordinates are supplied, it starts a temporary OSRM instance and verifies a real route before marking the build validated. Repeated scheduled runs skip an unchanged, already validated extract/image.
+- `docker-compose.yml` can serve a versioned graph; separate Compose project names and ports support blue/green candidate instances.
+- `systemd/` contains an optional weekly Linux timer. It builds and tests candidate graphs; it does not silently promote or replace the active service.
+- `build-albania.sh` remains a backward-compatible shortcut only; the architecture and builder remain global.
+- `routing/osrm/README.md` and `routing/osrm/systemd/README.md` document setup, refresh and rollback.
 
 The navigation client accepts an optional `window.SANMARYNA_ROUTING_BASE_URL` value set before the navigation script loads. If absent, it continues using the public OSRM demo endpoint for development. An optional `window.SANMARYNA_ALLOW_PUBLIC_ROUTING_FALLBACK = true` enables a fallback to the public demo only when a custom primary endpoint fails; fallback use is explicitly displayed in the route status and is disabled by default. Do not switch production clients until the self-hosted service is deployed behind HTTPS, CORS is verified, rate limits and monitoring are configured, and real-device tests pass.
 
@@ -145,11 +146,12 @@ The first configured region may be Albania, but every new region must be onboard
 
 ## Multi-region routing gateway
 
-A Node.js 20+ gateway skeleton is available in `routing/gateway/`. It preserves the existing OSRM-compatible client API, selects one regional graph that contains every requested coordinate, and proxies the request to that graph. If no regional graph contains the whole trip, an explicitly configured connected cross-region graph may handle it. The gateway deliberately refuses to concatenate independent regional routes.
+A Node.js 20+ gateway is available in `routing/gateway/`. It preserves the OSRM-compatible client API, selects one regional graph covering all route coordinates, and refuses to stitch disconnected route responses.
 
-- `server.mjs`: HTTP gateway with health/region endpoints, route coordinate validation, allowlisted OSRM query parameters, CORS allowlist, request timeout and basic per-process rate limiting.
-- `regions.example.json`: empty starter registry; production backends must be configured separately.
-- `test-gateway.mjs`: tests global coordinate parsing, regional graph selection, cross-region coverage and safe rejection when no connected graph exists.
-- `README.md`: configuration, deployment and security requirements.
+- `validate-registry.mjs` and `registry.schema.json`: structural and strict production metadata validation.
+- `/ready`: live nearest-point health probes for every enabled backend; `/health` remains process-only.
+- Gateway watches its private configuration directory and applies valid atomic registry replacements in memory, without restarting.
+- `promote-region.mjs`: checks a candidate backend's nearest endpoint and a real two-point route with turn-by-turn steps, saves a timestamped rollback copy, then atomically switches the region.
+- Tests cover routing selection, registry validation, backend health, failed candidate routes and rollback preservation.
 
-To use it, deploy the gateway behind HTTPS and set `window.SANMARYNA_ROUTING_BASE_URL` to its base URL before the navigation page loads. The gateway is currently only code: no hosting, active regional graph, DNS, TLS or production registry is provisioned. Bounding boxes are coarse selection indexes; each selected OSRM graph must be validated to contain the actual connected road network. A larger connected graph is required for cross-region journeys.
+For deployment details see `routing/gateway/README.md`. Set `window.SANMARYNA_ROUTING_BASE_URL` to the gateway's HTTPS base URL before the navigation page loads. This remains deployment code, not an active service: no hosting, regional graph, DNS, TLS or private registry has been provisioned. Bounding boxes are coarse selection indexes; actual road coverage must be validated.
