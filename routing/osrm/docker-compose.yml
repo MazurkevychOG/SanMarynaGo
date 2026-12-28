@@ -2,11 +2,10 @@ services:
   osrm-router:
     image: ${OSRM_IMAGE:-ghcr.io/project-osrm/osrm-backend:latest}
     container_name: sanmarynago-osrm-router
-    command: ["osrm-routed", "--algorithm", "mld", "/data/${OSRM_DATASET_NAME:-region-latest}.osrm"]
+    command: ["osrm-routed", "--algorithm", "mld", "/data/${OSRM_GRAPH_NAME:-${OSRM_DATASET_NAME:-region-latest}}.osrm"]
     volumes:
       - ./data:/data:ro
     ports:
-      # Local-only by default. Put a TLS reverse proxy in front for public access.
       - "${OSRM_BIND_ADDRESS:-127.0.0.1}:${OSRM_PORT:-5000}:5000"
     restart: unless-stopped
     init: true
