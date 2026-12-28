@@ -1,0 +1,11 @@
+[Unit]
+Description=Check age of the latest SanMarynaGO routing backup
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+EnvironmentFile=/etc/sanmarynago/routing-backup.env
+StateDirectory=sanmarynago-routing-backup
+ExecStart=/opt/sanmarynago/routing/backup/check-backup-freshness.sh
