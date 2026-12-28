@@ -7,11 +7,14 @@ REGISTRY="${ROUTING_REGISTRY_PATH:-$ROOT/../gateway/config/regions.json}"
 RETRIES="${OSRM_MONITOR_RETRIES:-15}"
 DELAY="${OSRM_MONITOR_RETRY_DELAY_SECONDS:-2}"
 COOLDOWN="${OSRM_MONITOR_COOLDOWN_SECONDS:-300}"
+ALERT_REPEAT="${OSRM_ALERT_REPEAT_INTERVAL_SECONDS:-3600}"
+ALERT_WEBHOOK="${OSRM_ALERT_WEBHOOK_URL:-}"
+ALERT_TOKEN="${OSRM_ALERT_WEBHOOK_BEARER_TOKEN:-}"
 STATE_DIR="${OSRM_MONITOR_STATE_DIR:-/var/lib/sanmarynago-osrm-monitor}"
 LOCK_FILE="${OSRM_MONITOR_LOCK_FILE:-/run/lock/sanmarynago-osrm-monitor.lock}"
 
 [[ -s "$REGISTRY" ]] || { echo "Routing registry is missing or empty: $REGISTRY" >&2; exit 2; }
-[[ "$RETRIES" =~ ^[1-9][0-9]*$ && "$DELAY" =~ ^[1-9][0-9]*$ && "$COOLDOWN" =~ ^[1-9][0-9]*$ ]] || { echo "Invalid monitor retry configuration." >&2; exit 2; }
+[[ "$RETRIES" =~ ^[1-9][0-9]*$ && "$DELAY" =~ ^[1-9][0-9]*$ && "$COOLDOWN" =~ ^[1-9][0-9]*$ && "$ALERT_REPEAT" =~ ^[1-9][0-9]*$ ]] || { echo "Invalid monitor retry/alert configuration." >&2; exit 2; }
 for command in docker curl jq flock; do
   command -v "$command" >/dev/null 2>&1 || { echo "Missing required command: $command" >&2; exit 2; }
 done
@@ -35,12 +38,67 @@ if (( ${#BACKENDS[@]} == 0 )); then
   exit 0
 fi
 
+# Webhook delivery is optional. State transitions are always written to the journal.
+send_alert() {
+  local region="$1" status="$2" detail="$3" graph_version="$4"
+  local payload
+  if [[ -z "$ALERT_WEBHOOK" ]]; then
+    echo "ALERT $region: $status — $detail (webhook not configured; event retained in systemd journal)."
+    return 0
+  fi
+  payload="$(jq -cn --arg region "$region" --arg status "$status" --arg detail "$detail" \
+    --arg graphVersion "$graph_version" --arg timestamp "$(date -Is)" \
+    '{source:"SanMarynaGO OSRM monitor",region:$region,status:$status,detail:$detail,graphVersion:$graphVersion,timestamp:$timestamp}')"
+  local args=(-fsS --connect-timeout 5 --max-time 10 -X POST -H "Content-Type: application/json" --data-binary "$payload")
+  [[ -z "$ALERT_TOKEN" ]] || args+=(-H "Authorization: Bearer $ALERT_TOKEN")
+  if curl "${args[@]}" "$ALERT_WEBHOOK" >/dev/null; then
+    echo "ALERT-SENT $region: $status."
+    date +%s > "$STATE_DIR/$region.last-alert"
+  else
+    echo "WARN $region: alert webhook delivery failed; event remains in systemd journal." >&2
+  fi
+}
+
+mark_unhealthy() {
+  local region="$1" detail="$2" graph_version="$3"
+  local state_file="$STATE_DIR/$region.health-state"
+  local alert_file="$STATE_DIR/$region.last-alert"
+  local previous="" now last_alert=0
+  [[ -s "$state_file" ]] && previous="$(cat "$state_file")"
+  now="$(date +%s)"
+  if [[ "$previous" != "unhealthy" ]]; then
+    printf 'unhealthy\n' > "$state_file"
+    send_alert "$region" "unhealthy" "$detail" "$graph_version"
+  elif [[ -s "$alert_file" ]]; then
+    last_alert="$(cat "$alert_file")"
+    if [[ "$last_alert" =~ ^[0-9]+$ ]] && (( now - last_alert >= ALERT_REPEAT )); then
+      send_alert "$region" "unhealthy" "Still unavailable: $detail" "$graph_version"
+    fi
+  elif [[ -n "$ALERT_WEBHOOK" ]]; then
+    send_alert "$region" "unhealthy" "Still unavailable: $detail" "$graph_version"
+  fi
+}
+
+mark_healthy() {
+  local region="$1" graph_version="$2"
+  local state_file="$STATE_DIR/$region.health-state"
+  local previous=""
+  [[ -s "$state_file" ]] && previous="$(cat "$state_file")"
+  if [[ "$previous" == "unhealthy" ]]; then
+    printf 'healthy\n' > "$state_file"
+    send_alert "$region" "recovered" "Regional OSRM backend is responding normally again." "$graph_version"
+  else
+    printf 'healthy\n' > "$state_file"
+  fi
+}
+
 FAILED=0
 for backend in "${BACKENDS[@]}"; do
   IFS=$'\t' read -r region graph_version lon lat <<< "$backend"
   [[ "$region" =~ ^[a-z0-9][a-z0-9-]{1,62}$ ]] || { echo "Invalid or missing backend id in registry." >&2; FAILED=1; continue; }
   if [[ ! "$lon" =~ ^-?[0-9]+([.][0-9]+)?$ || ! "$lat" =~ ^-?[0-9]+([.][0-9]+)?$ ]]; then
     echo "WARN $region: no valid healthCheckCoordinate; cannot monitor automatically."
+    mark_unhealthy "$region" "Missing or invalid healthCheckCoordinate; automatic probe is unavailable." "$graph_version"
     FAILED=1
     continue
   fi
@@ -51,7 +109,9 @@ for backend in "${BACKENDS[@]}"; do
   fi
   mapfile -t containers < <(docker ps -aq "${filters[@]}")
   if (( ${#containers[@]} != 1 )); then
-    echo "FAIL $region: expected exactly one managed container for graph '${graph_version:-unspecified}', found ${#containers[@]}."
+    detail="Expected exactly one managed container for graph '${graph_version:-unspecified}', found ${#containers[@]}."
+    echo "FAIL $region: $detail"
+    mark_unhealthy "$region" "$detail" "$graph_version"
     FAILED=1
     continue
   fi
@@ -61,7 +121,9 @@ for backend in "${BACKENDS[@]}"; do
   running="${inspect%%|*}"
   port="${inspect#*|}"
   if [[ ! "$port" =~ ^[0-9]+$ ]] || (( port < 1024 || port > 65535 )); then
-    echo "FAIL $region: container $container has no valid managed local-port label."
+    detail="Container $container has no valid managed local-port label."
+    echo "FAIL $region: $detail"
+    mark_unhealthy "$region" "$detail" "$graph_version"
     FAILED=1
     continue
   fi
@@ -81,6 +143,7 @@ for backend in "${BACKENDS[@]}"; do
 
   if [[ "$running" == "true" ]] && probe; then
     echo "OK $region: local OSRM nearest probe passed."
+    mark_healthy "$region" "$graph_version"
     continue
   fi
 
@@ -89,7 +152,9 @@ for backend in "${BACKENDS[@]}"; do
   if [[ -s "$state_file" ]]; then
     last_recovery="$(cat "$state_file")"
     if [[ "$last_recovery" =~ ^[0-9]+$ ]] && (( now - last_recovery < COOLDOWN )); then
-      echo "WARN $region: recovery cooldown is active; last attempt was $((now - last_recovery)) seconds ago."
+      detail="Recovery cooldown is active; last attempt was $((now - last_recovery)) seconds ago."
+      echo "WARN $region: $detail"
+      mark_unhealthy "$region" "$detail" "$graph_version"
       FAILED=1
       continue
     fi
@@ -106,8 +171,11 @@ for backend in "${BACKENDS[@]}"; do
 
   if wait_for_probe; then
     echo "RECOVERED $region: OSRM nearest probe passed after container recovery."
+    mark_healthy "$region" "$graph_version"
   else
-    echo "FAIL $region: OSRM remains unhealthy after one recovery attempt; inspect docker logs $container." >&2
+    detail="OSRM remains unhealthy after one recovery attempt; inspect container logs."
+    echo "FAIL $region: $detail" >&2
+    mark_unhealthy "$region" "$detail" "$graph_version"
     FAILED=1
   fi
 done
