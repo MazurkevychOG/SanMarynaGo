@@ -34,7 +34,7 @@ fi
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y ca-certificates curl git gnupg jq osmium-tool md5sum coreutils
+apt-get install -y ca-certificates curl git gnupg jq osmium-tool coreutils
 
 echo "== Install Docker Engine and Compose plugin from Docker's official apt repository =="
 install -m 0755 -d /etc/apt/keyrings
