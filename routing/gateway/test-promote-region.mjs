@@ -182,3 +182,37 @@ test('promotion refuses to start while crash recovery owns the registry', async 
     assert.ok(!(await readdir(dir)).includes('regions.json.lock'));
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test('promotes cross-region backend only after health and route tests', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'smg-promote-cross-'));
+  const registryPath = join(dir, 'regions.json');
+  const oldCross = { ...oldRegion, id: 'global-cross', baseUrl: 'https://old-cross.example.net', graphVersion: 'cross-old' };
+  const nextCross = { ...oldCross, baseUrl: 'https://new-cross.example.net', graphVersion: 'cross-new' };
+  try {
+    await writeFile(registryPath, JSON.stringify({ regions: [oldRegion], crossRegion: oldCross }));
+    const { promoteCrossRegion } = await import('./promote-region.mjs');
+    const result = await promoteCrossRegion({ registryPath, candidate: nextCross, routeCoordinates: '13,43;13.5,43.5', fetchImpl: fakeFetch });
+    const saved = JSON.parse(await readFile(registryPath, 'utf8'));
+    assert.equal(saved.crossRegion.baseUrl, nextCross.baseUrl);
+    assert.equal(saved.regions[0].baseUrl, oldRegion.baseUrl);
+    assert.equal(JSON.parse(await readFile(result.backupPath, 'utf8')).crossRegion.baseUrl, oldCross.baseUrl);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('leaves cross-region registry unchanged when candidate route test fails', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'smg-promote-cross-fail-'));
+  const registryPath = join(dir, 'regions.json');
+  const oldCross = { ...oldRegion, id: 'global-cross', baseUrl: 'https://old-cross.example.net' };
+  const nextCross = { ...oldCross, baseUrl: 'https://new-cross.example.net' };
+  try {
+    const initial = { regions: [oldRegion], crossRegion: oldCross };
+    await writeFile(registryPath, JSON.stringify(initial));
+    await assert.rejects((await import('./promote-region.mjs')).promoteCrossRegion({
+      registryPath, candidate: nextCross, routeCoordinates: '13,43;13.5,43.5',
+      fetchImpl: async url => new URL(url).pathname.startsWith('/nearest/')
+        ? new Response(JSON.stringify({ code: 'Ok', waypoints: [{}] }))
+        : new Response(JSON.stringify({ code: 'NoRoute', routes: [] }))
+    }), /valid driving route/);
+    assert.deepEqual(JSON.parse(await readFile(registryPath, 'utf8')), initial);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
