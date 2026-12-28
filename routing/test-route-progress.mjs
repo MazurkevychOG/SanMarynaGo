@@ -45,5 +45,18 @@ assert.ok(Math.abs(middle.alongMeters / total - 0.5) < 0.02, 'Middle point shoul
 const offRoute = measureRoutePosition([19.81, 41.31], coordinates, segmentLengths, cumulativeLengths);
 assert.ok(offRoute.nearestMeters > 1000, 'Clearly off-route point should be detected');
 assert.ok(offRoute.alongMeters >= 0 && offRoute.alongMeters <= total, 'Progress must stay within route bounds');
+ 
+// A later parallel segment must not steal the GPS match before the vehicle
+// has plausibly progressed along the intervening route.
+const loopCoordinates = [[19.8, 41.3], [19.801, 41.3], [19.801, 41.3001], [19.8, 41.3001]];
+const loopLengths = loopCoordinates.slice(0, -1).map((point, i) => haversine(point, loopCoordinates[i + 1]));
+const loopCumulative = [0];
+for (const length of loopLengths) loopCumulative.push(loopCumulative.at(-1) + length);
+const laterParallelLeg = measureRoutePosition([19.8005, 41.3001], loopCoordinates, loopLengths, loopCumulative, 0, 60);
+assert.ok(laterParallelLeg.alongMeters <= 60, 'Bounded matching must not jump to a distant parallel leg');
+assert.ok(laterParallelLeg.nearestMeters > 30, 'Bounded matching should prefer the plausible earlier route section');
+const allowedLaterLeg = measureRoutePosition([19.8005, 41.3001], loopCoordinates, loopLengths, loopCumulative, 150, 230);
+assert.ok(allowedLaterLeg.nearestMeters < 1, 'Matching should accept the parallel leg once progress reaches it');
+
 
 console.log('Route progress tests passed');
