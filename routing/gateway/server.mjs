@@ -291,6 +291,7 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
         clearTimeout(timeout);
       }
     };
+    let activeFailureRecorded = false;
     try {
       let upstream;
       let failedOver = false;
@@ -299,10 +300,12 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
       } catch (primaryError) {
         // Fail over only for transport failures/timeouts, never for OSRM NoRoute or other HTTP responses.
         recordBackendFailure(activeBackend.id);
+        activeFailureRecorded = true;
         const coverage = backend.selection === 'regional' ? analyzeRouteCoverage(coordinates, registry) : null;
         const fallback = coverage?.crossRegionCandidate ? registry.crossRegion : null;
         if (!fallback || fallback.enabled === false || fallback.id === backend.id || circuitOpen(fallback.id)) throw primaryError;
         activeBackend = { ...fallback, id: fallback.id || 'cross-region', selection: 'cross-region' };
+        activeFailureRecorded = false;
         selectedBackend = activeBackend.id;
         failedOver = true;
         upstream = await requestBackend(activeBackend);
@@ -319,7 +322,7 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
       });
       res.end(body);
     } catch (error) {
-      recordBackendFailure(activeBackend.id);
+      if (!activeFailureRecorded) recordBackendFailure(activeBackend.id);
       routeResult = error.routingTimeout ? 'timeout' : 'backend_unavailable';
       json(res, 502, { code: 'RoutingBackendUnavailable', message: error.routingTimeout ? 'The routing backend timed out.' : 'The routing backend could not be reached.' });
     }
