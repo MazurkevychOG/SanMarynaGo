@@ -8,7 +8,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 usage() {
   cat >&2 <<'USAGE'
 Usage:
-  run-region-lifecycle.sh REGION_ID DATASET OSM_REGION_PATH VERSION PORT HTTPS_BASE_URL WEST,SOUTH,EAST,NORTH HEALTH_LON,HEALTH_LAT ORIGIN_LON,ORIGIN_LAT DEST_LON,DEST_LAT
+  run-region-lifecycle.sh REGION_ID DATASET OSM_REGION_PATH VERSION PORT HTTPS_BASE_URL WEST,SOUTH,EAST,NORTH HEALTH_LON,HEALTH_LAT ORIGIN_LON,ORIGIN_LAT DEST_LON,DEST_LAT [--configure-caddy]
 
 Example:
   ./run-region-lifecycle.sh albania albania europe/albania 20261228T183000Z 5101 \
@@ -22,7 +22,9 @@ It NEVER edits the active Gateway registry or switches live traffic.
 USAGE
   exit 2
 }
-[[ $# -eq 10 ]] || usage
+[[ $# -eq 10 || $# -eq 11 ]] || usage
+CONFIGURE_CADDY="${11:-}"
+[[ -z "$CONFIGURE_CADDY" || "$CONFIGURE_CADDY" == "--configure-caddy" ]] || usage
 
 REGION_ID="$1"
 DATASET="$2"
@@ -52,9 +54,13 @@ echo "== Step 1/2: download, checksum, build and route-test immutable graph =="
 echo
 echo "== Step 2/2: start parallel candidate and validate its local route =="
 "$ROOT/deploy-region-candidate.sh" "$REGION_ID" "$DATASET" "$VERSION" "$PORT" \
-  "$HTTPS_BASE_URL" "$BOUNDS" "$HEALTH_COORD" "$ORIGIN" "$DESTINATION"
+  "$HTTPS_BASE_URL" "$BOUNDS" "$HEALTH_COORD" "$ORIGIN" "$DESTINATION" ${CONFIGURE_CADDY:+"$CONFIGURE_CADDY"}
 
 echo
 echo "Candidate lifecycle completed successfully."
-echo "Next: verify the HTTPS reverse proxy externally, then use the Gateway promotion procedure."
+if [[ "$CONFIGURE_CADDY" == "--configure-caddy" ]]; then
+  echo "Caddy route and public HTTPS nearest + route checks passed."
+else
+  echo "Next: verify the HTTPS reverse proxy externally, then use the Gateway promotion procedure."
+fi
 echo "The active registry and existing production routes were not changed."
