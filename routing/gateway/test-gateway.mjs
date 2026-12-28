@@ -135,6 +135,49 @@ test('emits request IDs and exposes privacy-safe metrics only with a bearer toke
   assert.doesNotMatch(body, /1,1;2,2/);
 });
 
+
+test('periodically exposes sanitized backend health and cached readiness', async t => {
+  const server = createGatewayServer({
+    registry: {
+      regions: [{
+        id: 'test-region',
+        baseUrl: 'https://private-router.example/internal/osrm',
+        bounds: [0, 0, 5, 5],
+        healthCheckCoordinate: [1, 1]
+      }],
+      crossRegion: null
+    },
+    healthCheckIntervalMs: 60_000,
+    fetchImpl: async url => {
+      assert.match(String(url), /nearest\/v1\/driving\/1,1/);
+      return new Response(JSON.stringify({ code: 'Ok', waypoints: [{}] }), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = 'http://127.0.0.1:' + server.address().port;
+
+  let health;
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const response = await fetch(base + '/v1/backends/health');
+    health = await response.json();
+    if (health.backends[0]?.status === 'passed') break;
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  assert.equal(health.status, 'healthy');
+  assert.equal(health.backends[0].id, 'test-region');
+  assert.equal(health.backends[0].kind, 'regional');
+  assert.equal(health.backends[0].status, 'passed');
+  assert.ok(health.backends[0].checkedAt);
+  assert.doesNotMatch(JSON.stringify(health), /private-router|healthCheckCoordinate|1,1/);
+
+  const ready = await fetch(base + '/ready');
+  assert.equal(ready.status, 200);
+  assert.equal((await ready.json()).status, 'ready');
+});
+
 test('rate limits public coverage diagnostics by client IP', async t => {
   const server = createGatewayServer({
     registry: { regions: [{ id: 'test-region', baseUrl: 'https://router.example', bounds: [0, 0, 5, 5] }] },
