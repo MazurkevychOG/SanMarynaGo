@@ -46,6 +46,9 @@ for command in docker curl jq node flock; do
   command -v "$command" >/dev/null 2>&1 || { echo "Missing required command: $command" >&2; exit 2; }
 done
 
+# Reject invalid or out-of-region coordinates before reserving resources or starting Docker.
+node "$ROOT/validate-region-input.mjs" "$BOUNDS" "$HEALTH_COORD" "$ORIGIN" "$DESTINATION"
+
 BUILD_DIR="$DATA_DIR/versions/$DATASET/$VERSION"
 MANIFEST="$BUILD_DIR/manifest.json"
 GRAPH_NAME="$(jq -er '.graphVersion' "$MANIFEST")"
