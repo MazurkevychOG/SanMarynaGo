@@ -39,12 +39,18 @@ declare -A reason=()
 count=0
 while IFS= read -r line; do
   [[ -n "$line" ]] || continue
+  candidate_dir="$VERSION_ROOT/$line"
+  candidate_manifest="$candidate_dir/manifest.json"
+  # Incomplete folders do not consume the completed-version retention quota.
+  [[ -s "$candidate_manifest" ]] || continue
+  candidate_graph="$(jq -r '.graphVersion // empty' "$candidate_manifest" 2>/dev/null || true)"
+  [[ -n "$candidate_graph" && -s "$candidate_dir/$candidate_graph.osrm" ]] || continue
   count=$((count + 1))
   if (( count <= KEEP )); then
     protected["$line"]=1
-    reason["$line"]="within newest $KEEP retained versions"
+    reason["$line"]="within newest $KEEP completed versions"
   fi
-done < <(find "$VERSION_ROOT" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %f\n' | sort -nr | awk '{print $2}')
+done < <(find "$VERSION_ROOT" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %f\\n' | sort -nr | awk '{print $2}')
 
 # Protect graph versions referenced by the live registry or staged candidate files.
 for registry in "$GATEWAY_DIR/config/regions.json" "$GATEWAY_DIR"/candidate-*.json; do
