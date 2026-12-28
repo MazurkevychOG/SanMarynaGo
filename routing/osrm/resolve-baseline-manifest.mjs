@@ -40,7 +40,8 @@ try {
       const manifest=JSON.parse(fs.readFileSync(manifestPath,'utf8'));
       if (manifest.graphVersion===entry.graphVersion && manifest.dataset===dataset &&
           manifest.dataRegionPath===dataRegionPath && manifest.coverageStatus==='validated' &&
-          manifest.coverageTest?.status==='passed' && manifest.coverageTest?.testCount>=3) found.push(manifestPath);
+          manifest.coverageTest?.status==='passed' && manifest.coverageTest?.testCount>=3 &&
+          ['urban','rural','inter-settlement'].every(type => manifest.coverageTest?.requiredTypes?.includes(type))) found.push(manifestPath);
     } catch {}
   }
   if (found.length !== 1) fail(found.length ? 'More than one matching active graph manifest was found.' : 'Active graph manifest was not found or failed coverage validation.');
