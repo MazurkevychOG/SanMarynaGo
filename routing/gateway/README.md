@@ -141,6 +141,9 @@ curl --get 'https://YOUR-GATEWAY/v1/coverage' --data-urlencode 'coordinates=19.4
 
 A response reports `selection` (`regional`, `cross-region`, or null), `selectedBackend`, all matching regional candidate IDs, whether a cross-region candidate covers the trip, and a machine-readable `reason`. A regional match takes precedence even when the cross-region graph also covers the route. Coordinates must contain 2-100 valid longitude/latitude pairs. The endpoint performs a registry/bounds analysis only; it does not guarantee road connectivity or probe backend health. The actual OSRM route request remains the final connectivity test.
 
+The gateway can retry a route on the configured `crossRegion` backend only when the selected regional backend fails at the transport layer (connection failure or timeout), and only when the cross-region graph's bounds contain every requested coordinate. It does not fail over on an HTTP response or an OSRM application result such as `NoRoute`, so a genuine routing result is never hidden by a second graph. A cross-region request is not retried through itself. Successful failover is identified by `X-Routing-Backend` and `X-Routing-Selection: cross-region`; logs record the backend actually used.
+
+
 ## Configuration
 
 - ROUTING_REGISTRY_PATH — registry file path (default regions.json next to the server).
