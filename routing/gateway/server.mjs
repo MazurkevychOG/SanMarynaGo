@@ -388,7 +388,7 @@ async function main() {
   const allowedOrigins = String(process.env.ROUTING_ALLOWED_ORIGINS || '').split(',').map(value => value.trim()).filter(Boolean);
   const port = Number(process.env.PORT || 8080);
   const host = process.env.HOST || '127.0.0.1';
-  const server = createGatewayServer({ registry, allowedOrigins, rateLimit: Number(process.env.ROUTING_RATE_LIMIT || 60), metricsToken: process.env.ROUTING_METRICS_TOKEN || '' });
+  const server = createGatewayServer({ registry, allowedOrigins, rateLimit: Number(process.env.ROUTING_RATE_LIMIT || 60), healthCheckIntervalMs: Number(process.env.ROUTING_HEALTH_CHECK_INTERVAL_MS || 30_000), healthProbeTimeoutMs: Number(process.env.ROUTING_HEALTH_PROBE_TIMEOUT_MS || 4_000), metricsToken: process.env.ROUTING_METRICS_TOKEN || '' });
   server.listen(port, host, () => process.stdout.write('Routing gateway listening on ' + host + ':' + port + '\\n'));
 
   // Watch the containing directory so atomic rename-based registry deployments are observed.
