@@ -77,6 +77,7 @@ mkdir -p "$VERSION_ROOT"
 if [[ -e "$BUILD_DIR" ]]; then echo "Version already exists: $BUILD_DIR (refusing to overwrite)." >&2; exit 2; fi
 mkdir -p "$BUILD_DIR"
 printf 'null\n' > "$BUILD_DIR/coverage-test.json"
+printf 'null\n' > "$BUILD_DIR/baseline-comparison.json"
 cleanup() { if [[ "${BUILD_OK:-false}" != true ]]; then echo "Build failed; incomplete staging directory retained for diagnosis: $BUILD_DIR" >&2; fi; }
 trap cleanup EXIT
 
@@ -152,6 +153,12 @@ if [[ -n "${OSRM_TEST_COORDINATES:-}" ]]; then
     [[ -f "$OSRM_COVERAGE_TESTS_FILE" && ! -L "$OSRM_COVERAGE_TESTS_FILE" ]] || { echo "Coverage suite file must exist and must not be a symlink." >&2; exit 2; }
     node "$ROOT/validate-coverage-suite.mjs" "http://127.0.0.1:$HOST_PORT" "$OSRM_COVERAGE_TESTS_FILE" > "$BUILD_DIR/coverage-test.json"
     COVERAGE_STATUS="validated"
+    if [[ -n "${OSRM_BASELINE_COVERAGE_MANIFEST:-}" ]]; then
+      [[ -f "$OSRM_BASELINE_COVERAGE_MANIFEST" && ! -L "$OSRM_BASELINE_COVERAGE_MANIFEST" ]] || { echo "Baseline coverage manifest must exist and must not be a symlink." >&2; exit 2; }
+      node "$ROOT/compare-coverage-reports.mjs" "$OSRM_BASELINE_COVERAGE_MANIFEST" "$BUILD_DIR/coverage-test.json" > "$BUILD_DIR/baseline-comparison.json"
+    else
+      echo "WARNING: no OSRM_BASELINE_COVERAGE_MANIFEST supplied; cross-version regression comparison was skipped."
+    fi
   else
     echo "WARNING: only the basic smoke route passed. Set OSRM_COVERAGE_TESTS_FILE with at least 3 representative routes before candidate deployment."
   fi
@@ -172,15 +179,17 @@ jq -n \
   --argjson buildCpus "$OSRM_BUILD_CPUS" \
   --argjson buildMemory "$OSRM_BUILD_MEMORY_BYTES" \
   --slurpfile coverageTest "$BUILD_DIR/coverage-test.json" \
+  --slurpfile baselineComparison "$BUILD_DIR/baseline-comparison.json" \
   '{
     dataset:$dataset, dataSource:"geofabrik", dataRegionPath:$dataRegionPath,
     osmDataTimestamp:$osmDataTimestamp, graphVersion:$graphVersion,
     graphBuiltAt:$graphBuiltAt, pbfSha256:$pbfSha256, osrmImage:$osrmImage,
     buildResources:{threads:$buildThreads,cpus:$buildCpus,memoryBytes:$buildMemory},
     coverageStatus:$coverageStatus, smokeTestStatus:$smokeTestStatus,
-    coverageTest:(if ($coverageTest|length)>0 and $coverageTest[0] != null then $coverageTest[0] else null end)
+    coverageTest:(if ($coverageTest|length)>0 and $coverageTest[0] != null then $coverageTest[0] else null end),
+    baselineComparison:(if ($baselineComparison|length)>0 and $baselineComparison[0] != null then $baselineComparison[0] else null end)
   }' > "$BUILD_DIR/manifest.json"
-rm -f "$BUILD_DIR/coverage-test.json"
+rm -f "$BUILD_DIR/coverage-test.json" "$BUILD_DIR/baseline-comparison.json"
 BUILD_OK=true
 if [[ -n "${OSRM_BUILD_RESULT_FILE:-}" ]]; then
   RESULT_TEMP="${OSRM_BUILD_RESULT_FILE}.tmp"
