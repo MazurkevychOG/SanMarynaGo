@@ -14,6 +14,7 @@ const productionRegion = {
   graphVersion: 'osrm-mld-2026-12-01',
   graphBuiltAt: '2026-12-02T10:00:00Z',
   coverageStatus: 'validated',
+  healthCheckCoordinate: [13, 43],
   smokeTest: { status: 'passed', checkedAt: '2026-12-02T11:00:00Z', coordinate: [13, 43] }
 };
 
