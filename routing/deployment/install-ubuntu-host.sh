@@ -43,7 +43,7 @@ bash "$(dirname "$0")/preflight-ubuntu-host.sh" "$ROUTING_DOMAIN"
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y ca-certificates curl git gnupg jq osmium-tool coreutils
+apt-get install -y ca-certificates curl git gnupg jq osmium-tool python3-osmium coreutils
 
 echo "== Install Docker Engine and Compose plugin from Docker's official apt repository =="
 install -m 0755 -d /etc/apt/keyrings
