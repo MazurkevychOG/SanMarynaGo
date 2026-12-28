@@ -45,7 +45,7 @@ GRAPH_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 echo "Building versioned MLD graph: $GRAPH_NAME"
 docker run --rm -t -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-extract -p /opt/car.lua "/data/$OSM_DATASET_NAME-latest.osm.pbf"
 docker run --rm -t -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-partition "/data/$RAW_GRAPH_NAME.osrm"
-docker run --rm -t -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-customize "/data/source.osrm"
+docker run --rm -t -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-customize "/data/$RAW_GRAPH_NAME.osrm"
 
 # Keep OSRM's expected basename stable within this immutable version directory.
 for file in "$BUILD_DIR"/"$RAW_GRAPH_NAME.osrm"*; do
