@@ -83,6 +83,8 @@ class RoadAuditTests(unittest.TestCase):
                                 if item["representativeWayId"] == "3")
                 self.assertEqual(isolated["reviewPriority"], "high")
                 self.assertIn("advisory-heuristic", components["reviewScoring"]["status"])
+            finally:
+                audit.close()
 
     def test_legitimate_shared_endpoint_is_not_isolated(self):
         with tempfile.TemporaryDirectory() as temp:
