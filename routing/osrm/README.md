@@ -328,3 +328,17 @@ OSRM_DATA_DIR=/var/lib/sanmarynago/osrm bash manage-region-versions.sh DATASET -
 ~~~
 
 Only the systemd service passes `--apply`. The standalone manager remains dry-run by default.
+
+
+## Cross-version route regression comparison
+
+For an update to an already deployed region, provide the previous graph's manifest when running the build:
+
+~~~bash
+OSRM_BASELINE_COVERAGE_MANIFEST=/var/lib/sanmarynago/osrm/versions/DATASET/ACTIVE_VERSION/manifest.json \
+OSRM_MAX_DISTANCE_CHANGE_PERCENT=30 \
+OSRM_MAX_DURATION_CHANGE_PERCENT=60 \
+./build-region.sh
+~~~
+
+The candidate is compared with the prior graph using the same route IDs and exact coordinate pairs. A missing route, changed coordinates, or absolute distance/duration deviation above the configured thresholds fails the build before its manifest can be marked validated. Defaults are 30% for distance and 60% for duration. The comparison report is embedded in the new graph manifest. If no baseline manifest is supplied (for a first-ever graph build), the build reports that comparison was skipped; representative route tests remain mandatory. This is a sampled regression gate, not proof that every road segment is present. No live registry or production route is switched.
