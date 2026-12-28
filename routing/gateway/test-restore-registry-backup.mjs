@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, writeFile, readFile, readdir, rm, symlink, lstat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { restoreRegistryBackup } from './restore-registry-backup.mjs';
@@ -92,5 +92,30 @@ test('requires explicit coordinates for every enabled backend', async () => {
   try {
     await assert.rejects(restoreRegistryBackup({ registryPath: f.active, backupPath: f.backup, routeTests: {}, fetchImpl: goodFetch }), /Missing valid two-point route test/);
     assert.equal(await readFile(f.active, 'utf8'), '{broken active registry');
+  } finally { await rm(f.dir, { recursive: true, force: true }); }
+});
+
+test('rejects a backup symbolic link even when its target is a valid registry', async () => {
+  const f = await fixture();
+  try {
+    const external = join(f.dir, 'outside.json');
+    await writeFile(external, JSON.stringify(registry));
+    await rm(f.backup);
+    await symlink(external, f.backup);
+    await assert.rejects(restoreRegistryBackup({ registryPath: f.active, backupPath: f.backup, routeTests, fetchImpl: goodFetch }), /not a symbolic link/);
+    assert.equal(await readFile(f.active, 'utf8'), '{broken active registry');
+  } finally { await rm(f.dir, { recursive: true, force: true }); }
+});
+
+test('refuses to replace an active registry symbolic link', async () => {
+  const f = await fixture();
+  try {
+    const target = join(f.dir, 'active-target.json');
+    await writeFile(target, '{external active file');
+    await rm(f.active);
+    await symlink(target, f.active);
+    await assert.rejects(restoreRegistryBackup({ registryPath: f.active, backupPath: f.backup, routeTests, apply: true, fetchImpl: goodFetch }), /not a symbolic link/);
+    assert.equal(await readFile(target, 'utf8'), '{external active file');
+    assert.equal((await lstat(f.active)).isSymbolicLink(), true);
   } finally { await rm(f.dir, { recursive: true, force: true }); }
 });
