@@ -227,3 +227,24 @@ sudo journalctl -u sanmarynago-osrm-monitor.service -n 100 --no-pager
 ~~~
 
 A backend must be deployed with the labelled candidate script. Existing containers deployed before labels were introduced need a controlled redeployment; the monitor reports unmatched containers and does not guess which one to restart.
+
+
+## Disk capacity monitoring and growth forecast
+
+The host bootstrap installs a daily storage-monitor systemd service/timer but leaves it disabled until the operator reviews the thresholds. The monitor checks the filesystem holding OSRM graph data, and optionally a separate locally mounted backup destination. It checks both free bytes and free inodes, deduplicates alerts by filesystem state, and sends recovery notifications when pressure clears. It uses the same optional private webhook settings as routing backup alerts.
+
+The monitor also keeps up to 30 daily free-space samples and estimates a linear free-space decline from observed history. It warns when that trend could reach the configured minimum reserve within 14 days. This is an operational estimate, not a guarantee: graph builds, retention cleanup, logs and other workloads can cause sudden changes. At least two samples separated by 24 hours are required before a forecast is available.
+
+Configure the private file and enable the timer after host deployment:
+
+~~~bash
+sudo install -o root -g root -m 0600 routing/deployment/routing-storage-monitor.env.example /etc/sanmarynago/routing-storage-monitor.env
+sudo nano /etc/sanmarynago/routing-storage-monitor.env
+sudo systemctl enable --now sanmarynago-storage-monitor.timer
+sudo systemctl start sanmarynago-storage-monitor.service
+sudo journalctl -u sanmarynago-storage-monitor.service -n 100 --no-pager
+~~~
+
+Defaults: warning below 20% free, critical below 10% free, or below 20 GiB free; inode pressure uses the percentage thresholds. Adjust STORAGE_WARNING_FREE_PERCENT, STORAGE_CRITICAL_FREE_PERCENT, STORAGE_MIN_FREE_GIB, STORAGE_FORECAST_DAYS, STORAGE_HISTORY_DAYS and STORAGE_ALERT_REPEAT_SECONDS. To monitor a separate locally mounted backup volume, set ROUTING_BACKUP_MOUNT. Remote S3/SFTP backup capacity is not visible to the host filesystem monitor and remains subject to the storage provider's quota/alerts.
+
+Run the check manually with the same service environment using sudo systemctl start sanmarynago-storage-monitor.service. The timer runs daily at 05:30. No monitoring is active until a Linux host is provisioned and the timer is enabled.
