@@ -22,7 +22,7 @@ async function main() {
     throw new Error('Usage: node rollback-region.mjs config/regions.json regions.json.backup-TIMESTAMP REGION_ID "originLon,originLat;destinationLon,destinationLat"');
   }
   const result = await rollbackRegion({ registryPath, backupPath, regionId, routeCoordinates });
-  process.stdout.write('Region ' + result.id + ' rolled back after live health and route tests. Previous registry backup: ' + result.backupPath + '\\n');
+  process.stdout.write('Region ' + result.id + ' rolled back after live health and route tests. Previous registry backup: ' + result.backupPath + '\n');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
