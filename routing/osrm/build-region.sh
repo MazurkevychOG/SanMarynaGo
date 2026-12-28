@@ -37,7 +37,7 @@ curl -fL --retry 3 "$BASE_URL/$OSM_DATASET_NAME-latest.osm.pbf" -o "$PBF_FILE"
 curl -fL --retry 3 "$BASE_URL/$OSM_DATASET_NAME-latest.osm.pbf.md5" -o "$PBF_FILE.md5"
 (cd "$BUILD_DIR" && md5sum -c source.osm.pbf.md5)
 PBF_SHA256="$(sha256sum "$PBF_FILE" | awk '{print $1}')"
-OSM_LAST_MODIFIED="$(curl -fsSI "$BASE_URL/$OSM_DATASET_NAME-latest.osm.pbf" | awk 'BEGIN{IGNORECASE=1} /^Last-Modified:/ {sub(/\r$/,""); sub(/^[^:]*:[[:space:]]*/,""); value=$0} END{print value}')"
+OSM_LAST_MODIFIED="$(curl -fsSI "$BASE_URL/$OSM_DATASET_NAME-latest.osm.pbf" 2>/dev/null | awk 'BEGIN{IGNORECASE=1} /^Last-Modified:/ {sub(/\r$/,""); sub(/^[^:]*:[[:space:]]*/,""); value=$0} END{print value}')"
 OSM_DATA_TIMESTAMP="$(date -u -d "$OSM_LAST_MODIFIED" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || true)"
 GRAPH_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
@@ -66,6 +66,13 @@ if [[ -n "${OSRM_TEST_COORDINATES:-}" ]]; then
     sleep 1
   done
   if [[ -z "$HOST_PORT" ]]; then echo "Could not obtain temporary OSRM port." >&2; exit 1; fi
+  ORIGIN_COORDINATE="${OSRM_TEST_COORDINATES%%;*}"
+  READY=false
+  for _ in $(seq 1 30); do
+    if curl -fsS --max-time 2 "http://127.0.0.1:$HOST_PORT/nearest/v1/driving/$ORIGIN_COORDINATE?number=1" | grep -q '"code":"Ok"'; then READY=true; break; fi
+    sleep 1
+  done
+  if [[ "$READY" != true ]]; then echo "Temporary OSRM graph did not become ready for nearest-point checks." >&2; exit 1; fi
   OSRM_BASE_URL="http://127.0.0.1:$HOST_PORT" OSRM_TEST_COORDINATES="$OSRM_TEST_COORDINATES" "$ROOT/test-route.sh"
   SMOKE_STATUS="passed"
   stop_router
