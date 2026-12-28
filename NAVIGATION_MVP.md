@@ -13,7 +13,7 @@ The first navigation prototype is a standalone page. It does not modify `index.h
 - Destination selection from search or map click.
 - Driving route preview with distance and estimated duration using an isolated routing-provider adapter (currently configured for the public OSRM demo endpoint).
 - Normalized route response shape so a future OSRM/Valhalla/self-hosted provider can be substituted without changing navigation UI or guidance logic.
-- Responsive dark UI for desktop and mobile browsers.
+- Responsive dark/light UI for desktop and mobile browsers, with safe-area-aware controls and a compact bottom guidance panel on phones during active navigation.
 
 ## Important free-service limitations
 - Public OSM tile servers are community infrastructure, not an unlimited free tile CDN. Do not bulk-download tiles or use this endpoint for offline packages. Before public launch, select a compliant tile host or self-host tiles.
