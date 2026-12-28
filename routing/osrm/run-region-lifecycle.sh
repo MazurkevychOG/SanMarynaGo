@@ -48,23 +48,28 @@ done
 
 export OSM_REGION_PATH OSM_DATASET_NAME="$DATASET" OSM_DATA_VERSION="$VERSION"
 export OSRM_TEST_COORDINATES="$ORIGIN;$DESTINATION"
+BUILD_RESULT_FILE="$(mktemp)"
+trap 'rm -f "$BUILD_RESULT_FILE" "${BUILD_RESULT_FILE}.tmp"' EXIT
+export OSRM_BUILD_RESULT_FILE="$BUILD_RESULT_FILE"
 echo "== Step 1/2: download, checksum, build and route-test immutable graph =="
 "$ROOT/build-region.sh"
 
-# build-region.sh intentionally exits successfully when the downloaded source
-# and OSRM image match an existing validated graph. In that case it removes
-# the temporary version directory, so there is no candidate to deploy.
+# The builder reports either a freshly built graph or the exact existing
+# validated graph it reused. This avoids trying to deploy a version directory
+# that was intentionally removed during the no-change optimization.
+BUILD_STATUS="$(jq -er '.status' "$BUILD_RESULT_FILE")"
+case "$BUILD_STATUS" in
+  built|unchanged) ;;
+  *) echo "Unexpected graph build result: $BUILD_STATUS" >&2; exit 2 ;;
+esac
+VERSION="$(jq -er '.version' "$BUILD_RESULT_FILE")"
+GRAPH_VERSION="$(jq -er '.graphVersion' "$BUILD_RESULT_FILE")"
+[[ "$VERSION" =~ ^[A-Za-z0-9._-]+$ && "$GRAPH_VERSION" =~ ^[A-Za-z0-9._-]+$ ]] || {
+  echo "Builder returned an invalid graph version." >&2; exit 2;
+}
 EXPECTED_MANIFEST="${OSRM_DATA_DIR:-$ROOT/data}/versions/$DATASET/$VERSION/manifest.json"
-if "$ROOT/check-built-graph.sh" "$EXPECTED_MANIFEST"; then
-  :
-else
-  BUILD_RESULT=$?
-  if [[ "$BUILD_RESULT" -eq 10 ]]; then
-    echo "No routing update is needed; the active Gateway registry and containers remain untouched."
-    exit 0
-  fi
-  exit "$BUILD_RESULT"
-fi
+"$ROOT/check-built-graph.sh" "$EXPECTED_MANIFEST"
+echo "Resolved graph version: $GRAPH_VERSION ($BUILD_STATUS)"
 
 echo
 echo "== Step 2/2: start parallel candidate and validate its local route =="
