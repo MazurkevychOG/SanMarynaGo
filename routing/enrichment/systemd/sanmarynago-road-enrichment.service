@@ -1,0 +1,13 @@
+[Unit]
+Description=Build and deploy SanMarynaGO OSM road enrichment data
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+EnvironmentFile=/etc/sanmaryna/road-enrichment.env
+WorkingDirectory=@REPO_DIR@/routing/enrichment
+ExecStart=/bin/bash @REPO_DIR@/routing/enrichment/deploy-road-enrichment.sh
+TimeoutStartSec=0
