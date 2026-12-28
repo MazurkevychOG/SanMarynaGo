@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRoutePath, selectRoutingBackend, probeRoutingBackend } from './server.mjs';
+import { parseRoutePath, selectRoutingBackend, probeRoutingBackend, createGatewayServer } from './server.mjs';
 
 const registry = {
   regions: [
@@ -56,4 +56,34 @@ test('health probe preserves a path prefix in a public OSRM base URL', async () 
   );
   assert.equal(requestedUrl.pathname, '/osrm/albania/nearest/v1/driving/19.5,40.4');
   assert.equal(result.status, 'passed');
+});
+
+
+test('emits request IDs and exposes privacy-safe metrics only with a bearer token', async t => {
+  const server = createGatewayServer({
+    registry: { regions: [{ id: 'test-region', baseUrl: 'https://router.example', bounds: [0, 0, 5, 5] }] },
+    metricsToken: 'test-secret',
+    fetchImpl: async () => ({
+      ok: true, status: 200,
+      headers: { get: () => 'application/json' },
+      text: async () => JSON.stringify({ code: 'Ok', routes: [{ distance: 1234, duration: 456 }] })
+    })
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const route = await fetch(base + '/route/v1/driving/1,1;2,2');
+  assert.equal(route.status, 200);
+  assert.match(route.headers.get('x-request-id'), /^[0-9a-f-]{36}$/);
+  assert.equal((await route.json()).code, 'Ok');
+
+  const denied = await fetch(base + '/internal/metrics');
+  assert.equal(denied.status, 401);
+  const metrics = await fetch(base + '/internal/metrics', { headers: { Authorization: 'Bearer test-secret' } });
+  assert.equal(metrics.status, 200);
+  const body = await metrics.text();
+  assert.match(body, /sanmarynago_gateway_http_requests_total/);
+  assert.match(body, /backend="test-region",result="success"/);
+  assert.match(body, /sanmarynago_gateway_route_duration_ms_count 1/);
+  assert.doesNotMatch(body, /1,1;2,2/);
 });
