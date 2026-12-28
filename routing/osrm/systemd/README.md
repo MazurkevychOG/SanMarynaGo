@@ -57,3 +57,16 @@ sudo journalctl -u sanmarynago-osrm-monitor.service -n 100 --no-pager
 ~~~
 
 Set `OSRM_ALERT_WEBHOOK_URL` to an HTTPS JSON webhook endpoint and, if required, `OSRM_ALERT_WEBHOOK_BEARER_TOKEN` to its bearer token. Keep the environment file private and never commit real credentials. The webhook receives `source`, `region`, `status`, `detail`, `graphVersion` and `timestamp` fields. Repeated one-minute checks do not spam notifications: an outage transition is sent once, recovery is sent once, and an ongoing outage is repeated only after the configured interval.
+
+
+## Low-space graph cleanup
+
+A separate daily timer checks the filesystem containing OSRM graphs. If free space is below 20 GiB, it invokes the retention manager to remove only eligible obsolete graph versions until the reserve is met or no more safe candidates remain. The newest three complete versions, active/candidate registry references, and all Docker-mounted versions (including stopped containers) remain protected. Incomplete graph builds and backup repositories are never removed. If protected data prevents reaching the reserve, the service reports the shortfall rather than deleting protected graphs.
+
+The host bootstrap installs the service and timer but leaves the timer disabled. Review the policy in `routing/osrm/README.md`, then enable it:
+
+~~~bash
+sudo systemctl enable --now sanmarynago-osrm-reclaim.timer
+sudo systemctl start sanmarynago-osrm-reclaim.service
+sudo journalctl -u sanmarynago-osrm-reclaim.service -n 100 --no-pager
+~~~
