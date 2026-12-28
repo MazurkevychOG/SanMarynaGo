@@ -45,16 +45,16 @@ sudo cp routing/backup/systemd/*.service routing/backup/systemd/*.timer /etc/sys
 sudo systemctl daemon-reload
 ~~~
 
-After initializing the repository and verifying credentials, configure an optional private alert webhook in `/etc/sanmarynago/routing-backup.env` (`ROUTING_BACKUP_ALERT_WEBHOOK_URL`). The endpoint receives JSON POST events; an optional bearer token can be set with `ROUTING_BACKUP_ALERT_BEARER_TOKEN`. Keep the URL/token private. Without a webhook, events are still written to the systemd journal.\n\nThen enable daily backup, weekly restore verification and daily freshness monitoring:
+After initializing the repository and verifying credentials, configure an optional private alert webhook in `/etc/sanmarynago/routing-backup.env` (`ROUTING_BACKUP_ALERT_WEBHOOK_URL`). The endpoint receives JSON POST events; an optional bearer token can be set with `ROUTING_BACKUP_ALERT_BEARER_TOKEN`. Keep the URL/token private. Without a webhook, events are still written to the systemd journal.\n\nThen enable daily backup, weekly restore verification, daily freshness monitoring and (after configuring its separate environment file) storage monitoring:
 
 ~~~bash
 sudo systemctl enable --now sanmarynago-routing-backup.timer
 sudo systemctl enable --now sanmarynago-routing-backup-verify.timer
 sudo systemctl start sanmarynago-routing-backup.service
-sudo systemctl status sanmarynago-routing-backup.timer sanmarynago-routing-backup-verify.timer
+sudo systemctl status sanmarynago-routing-backup.timer sanmarynago-routing-backup-verify.timer sanmarynago-storage-monitor.timer
 ~~~
 
-Daily backup retention is seven daily, four weekly and six monthly snapshots. A backup snapshot is confirmed before old snapshots are pruned. The freshness monitor runs daily at 05:00 and alerts if the newest successful snapshot is older than 36 hours (configurable with `ROUTING_BACKUP_MAX_AGE_SECONDS`). While stale, repeat alerts are limited to once per 24 hours by default (`ROUTING_BACKUP_STALE_REPEAT_SECONDS`).
+Daily backup retention is seven daily, four weekly and six monthly snapshots. A backup snapshot is confirmed before old snapshots are pruned. The freshness monitor runs daily at 05:00 and alerts if the newest successful snapshot is older than 36 hours (configurable with ROUTING_BACKUP_MAX_AGE_SECONDS). While stale, repeat alerts are limited to once per 24 hours by default (ROUTING_BACKUP_STALE_REPEAT_SECONDS). The separate storage monitor runs daily at 05:30; see routing/osrm/README for disk thresholds and growth forecasting. Configure its private environment file before enabling it.
 
 ## Manual operations
 
