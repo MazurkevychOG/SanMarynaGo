@@ -50,7 +50,7 @@ if [[ -n "$DOMAIN" ]]; then
     if getent ahosts "$DOMAIN" >/dev/null 2>&1; then
       pass "DNS resolves for $DOMAIN"
     else
-      fail "DNS has no resolvable address for $DOMAIN. Create A/AAAA records before enabling Caddy."
+      warn "DNS does not resolve for $DOMAIN yet. Bootstrap may continue, but Caddy must remain stopped until A/AAAA records are correct."
     fi
   else
     fail "Invalid routing hostname: provide a hostname only, without scheme, path or port."
