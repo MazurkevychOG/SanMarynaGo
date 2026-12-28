@@ -2,9 +2,10 @@
 set -euo pipefail
 
 # One-time bootstrap for a clean Ubuntu 22.04/24.04 routing host.
-# Run as root: sudo bash install-ubuntu-host.sh [site-origin] [repo-branch]
+# Run as root: sudo bash install-ubuntu-host.sh [site-origin] [repo-branch] [routing-domain]
 SITE_ORIGIN="${1:-}"
 REPO_BRANCH="${2:-feature/navigation-mvp}"
+ROUTING_DOMAIN="${3:-}"
 REPO_URL="https://github.com/MazurkevychOG/SanMarynaGo.git"
 REPO_DIR="${SANMARYNAGO_REPO_DIR:-/opt/sanmarynago}"
 CONFIG_DIR="/etc/sanmaryna"
@@ -21,6 +22,12 @@ fi
   exit 2
 }
 [[ "$REPO_BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "Invalid Git branch name." >&2; exit 2; }
+if [[ -n "$ROUTING_DOMAIN" ]]; then
+  [[ "$ROUTING_DOMAIN" =~ ^[A-Za-z0-9.-]+$ && "$ROUTING_DOMAIN" != .* && "$ROUTING_DOMAIN" != *..* ]] || {
+    echo "Routing domain must be a hostname only, without scheme, path or port." >&2
+    exit 2
+  }
+fi
 [[ -f /etc/os-release ]] || { echo "Cannot identify Linux distribution." >&2; exit 2; }
 . /etc/os-release
 [[ "$ID" == "ubuntu" && ( "$VERSION_ID" == "22.04" || "$VERSION_ID" == "24.04" ) ]] || {
@@ -49,6 +56,24 @@ curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
 apt-get update
 apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin nodejs
 systemctl enable --now docker
+
+echo "== Install Caddy from its official stable apt repository =="
+install -m 0755 -d /usr/share/keyrings
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
+apt-get update
+apt-get install -y caddy
+systemctl disable --now caddy
+install -d -m 0755 /etc/caddy/sanmarynago/osrm
+install -m 0644 "$REPO_DIR/routing/deployment/Caddyfile.example" /etc/caddy/sanmarynago/Caddyfile.example
+if [[ -n "$ROUTING_DOMAIN" ]]; then
+  sed "s/routing.example.net/$ROUTING_DOMAIN/g" "$REPO_DIR/routing/deployment/Caddyfile.example" > /etc/caddy/Caddyfile
+  caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+  echo "Caddy configured for $ROUTING_DOMAIN but remains stopped until DNS and firewall are verified."
+else
+  echo "Caddy is installed but disabled. Configure /etc/caddy/Caddyfile after obtaining a domain."
+fi
+
 docker compose version
 node --version
 
@@ -94,7 +119,7 @@ echo "Gateway:         http://127.0.0.1:8080"
 echo "Road enrichment: http://127.0.0.1:8082"
 echo "Weekly refresh:   systemctl list-timers sanmarynago-road-enrichment.timer"
 echo
-echo "IMPORTANT: no public port was opened and no TLS proxy/domain was configured."
-echo "Configure HTTPS reverse proxy paths /routing/ and /road-enrichment/ before using these APIs from browsers."
+echo "Caddy package is installed; service activation depends on domain/DNS readiness."
+echo "Configure and start Caddy after DNS points to this host; allow inbound TCP 80/443 in provider and host firewalls."
 echo "The Gateway has no active route coverage until a validated regional OSRM graph is deployed and registered."
-echo "Review firewall rules; expose only SSH and HTTPS (normally 22/tcp and 443/tcp)."
+echo "Review firewall rules; expose only SSH and HTTPS (normally 22/tcp, 80/tcp and 443/tcp)."
