@@ -249,7 +249,7 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
     let activeBackend = backend;
     selectedBackend = activeBackend.id || 'regional';
     const requestBackend = async target => {
-      const upstreamUrl = new URL(target.baseUrl.replace(/\\/$/, '') + url.pathname);
+      const upstreamUrl = new URL(target.baseUrl.replace(/\/$/, '') + url.pathname);
       for (const [key, value] of url.searchParams) if (ALLOWED_QUERY.has(key)) upstreamUrl.searchParams.append(key, value);
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), requestTimeoutMs);
