@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { watch } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname, basename, resolve } from 'node:path';
@@ -99,12 +100,39 @@ export async function probeRoutingBackend(backend, fetchImpl = fetch, timeoutMs 
     return { id: backend.id, status: 'failed', reason: controller.signal.aborted ? 'timeout' : 'connection or response error' };
   } finally { clearTimeout(timer); }
 }
-export function createGatewayServer({ registry, allowedOrigins = [], rateLimit = 60, requestTimeoutMs = 12_000, fetchImpl = fetch } = {}) {
+function prometheusEscape(value) {
+  return String(value).replace(/\\\\/g, '\\\\\\\\').replace(/\"/g, '\\\"').replace(/\n/g, '\\n');
+}
+function metricsResponse(metrics) {
+  const lines = ['# HELP sanmarynago_gateway_http_requests_total Total HTTP requests handled by the routing gateway.', '# TYPE sanmarynago_gateway_http_requests_total counter'];
+  for (const [key, value] of metrics.http) { const [method, route, status] = key.split('|'); lines.push('sanmarynago_gateway_http_requests_total{method="' + prometheusEscape(method) + '",route="' + prometheusEscape(route) + '",status="' + status + '"} ' + value); }
+  lines.push('# HELP sanmarynago_gateway_route_requests_total Total route proxy outcomes by backend.', '# TYPE sanmarynago_gateway_route_requests_total counter');
+  for (const [key, value] of metrics.routes) { const [backend, result] = key.split('|'); lines.push('sanmarynago_gateway_route_requests_total{backend="' + prometheusEscape(backend) + '",result="' + result + '"} ' + value); }
+  lines.push('# HELP sanmarynago_gateway_route_duration_ms_sum Sum of route request durations in milliseconds.', '# TYPE sanmarynago_gateway_route_duration_ms_sum counter', 'sanmarynago_gateway_route_duration_ms_sum ' + metrics.durationSum, '# HELP sanmarynago_gateway_route_duration_ms_count Number of completed route proxy requests.', '# TYPE sanmarynago_gateway_route_duration_ms_count counter', 'sanmarynago_gateway_route_duration_ms_count ' + metrics.durationCount);
+  return lines.join('\n') + '\n';
+}
+export function createGatewayServer({ registry, allowedOrigins = [], rateLimit = 60, requestTimeoutMs = 12_000, fetchImpl = fetch, metricsToken = process.env.ROUTING_METRICS_TOKEN || '' } = {}) {
   if (!registry || !Array.isArray(registry.regions)) throw new Error('A routing region registry is required.');
   const allow = new Set(allowedOrigins);
   const limit = createRateLimiter({ max: rateLimit });
+  const metrics = { http: new Map(), routes: new Map(), durationSum: 0, durationCount: 0 };
 
   return http.createServer(async (req, res) => {
+    const requestId = randomUUID();
+    const startedAt = Date.now();
+    const requestUrl = new URL(req.url, 'http://gateway.local');
+    const routeKind = requestUrl.pathname.startsWith('/route/v1/') ? 'route' : requestUrl.pathname === '/health' ? 'health' : requestUrl.pathname === '/ready' ? 'ready' : requestUrl.pathname === '/v1/regions' ? 'regions' : requestUrl.pathname === '/internal/metrics' ? 'metrics' : 'other';
+    let selectedBackend = 'none', routeResult = '';
+    res.setHeader('X-Request-Id', requestId);
+    res.on('finish', () => {
+      const durationMs = Date.now() - startedAt;
+      const httpKey = [req.method, routeKind, res.statusCode].join('|');
+      metrics.http.set(httpKey, (metrics.http.get(httpKey) || 0) + 1);
+      if (routeKind === 'route') { const result = routeResult || (res.statusCode < 400 ? 'success' : 'error'); const key = [selectedBackend, result].join('|'); metrics.routes.set(key, (metrics.routes.get(key) || 0) + 1); metrics.durationSum += durationMs; metrics.durationCount += 1; }
+      // Do not log request URLs or coordinates; they can reveal user movements.
+      process.stdout.write(JSON.stringify({ event: 'http_request', requestId, method: req.method, route: routeKind, status: res.statusCode, durationMs, backend: selectedBackend, ...(routeKind === 'route' ? { result: routeResult || (res.statusCode < 400 ? 'success' : 'error') } : {}) }) + '\n');
+    });
+
     const origin = req.headers.origin;
     if (origin && (allow.has('*') || allow.has(origin))) {
       res.setHeader('Access-Control-Allow-Origin', allow.has('*') ? '*' : origin);
@@ -119,7 +147,16 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
     if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
     if (req.method !== 'GET') { json(res, 405, { code: 'MethodNotAllowed', message: 'Only GET is supported.' }); return; }
 
-    const url = new URL(req.url, 'http://gateway.local');
+    const url = requestUrl;
+    if (url.pathname === '/internal/metrics') {
+      if (!metricsToken) { json(res, 404, { code: 'NotFound', message: 'Not found.' }); return; }
+      const authorization = String(req.headers.authorization || '');
+      const supplied = Buffer.from(authorization.replace(/^Bearer\s+/i, ''));
+      const expected = Buffer.from(metricsToken);
+      if (!/^Bearer\s+/i.test(authorization) || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) { json(res, 401, { code: 'Unauthorized', message: 'Metrics authentication required.' }); return; }
+      res.writeHead(200, { 'Content-Type': 'text/plain; version=0.0.4; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(metricsResponse(metrics)); return;
+    }
     if (url.pathname === '/health') { json(res, 200, { status: 'ok' }); return; }
     if (url.pathname === '/ready') {
       const backends = [...registry.regions.filter(region => region.enabled !== false), ...(registry.crossRegion && registry.crossRegion.enabled !== false ? [registry.crossRegion] : [])];
@@ -141,16 +178,19 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
     if (!coordinates) { json(res, 400, { code: 'InvalidRouteRequest', message: 'Expected /route/v1/driving/lon,lat;lon,lat with valid global coordinates.' }); return; }
     const backend = selectRoutingBackend(coordinates, registry);
     if (!backend) {
+      routeResult = 'no_coverage';
       json(res, 422, { code: 'NoRoutingCoverage', message: 'No single connected routing graph covers every requested coordinate.' });
       return;
     }
 
+    selectedBackend = backend.id || 'regional';
     const upstreamUrl = new URL(backend.baseUrl.replace(/\/$/, '') + url.pathname);
     for (const [key, value] of url.searchParams) if (ALLOWED_QUERY.has(key)) upstreamUrl.searchParams.append(key, value);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), requestTimeoutMs);
     try {
       const upstream = await fetchImpl(upstreamUrl, { headers: { Accept: 'application/json' }, signal: controller.signal });
+      routeResult = upstream.ok ? 'success' : 'upstream_error';
       const body = await upstream.text();
       if (body.length > 5_000_000) { json(res, 502, { code: 'UpstreamResponseTooLarge', message: 'The routing provider returned an oversized response.' }); return; }
       res.writeHead(upstream.status, {
@@ -161,6 +201,7 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
       });
       res.end(body);
     } catch (error) {
+      routeResult = controller.signal.aborted ? 'timeout' : 'backend_unavailable';
       json(res, 502, { code: 'RoutingBackendUnavailable', message: controller.signal.aborted ? 'The routing backend timed out.' : 'The routing backend could not be reached.' });
     } finally {
       clearTimeout(timeout);
@@ -180,7 +221,7 @@ async function main() {
   const allowedOrigins = String(process.env.ROUTING_ALLOWED_ORIGINS || '').split(',').map(value => value.trim()).filter(Boolean);
   const port = Number(process.env.PORT || 8080);
   const host = process.env.HOST || '127.0.0.1';
-  const server = createGatewayServer({ registry, allowedOrigins, rateLimit: Number(process.env.ROUTING_RATE_LIMIT || 60) });
+  const server = createGatewayServer({ registry, allowedOrigins, rateLimit: Number(process.env.ROUTING_RATE_LIMIT || 60), metricsToken: process.env.ROUTING_METRICS_TOKEN || '' });
   server.listen(port, host, () => process.stdout.write('Routing gateway listening on ' + host + ':' + port + '\\n'));
 
   // Watch the containing directory so atomic rename-based registry deployments are observed.
