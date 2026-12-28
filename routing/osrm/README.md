@@ -342,3 +342,18 @@ OSRM_MAX_DURATION_CHANGE_PERCENT=60 \
 ~~~
 
 The candidate is compared with the prior graph using the same route IDs and exact coordinate pairs. A missing route, changed coordinates, or absolute distance/duration deviation above the configured thresholds fails the build before its manifest can be marked validated. Defaults are 30% for distance and 60% for duration. The comparison report is embedded in the new graph manifest. If no baseline manifest is supplied (for a first-ever graph build), the build reports that comparison was skipped; representative route tests remain mandatory. This is a sampled regression gate, not proof that every road segment is present. No live registry or production route is switched.
+
+
+## Automatic baseline discovery from the active Gateway registry
+
+The end-to-end lifecycle now resolves the previous graph manifest automatically before building. It reads the active registry from `ROUTING_REGISTRY_PATH` (default: `routing/gateway/config/regions.json`), matches the exact backend ID, dataset path and enabled/validated status, then locates the immutable manifest for the active graph version under `OSRM_DATA_DIR/versions`. The manifest must contain a passing representative coverage report. If found, the lifecycle exports it as `OSRM_BASELINE_COVERAGE_MANIFEST`, so the route regression comparison runs without manual path entry.
+
+For a first deployment (no active backend with that ID), comparison is explicitly skipped and reported. An invalid registry, ambiguous match, missing active manifest or unvalidated baseline stops the lifecycle instead of silently skipping the comparison. An explicit `OSRM_BASELINE_COVERAGE_MANIFEST` still overrides automatic discovery. The resolver is read-only and does not edit the registry, graph files or running services.
+
+~~~bash
+ROUTING_REGISTRY_PATH=/opt/sanmarynago/routing/gateway/config/regions.json \
+OSRM_DATA_DIR=/var/lib/sanmarynago/osrm \
+OSRM_COVERAGE_TESTS_FILE=/etc/sanmarynago/coverage-tests.json \
+./run-region-lifecycle.sh REGION_ID DATASET OSM_REGION_PATH VERSION PORT HTTPS_BASE_URL \
+  WEST,SOUTH,EAST,NORTH HEALTH_LON,HEALTH_LAT ORIGIN_LON,ORIGIN_LAT DEST_LON,DEST_LAT
+~~~
