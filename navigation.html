@@ -181,7 +181,7 @@ const R=6371000,rad=x=>x*Math.PI/180,dLat=rad(b[1]-a[1]),dLon=rad(b[0]-a[0]),v=M
   const payload=await response.json();
   if(payload.code!=='Ok'||!Array.isArray(payload.routes)||!payload.routes.length)throw Error(payload.message||'No route found');
   const route=payload.routes[0];
-  if(!route.geometry||!Array.isArray(route.geometry.coordinates)||!Number.isFinite(route.distance)||!Number.isFinite(route.duration))throw Error('Routing service returned an invalid route');
+  if(!route.geometry||!Array.isArray(route.geometry.coordinates)||route.geometry.coordinates.length<2||!Number.isFinite(route.distance)||route.distance<=0||!Number.isFinite(route.duration)||route.duration<=0)throw Error('Routing service returned an invalid route');
   const steps=(route.legs||[]).flatMap(leg=>leg.steps||[]).filter(step=>step.maneuver);
   if(!steps.length)throw Error('Routing service returned no navigation instructions');
   return {geometry:route.geometry,distance:route.distance,duration:route.duration,steps:steps};
