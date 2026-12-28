@@ -123,7 +123,7 @@ Apply mode takes the exclusive recovery lock, refuses to proceed if a promotion 
 - GET /health — gateway process health only.
 - GET /ready — probes all enabled OSRM backends via /nearest; HTTP 200 only when every enabled backend passes, otherwise HTTP 503.
 - GET /v1/regions — enabled region IDs/bounds and cross-region availability.
-- GET /v1/coverage?coordinates=lon,lat;lon,lat — explains the selected graph, matching regional candidates and why a regional or cross-region graph is required.
+- GET /v1/coverage?coordinates=lon,lat;lon,lat — rate-limited diagnostic that explains the selected graph, matching regional candidates and why a regional or cross-region graph is required.
 - GET /route/v1/driving/{lon,lat;lon,lat} — OSRM-compatible driving route proxy.
 - GET /internal/metrics — Prometheus text metrics; available only when ROUTING_METRICS_TOKEN is configured and a matching Bearer token is supplied.
 
