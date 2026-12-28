@@ -65,8 +65,8 @@ IFS=',' read -r ORIGIN_LON ORIGIN_LAT <<< "$ORIGIN"
 [[ -n "${WEST:-}" && -n "${SOUTH:-}" && -n "${EAST:-}" && -n "${NORTH:-}" && -n "${HEALTH_LON:-}" && -n "${HEALTH_LAT:-}" ]] || usage
 # The strict registry validator performs complete numeric/range and bounds checks.
 
-echo "Detecting adaptive OSRM runtime limits…"
-eval "$(bash "$ROOT/detect-host-profile.sh")"
+echo "Allocating a non-overcommitted OSRM runtime slice…"
+eval "$(bash "$ROOT/allocate-runtime-resources.sh" "$REGION_ID")"
 
 CONTAINER_NAME="sanmarynago-osrm-${REGION_ID}-candidate"
 if docker container inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
@@ -80,7 +80,7 @@ docker run -d --name "$CONTAINER_NAME" --restart unless-stopped \
   --label "com.sanmarynago.local-port=$PORT" \
   --cpus="$OSRM_RUNTIME_CPUS" --memory="$OSRM_RUNTIME_MEMORY_BYTES" \
   -p "127.0.0.1:$PORT:5000" -v "$BUILD_DIR:/data:ro" "$GRAPH_IMAGE" \
-  osrm-routed --threads "$OSRM_RUNTIME_THREADS" --algorithm mld "/data/$GRAPH_NAME.osrm" >/dev/null
+  osrm-routed --threads "$OSRM_ALLOCATED_THREADS" --algorithm mld "/data/$GRAPH_NAME.osrm" >/dev/null
 
 cleanup_on_failure() {
   if [[ "${CANDIDATE_READY:-false}" != true ]]; then
