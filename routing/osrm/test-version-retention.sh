@@ -22,6 +22,10 @@ DRY_RUN="$(bash "$SCRIPT_DIR/manage-region-versions.sh" sample --keep 2)"
 printf '%s\\n' "$DRY_RUN"
 grep -q 'WOULD REMOVE v1' <<< "$DRY_RUN"
 [[ -d "$TMP/data/versions/sample/v1" ]]
+SPACE_PLAN="$(bash "$SCRIPT_DIR/manage-region-versions.sh" sample --keep 2 --min-free-gib 999999)"
+grep -q "Free-space target: 999999 GiB" <<< "$SPACE_PLAN"
+grep -q "WOULD REMOVE v1" <<< "$SPACE_PLAN"
+[[ -d "$TMP/data/versions/sample/v1" ]]
 bash "$SCRIPT_DIR/manage-region-versions.sh" sample --keep 2 --apply >/dev/null
 [[ ! -d "$TMP/data/versions/sample/v1" ]]
 [[ -d "$TMP/data/versions/sample/v2" && -d "$TMP/data/versions/sample/v3" ]]
