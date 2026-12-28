@@ -121,7 +121,8 @@ Apply mode takes the exclusive recovery lock, refuses to proceed if a promotion 
 ## Endpoints
 
 - GET /health — gateway process health only.
-- GET /ready — probes all enabled OSRM backends via /nearest; HTTP 200 only when every enabled backend passes, otherwise HTTP 503.
+- GET /ready — cached readiness snapshot; HTTP 200 only when every enabled OSRM backend passed its latest scheduled `/nearest` probe, otherwise HTTP 503. It does not wait for live probes on each request.
+- GET /v1/backends/health — rate-limited, privacy-safe status for each enabled backend (`regional` / `cross-region`, `passed` / `failed` / `unknown` / `skipped`, last check time and a sanitized reason). It never returns backend URLs or health-check coordinates.
 - GET /v1/regions — enabled region IDs/bounds and cross-region availability.
 - GET /v1/coverage?coordinates=lon,lat;lon,lat — rate-limited diagnostic that explains the selected graph, matching regional candidates and why a regional or cross-region graph is required.
 - GET /route/v1/driving/{lon,lat;lon,lat} — OSRM-compatible driving route proxy.
@@ -150,6 +151,8 @@ The gateway can retry a route on the configured `crossRegion` backend only when 
 - ROUTING_ALLOWED_ORIGINS — comma-separated exact browser origins.
 - ROUTING_RATE_LIMIT — per-process/IP requests per minute (default 60).\n- `circuitFailureThreshold` / `circuitCooldownMs` — optional `createGatewayServer` settings; defaults are 2 consecutive transport failures and 30,000 ms cooldown.
 - HOST / PORT — bind address/port.
+
+The gateway refreshes enabled backend health in the background every 30 seconds by default (configurable through `healthCheckIntervalMs` in `createGatewayServer`; individual probes time out after 4 seconds by default). The initial probe starts at server startup. Health results are cached in memory and exposed through `/ready` and `/v1/backends/health`; closing the HTTP server stops the refresh timer. A skipped probe means that backend has no configured `healthCheckCoordinate` and must be configured before it can pass readiness. The health monitor is diagnostic: route requests still use transport-level failover and the circuit breaker as the final live check.
 
 The gateway uses Node's built-in HTTP/fetch APIs and has no third-party runtime dependencies. The in-memory rate limiter is not distributed protection; keep infrastructure-level limits at the proxy/firewall.
 
