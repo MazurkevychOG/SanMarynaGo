@@ -58,7 +58,10 @@ OSM_DATA_TIMESTAMP="$(jq -er '.osmDataTimestamp' "$MANIFEST")"
 DATA_SOURCE="$(jq -er '.dataSource' "$MANIFEST")"
 DATA_REGION_PATH="$(jq -er '.dataRegionPath' "$MANIFEST")"
 COVERAGE_STATUS="$(jq -er '.coverageStatus' "$MANIFEST")"
-[[ "$COVERAGE_STATUS" == "validated" ]] || { echo "Graph manifest is not validated (coverageStatus=$COVERAGE_STATUS)." >&2; exit 2; }
+[[ "$COVERAGE_STATUS" == "validated" ]] || { echo "Graph manifest is not coverage-validated (coverageStatus=$COVERAGE_STATUS)." >&2; exit 2; }
+COVERAGE_TEST_COUNT="$(jq -er '.coverageTest.testCount' "$MANIFEST")"
+[[ "$COVERAGE_TEST_COUNT" =~ ^[0-9]+$ ]] && (( COVERAGE_TEST_COUNT >= 3 )) || { echo "Candidate requires at least 3 passing representative coverage routes in its manifest." >&2; exit 2; }
+[[ "$(jq -er '.coverageTest.status' "$MANIFEST")" == "passed" ]] || { echo "Coverage suite did not pass." >&2; exit 2; }
 [[ -s "$BUILD_DIR/$GRAPH_NAME.osrm" ]] || { echo "Graph file missing: $BUILD_DIR/$GRAPH_NAME.osrm" >&2; exit 2; }
 [[ "$DATA_SOURCE" == "geofabrik" ]] || { echo "Unsupported dataSource in manifest: $DATA_SOURCE" >&2; exit 2; }
 
@@ -130,6 +133,9 @@ if [[ "$CONFIGURE_CADDY" == "--configure-caddy" ]]; then
   curl -fsS --retry 10 --retry-delay 2 --retry-connrefused --max-time 10 \
     "$PUBLIC_URL/nearest/v1/driving/$HEALTH_COORD?number=1" | jq -e '.code == "Ok" and (.waypoints | length > 0)' >/dev/null
   OSRM_BASE_URL="$PUBLIC_URL" OSRM_TEST_COORDINATES="$ORIGIN;$DESTINATION" "$ROOT/test-route.sh"
+  if [[ -n "${OSRM_COVERAGE_TESTS_FILE:-}" ]]; then
+    node "$ROOT/validate-coverage-suite.mjs" "$PUBLIC_URL" "$OSRM_COVERAGE_TESTS_FILE" >/dev/null
+  fi
 fi
 CHECKED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 CANDIDATE_FILE="$GATEWAY_DIR/candidate-$REGION_ID.json"
@@ -146,12 +152,14 @@ jq -n \
   --argjson bounds "[$WEST,$SOUTH,$EAST,$NORTH]" \
   --argjson healthCoordinate "[$HEALTH_LON,$HEALTH_LAT]" \
   --argjson smokeCoordinate "[$ORIGIN_LON,$ORIGIN_LAT]" \
+  --slurpfile coverageTest "$MANIFEST" \
   '{
     id:$id, baseUrl:$baseUrl, bounds:$bounds, enabled:true,
     dataSource:$dataSource, dataRegionPath:$dataRegionPath,
     osmDataTimestamp:$osmDataTimestamp, graphVersion:$graphVersion,
     graphBuiltAt:$graphBuiltAt, coverageStatus:"validated",
     smokeTest:{status:"passed",checkedAt:$checkedAt,coordinate:$smokeCoordinate},
+    coverageTest:$coverageTest[0].coverageTest,
     healthCheckCoordinate:$healthCoordinate
   }' > "$CANDIDATE_TEMP"
 
