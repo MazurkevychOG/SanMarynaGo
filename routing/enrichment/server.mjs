@@ -20,8 +20,11 @@ const cellKey = (lon, lat) => Math.floor(lon / CELL_SIZE) + ':' + Math.floor(lat
 function tagsOf(feature) {
   const p = feature.properties || {};
   const tags = p.tags && typeof p.tags === 'object' ? p.tags : p;
+  const rawId = String(p['@id'] ?? p.id ?? tags['@id'] ?? '').trim();
+  const osmType = String(p['@type'] ?? 'way').trim().toLowerCase();
+  const osmId = rawId ? (rawId.includes('/') ? rawId : osmType + '/' + rawId) : '';
   return {
-    osmId: String(p['@id'] ?? p.id ?? tags['@id'] ?? '').trim(),
+    osmId,
     ...Object.fromEntries(['surface', 'smoothness', 'incline'].map(k => [k, String(tags[k] || '').trim().toLowerCase()]))
   };
 }
