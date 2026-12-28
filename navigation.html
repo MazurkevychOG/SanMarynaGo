@@ -234,14 +234,18 @@ button,select{background:var(--button);color:var(--text);border:1px solid var(--
   if(isReroute)showStep();
   renderRouteChoices();
  }
+ function getRouteChoiceMetrics(route,fastestDuration){
+  const deltaSeconds=Math.max(0,Math.round(route.duration-fastestDuration));
+  return {distanceKm:route.distance/1000,durationMinutes:Math.round(route.duration/60),deltaSeconds:deltaSeconds,isFastest:deltaSeconds===0};
+ }
  function renderRouteChoices(){
   const box=$('routechoices');box.replaceChildren();
   if(routeCandidates.length<2||navigating){box.style.display='none';return;}
   const fastest=Math.min(...routeCandidates.map(route=>route.duration));
   routeCandidates.forEach((route,index)=>{
    const button=document.createElement('button');button.type='button';button.className='route-option';button.setAttribute('aria-pressed',String(index===selectedRouteIndex));
-   const label=document.createElement('span');const title=document.createElement('b');title.textContent='Route '+(index+1)+(route.duration===fastest?' · Fastest':'');
-   const detail=document.createElement('small');const delta=route.duration-fastest;detail.textContent=(route.distance/1000).toFixed(1)+' km · '+Math.round(route.duration/60)+' min'+(delta>=60?' · +'+Math.round(delta/60)+' min vs fastest':delta>15?' · +'+Math.round(delta)+' sec vs fastest':'');
+   const label=document.createElement('span');const metrics=getRouteChoiceMetrics(route,fastest);const title=document.createElement('b');title.textContent='Route '+(index+1)+(metrics.isFastest?' · Fastest':'');
+   const detail=document.createElement('small');detail.textContent=metrics.distanceKm.toFixed(1)+' km · '+metrics.durationMinutes+' min'+(metrics.deltaSeconds>=60?' · +'+Math.round(metrics.deltaSeconds/60)+' min vs fastest':metrics.deltaSeconds>15?' · +'+metrics.deltaSeconds+' sec vs fastest':'');
    label.append(title,detail);const selected=document.createElement('strong');selected.textContent=index===selectedRouteIndex?'Selected':'Choose';
    button.append(label,selected);button.onclick=()=>{if(navigating)return;applyRouteCandidate(index,false);};box.append(button);
   });
@@ -258,7 +262,7 @@ button,select{background:var(--button);color:var(--text);border:1px solid var(--
   if(requestId!==routeRequestId||!destination||destination[0]!==requestedDestination[0]||destination[1]!==requestedDestination[1])return;
   routeRequestController=null;routeCandidates=result.routes;routeProvider=result.provider;
   if(isReroute){const fastestIndex=routeCandidates.reduce((best,route,index,all)=>route.duration<all[best].duration?index:best,0);applyRouteCandidate(fastestIndex,true);}
-  else applyRouteCandidate(0,false);
+  else{const fastestIndex=routeCandidates.reduce((best,route,index,all)=>route.duration<all[best].duration?index:best,0);applyRouteCandidate(fastestIndex,false);}
  }
  $('route').onclick=async()=>{try{await buildRoute(false);}catch(e){info.textContent=e.message||'Could not build route';}finally{$('route').disabled=false;}};
  $('startnav').onclick=()=>{if(!activeRoute||!navSteps.length)return;navigating=true;cameraFollow=true;$('locate').classList.add('active');$('overview').style.display='block';stepIndex=0;lastSpokenStep=-1;lastSpokenStage=0;document.body.classList.add('nav-active');$('startnav').style.display='none';$('stopnav').style.display='block';showStep();ensureGpsWatch();status.textContent='Navigation active · keep this page open';if(current){const camera={center:current,zoom:16,duration:650};if(smoothedHeading!==null)camera.bearing=smoothedHeading;map.easeTo(camera);}};
