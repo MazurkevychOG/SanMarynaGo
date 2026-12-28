@@ -11,12 +11,12 @@ else
 fi
 
 cat > "$TMP/valid.json" <<'EOF'
-{"graphVersion":"sample-v2","coverageStatus":"validated"}
+{"graphVersion":"sample-v2","coverageStatus":"validated","coverageTest":{"status":"passed","testCount":3}}
 EOF
 bash "$ROOT/check-built-graph.sh" "$TMP/valid.json" >/dev/null
 
 cat > "$TMP/unvalidated.json" <<'EOF'
-{"graphVersion":"sample-v3","coverageStatus":"unverified"}
+{"graphVersion":"sample-v3","coverageStatus":"unverified","coverageTest":null}
 EOF
 if bash "$ROOT/check-built-graph.sh" "$TMP/unvalidated.json" >/dev/null 2>&1; then
   echo "Expected unvalidated graph manifest to be rejected." >&2; exit 1
