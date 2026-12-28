@@ -124,6 +124,7 @@ done
 [[ "$READY" == true ]] || { echo "Candidate OSRM did not become ready at health coordinate $HEALTH_COORD." >&2; exit 1; }
 
 OSRM_BASE_URL="$LOCAL_URL" OSRM_TEST_COORDINATES="$ORIGIN;$DESTINATION" "$ROOT/test-route.sh"
+node "$ROOT/validate-coverage-suite.mjs" "$LOCAL_URL" "$OSRM_COVERAGE_TESTS_FILE" >/dev/null
 
 if [[ "$CONFIGURE_CADDY" == "--configure-caddy" ]]; then
   DEPLOY_ROOT="$(cd "$ROOT/../deployment" && pwd)"
