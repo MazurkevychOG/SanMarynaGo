@@ -7,3 +7,6 @@ routing/gateway/config/regions.next.json
 routing/osrm/data/
 routing/gateway/config/regions.json.backup-*
 routing/gateway/config/regions.json.next-*
+
+# Generated OSM road enrichment extracts
+routing/enrichment/data/
