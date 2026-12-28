@@ -89,3 +89,8 @@ During active navigation, each usable GPS fix is checked against the previous us
 ## Heading-aware route matching
 
 The route matcher can use a fresh smoothed GPS heading when vehicle speed is at least 7.2 km/h. It adds a bounded direction-mismatch penalty to candidate segment scores, helping choose the route leg that agrees with the vehicle's direction at crossings and overlapping geometry. The actual nearest lateral distance is tracked independently and remains the input to off-route detection. Missing, stale-for-this-fix or low-speed headings are ignored; heading is a tie-breaker rather than a replacement for GPS proximity. Automated tests cover a route crossing with opposing directions and verify that the lateral distance remains accurate.
+
+
+## Speed- and maneuver-aware turn announcements
+
+The first voice warning adapts to vehicle speed: 350 m below 40 km/h, 500 m from 40 to below 70 km/h, and 800 m from 70 km/h upward. Complex maneuvers (forks, merges, roundabouts, ramps, end-of-road maneuvers and sharp turns) receive an extended lead distance of 700 m at lower speeds or 1,100 m at higher speeds. The final warning remains 150 m for ordinary turns and moves to 220 m for complex maneuvers. Each warning stage is still announced only once per maneuver, and voice guidance can be disabled independently. Automated tests cover speed bands, complex maneuver classes and repeat suppression.
