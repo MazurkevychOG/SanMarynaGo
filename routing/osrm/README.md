@@ -203,4 +203,27 @@ sudo systemctl status sanmarynago-osrm-monitor.timer
 sudo journalctl -u sanmarynago-osrm-monitor.service -n 100 --no-pager
 ~~~
 
-The timer checks every minute. Recovery attempts for the same region are limited by a five-minute cooldown to prevent restart loops. The service runs as the `osrm` user in the Docker group and expects the private registry at `/opt/sanmarynago/routing/gateway/config/regions.json`. Each enabled region must have a healthCheckCoordinate and exactly one matching container label set. The monitor makes at most one start/restart attempt per backend per run. Persistent failures remain visible as a failed systemd service and in the journal; connect those logs to an alerting service when operational notifications are required.
+The timer checks every minute. Recovery attempts for the same region are limited by a five-minute cooldown to prevent restart loops. The service runs as the `osrm` user in the Docker group and expects the private registry at `/opt/sanmarynago/routing/gateway/config/regions.json`. Each enabled region must have a healthCheckCoordinate and exactly one matching container label set.
+
+### Admin outage and recovery notifications
+
+The monitor supports an optional provider-neutral HTTP webhook. It sends a JSON POST when a backend changes to `unhealthy`, when it recovers, and (while it remains unavailable) at the configured repeat interval. The default repeat interval is one hour. Repeated checks in the same state do not create a notification every minute. If no webhook is configured, events are still written to the systemd journal. A webhook delivery failure is logged and does not hide the backend failure.
+
+Create the protected environment file from the template:
+
+~~~bash
+sudo install -d -m 0750 /etc/sanmarynago
+sudo install -o root -g osrm -m 0640 routing/osrm/systemd/osrm-monitor.env.example /etc/sanmarynago/osrm-monitor.env
+sudo nano /etc/sanmarynago/osrm-monitor.env
+~~~
+
+Set `OSRM_ALERT_WEBHOOK_URL` to your alert receiver's HTTPS endpoint. If it requires bearer authentication, set `OSRM_ALERT_WEBHOOK_BEARER_TOKEN`. Do not commit real URLs containing secrets or tokens to Git. The receiver must accept a JSON POST with `source`, `region`, `status` (`unhealthy` or `recovered`), `detail`, `graphVersion` and `timestamp`. The monitor does not assume a specific provider's message format.
+
+After editing the environment file, run:
+
+~~~bash
+sudo systemctl start sanmarynago-osrm-monitor.service
+sudo journalctl -u sanmarynago-osrm-monitor.service -n 100 --no-pager
+~~~
+
+A backend must be deployed with the labelled candidate script. Existing containers deployed before labels were introduced need a controlled redeployment; the monitor reports unmatched containers and does not guess which one to restart.
