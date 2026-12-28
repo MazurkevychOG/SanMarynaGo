@@ -50,6 +50,22 @@ for command in docker curl jq node; do
 done
 
 export OSM_REGION_PATH OSM_DATASET_NAME="$DATASET" OSM_DATA_VERSION="$VERSION"
+REGISTRY="${ROUTING_REGISTRY_PATH:-$ROOT/../gateway/config/regions.json}"
+if [[ -z "${OSRM_BASELINE_COVERAGE_MANIFEST:-}" ]]; then
+  BASELINE_RESULT="$(node "$ROOT/resolve-baseline-manifest.mjs" "$REGISTRY" "${OSRM_DATA_DIR:-$ROOT/data}" "$REGION_ID" "$DATASET" "$OSM_REGION_PATH")" || BASELINE_STATUS=$?
+  BASELINE_STATUS="${BASELINE_STATUS:-0}"
+  if [[ "$BASELINE_STATUS" -eq 0 ]]; then
+    export OSRM_BASELINE_COVERAGE_MANIFEST="$(printf '%s' "$BASELINE_RESULT" | jq -er '.manifestPath')"
+    echo "Automatically resolved active baseline manifest: $OSRM_BASELINE_COVERAGE_MANIFEST"
+  elif [[ "$BASELINE_STATUS" -eq 3 ]]; then
+    echo "No active validated graph for $REGION_ID; this is treated as a first deployment (no baseline comparison)."
+  else
+    echo "Could not safely resolve active graph baseline; refusing to continue." >&2
+    exit "$BASELINE_STATUS"
+  fi
+else
+  echo "Using explicitly supplied baseline manifest: $OSRM_BASELINE_COVERAGE_MANIFEST"
+fi
 export OSRM_TEST_COORDINATES="$ORIGIN;$DESTINATION"
 BUILD_RESULT_FILE="$(mktemp)"
 trap 'rm -f "$BUILD_RESULT_FILE" "${BUILD_RESULT_FILE}.tmp"' EXIT
