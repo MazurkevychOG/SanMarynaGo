@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFile, writeFile, copyFile, rename, open, unlink } from 'node:fs/promises';
+import { readFile, writeFile, rename, open, unlink } from 'node:fs/promises';
 import { dirname, basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { validateRegistry } from './validate-registry.mjs';
@@ -85,9 +85,29 @@ export async function promoteRegion({ registryPath, candidate, routeCoordinates,
     const directory = dirname(registryPath);
     const fileName = basename(registryPath);
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const backupPath = join(directory, fileName + '.backup-' + stamp);
     const tempPath = join(directory, fileName + '.next-' + process.pid);
-    await copyFile(registryPath, backupPath);
+    const currentBytes = await readFile(registryPath);
+    let backupPath;
+    let backupHandle;
+    for (let suffix = 0; suffix < 100; suffix += 1) {
+      const candidatePath = join(directory, fileName + '.backup-' + stamp + '-' + process.pid + (suffix ? '-' + suffix : ''));
+      try {
+        backupHandle = await open(candidatePath, 'wx', 0o600);
+        backupPath = candidatePath;
+        break;
+      } catch (error) {
+        if (error.code !== 'EEXIST') throw error;
+      }
+    }
+    if (!backupHandle) throw new Error('Could not allocate a unique registry backup path.');
+    try {
+      await backupHandle.writeFile(currentBytes);
+    } catch (error) {
+      await backupHandle.close().catch(() => {});
+      await unlink(backupPath).catch(() => {});
+      throw error;
+    }
+    await backupHandle.close();
     try {
       await writeFile(tempPath, JSON.stringify(next, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
       await rename(tempPath, registryPath);
