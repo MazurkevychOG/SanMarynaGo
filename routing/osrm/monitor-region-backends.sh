@@ -6,15 +6,17 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REGISTRY="${ROUTING_REGISTRY_PATH:-$ROOT/../gateway/config/regions.json}"
 RETRIES="${OSRM_MONITOR_RETRIES:-15}"
 DELAY="${OSRM_MONITOR_RETRY_DELAY_SECONDS:-2}"
+COOLDOWN="${OSRM_MONITOR_COOLDOWN_SECONDS:-300}"
+STATE_DIR="${OSRM_MONITOR_STATE_DIR:-/var/lib/sanmarynago-osrm-monitor}"
 LOCK_FILE="${OSRM_MONITOR_LOCK_FILE:-/run/lock/sanmarynago-osrm-monitor.lock}"
 
 [[ -s "$REGISTRY" ]] || { echo "Routing registry is missing or empty: $REGISTRY" >&2; exit 2; }
-[[ "$RETRIES" =~ ^[1-9][0-9]*$ && "$DELAY" =~ ^[1-9][0-9]*$ ]] || { echo "Invalid monitor retry configuration." >&2; exit 2; }
+[[ "$RETRIES" =~ ^[1-9][0-9]*$ && "$DELAY" =~ ^[1-9][0-9]*$ && "$COOLDOWN" =~ ^[1-9][0-9]*$ ]] || { echo "Invalid monitor retry configuration." >&2; exit 2; }
 for command in docker curl jq flock; do
   command -v "$command" >/dev/null 2>&1 || { echo "Missing required command: $command" >&2; exit 2; }
 done
 
-mkdir -p "$(dirname "$LOCK_FILE")"
+mkdir -p "$(dirname "$LOCK_FILE")" "$STATE_DIR"
 exec 9>"$LOCK_FILE"
 flock -n 9 || { echo "Another regional OSRM monitor run is active; skipping."; exit 0; }
 
@@ -77,16 +79,30 @@ for backend in "${BACKENDS[@]}"; do
     return 1
   }
 
+  if [[ "$running" == "true" ]] && probe; then
+    echo "OK $region: local OSRM nearest probe passed."
+    continue
+  fi
+
+  state_file="$STATE_DIR/$region.last-recovery"
+  now="$(date +%s)"
+  if [[ -s "$state_file" ]]; then
+    last_recovery="$(cat "$state_file")"
+    if [[ "$last_recovery" =~ ^[0-9]+$ ]] && (( now - last_recovery < COOLDOWN )); then
+      echo "WARN $region: recovery cooldown is active; last attempt was $((now - last_recovery)) seconds ago."
+      FAILED=1
+      continue
+    fi
+  fi
+
   if [[ "$running" != "true" ]]; then
     echo "RECOVER $region: starting stopped container $container."
     docker start "$container" >/dev/null
-  elif probe; then
-    echo "OK $region: local OSRM nearest probe passed."
-    continue
   else
     echo "RECOVER $region: local OSRM probe failed; restarting container $container."
     docker restart "$container" >/dev/null
   fi
+  printf '%s\\n' "$now" > "$state_file"
 
   if wait_for_probe; then
     echo "RECOVERED $region: OSRM nearest probe passed after container recovery."
