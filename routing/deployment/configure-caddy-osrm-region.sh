@@ -3,9 +3,9 @@ set -euo pipefail
 
 # Add or replace one path-prefixed OSRM candidate route in a running Caddy site.
 # Usage: configure-caddy-osrm-region.sh REGION_ID LOCAL_PORT [--replace]
-REGION_ID="\${1:-}"
-LOCAL_PORT="\${2:-}"
-REPLACE="\${3:-}"
+REGION_ID="${1:-}"
+LOCAL_PORT="${2:-}"
+REPLACE="${3:-}"
 [[ "$REGION_ID" =~ ^[a-z0-9][a-z0-9-]{1,62}$ ]] || {
   echo "Usage: $0 REGION_ID LOCAL_PORT [--replace]" >&2
   exit 2
@@ -19,8 +19,8 @@ REPLACE="\${3:-}"
   exit 2
 }
 
-CADDYFILE="\${CADDYFILE:-/etc/caddy/Caddyfile}"
-SNIPPET_DIR="\${CADDY_OSRM_SNIPPET_DIR:-/etc/caddy/sanmarynago/osrm}"
+CADDYFILE="${CADDYFILE:-/etc/caddy/Caddyfile}"
+SNIPPET_DIR="${CADDY_OSRM_SNIPPET_DIR:-/etc/caddy/sanmarynago/osrm}"
 SNIPPET="$SNIPPET_DIR/$REGION_ID.caddy"
 IMPORT_LINE="import $SNIPPET_DIR/*.caddy"
 
