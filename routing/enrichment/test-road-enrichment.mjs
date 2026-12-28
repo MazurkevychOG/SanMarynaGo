@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildRoadIndex, enrichRoute, parseFeatureLine, createServer } from './server.mjs';
+
+const feature = (properties, coordinates = [[19, 40], [19.01, 40]]) => ({
+  type: 'Feature', properties, geometry: { type: 'LineString', coordinates }
+});
+test('parses GeoJSON text sequence records', () => {
+  const result = parseFeatureLine('\u001e{"type":"Feature","properties":{"surface":"gravel"},"geometry":{"type":"LineString","coordinates":[]}}');
+  assert.equal(result.properties.surface, 'gravel');
+});
+test('matches nearby rough road and returns route-relative distance', () => {
+  const index = buildRoadIndex([feature({ highway: 'track', surface: 'gravel' })]);
+  const warnings = enrichRoute(index.index, [[19.002, 40.0001], [19.004, 40.0001], [19.006, 40.0001]]);
+  assert.equal(warnings.length, 1);
+  assert.equal(warnings[0].type, 'surface');
+  assert.equal(warnings[0].value, 'gravel');
+  assert.ok(warnings[0].toMeters >= warnings[0].fromMeters);
+});
+test('does not warn when no tagged road is within corridor', () => {
+  const index = buildRoadIndex([feature({ surface: 'gravel' })]);
+  assert.deepEqual(enrichRoute(index.index, [[19.002, 40.01], [19.004, 40.01]]), []);
+});
+test('returns incline and smoothness tags', () => {
+  const index = buildRoadIndex([feature({ incline: '9%', smoothness: 'bad' })]);
+  const warnings = enrichRoute(index.index, [[19.002, 40], [19.004, 40]]);
+  assert.deepEqual(new Set(warnings.map(x => x.type)), new Set(['incline', 'smoothness']));
+});
+test('rejects oversized and invalid route input', () => {
+  const index = buildRoadIndex([]);
+  assert.throws(() => enrichRoute(index.index, Array.from({ length: 181 }, () => [19, 40])), /between 2 and 180/);
+  assert.throws(() => enrichRoute(index.index, [[181, 40], [19, 40]]), /Invalid coordinate/);
+});
+test('health and enrichment HTTP endpoints work', async t => {
+  const index = buildRoadIndex([feature({ surface: 'gravel' })]);
+  const server = createServer(index);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const health = await fetch(base + '/health');
+  assert.equal(health.status, 200);
+  assert.equal((await health.json()).indexedSegments, 1);
+  const response = await fetch(base + '/v1/enrich', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ coordinates: [[19.002, 40.0001], [19.004, 40.0001]], corridorMeters: 60 })
+  });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).warnings[0].value, 'gravel');
+});
