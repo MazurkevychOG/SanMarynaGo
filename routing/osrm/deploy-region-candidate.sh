@@ -133,8 +133,10 @@ if [[ "$CONFIGURE_CADDY" == "--configure-caddy" ]]; then
 fi
 CHECKED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 CANDIDATE_FILE="$GATEWAY_DIR/candidate-$REGION_ID.json"
+mkdir -p "$GATEWAY_DIR"
+CANDIDATE_TEMP="$(mktemp "$GATEWAY_DIR/.candidate-$REGION_ID.XXXXXX")"
 TEMP_REGISTRY="$(mktemp)"
-trap 'rm -f "$TEMP_REGISTRY"; cleanup_candidate_route; cleanup_on_failure' EXIT
+trap 'rm -f "$TEMP_REGISTRY" "${CANDIDATE_TEMP:-}"; cleanup_candidate_route; cleanup_on_failure' EXIT
 
 jq -n \
   --arg id "$REGION_ID" --arg baseUrl "$PUBLIC_URL" \
@@ -151,19 +153,21 @@ jq -n \
     graphBuiltAt:$graphBuiltAt, coverageStatus:"validated",
     smokeTest:{status:"passed",checkedAt:$checkedAt,coordinate:$smokeCoordinate},
     healthCheckCoordinate:$healthCoordinate
-  }' > "$CANDIDATE_FILE"
+  }' > "$CANDIDATE_TEMP"
 
-# Validate the candidate in strict mode together with the existing registry when present.
+# Validate the staged candidate in strict mode together with the existing registry when present.
 REGISTRY="$GATEWAY_DIR/config/regions.json"
 if [[ -f "$REGISTRY" ]]; then
-  jq --slurpfile candidate "$CANDIDATE_FILE" \
+  jq --slurpfile candidate "$CANDIDATE_TEMP" \
     '.regions as $regions | {regions: ($regions + [$candidate[0]]), crossRegion: .crossRegion}' \
     "$REGISTRY" > "$TEMP_REGISTRY"
 else
-  jq -n --slurpfile candidate "$CANDIDATE_FILE" '{regions:[$candidate[0]],crossRegion:null}' > "$TEMP_REGISTRY"
+  jq -n --slurpfile candidate "$CANDIDATE_TEMP" '{regions:[$candidate[0]],crossRegion:null}' > "$TEMP_REGISTRY"
 fi
 node "$GATEWAY_DIR/validate-registry.mjs" "$TEMP_REGISTRY" --strict
 
+# Publish the candidate file atomically only after all validation succeeds.
+mv -f "$CANDIDATE_TEMP" "$CANDIDATE_FILE"
 CANDIDATE_READY=true
 trap - EXIT
 rm -f "$TEMP_REGISTRY"
