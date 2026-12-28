@@ -41,13 +41,16 @@ test('rejects oversized and invalid route input', () => {
 });
 test('health and enrichment HTTP endpoints work', async t => {
   const index = buildRoadIndex([feature({ surface: 'gravel' })]);
-  const server = createServer(index);
+  const server = createServer(index, { metadata: { dataset: 'albania', dataBuiltAt: '2026-12-28T00:00:00Z' } });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
   const base = 'http://127.0.0.1:' + server.address().port;
   const health = await fetch(base + '/health');
   assert.equal(health.status, 200);
-  assert.equal((await health.json()).indexedSegments, 1);
+  const healthPayload = await health.json();
+  assert.equal(healthPayload.indexedSegments, 1);
+  assert.equal(healthPayload.dataset, 'albania');
+  assert.equal(healthPayload.dataBuiltAt, '2026-12-28T00:00:00Z');
   const response = await fetch(base + '/v1/enrich', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ coordinates: [[19.002, 40.0001], [19.004, 40.0001]], corridorMeters: 60 })
