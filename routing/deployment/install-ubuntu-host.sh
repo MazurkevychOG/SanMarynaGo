@@ -64,6 +64,15 @@ curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/
 apt-get update
 apt-get install -y caddy
 systemctl disable --now caddy
+
+docker compose version
+node --version
+
+echo "== Fetch SanMarynaGO navigation infrastructure =="
+install -d -m 0755 "$(dirname "$REPO_DIR")"
+git clone --depth 1 --branch "$REPO_BRANCH" "$REPO_URL" "$REPO_DIR"
+cd "$REPO_DIR"
+
 install -d -m 0755 /etc/caddy/sanmarynago/osrm
 install -m 0644 "$REPO_DIR/routing/deployment/Caddyfile.example" /etc/caddy/sanmarynago/Caddyfile.example
 if [[ -n "$ROUTING_DOMAIN" ]]; then
@@ -73,14 +82,6 @@ if [[ -n "$ROUTING_DOMAIN" ]]; then
 else
   echo "Caddy is installed but disabled. Configure /etc/caddy/Caddyfile after obtaining a domain."
 fi
-
-docker compose version
-node --version
-
-echo "== Fetch SanMarynaGO navigation infrastructure =="
-install -d -m 0755 "$(dirname "$REPO_DIR")"
-git clone --depth 1 --branch "$REPO_BRANCH" "$REPO_URL" "$REPO_DIR"
-cd "$REPO_DIR"
 
 install -d -m 0755 "$CONFIG_DIR"
 cat > "$CONFIG_DIR/routing.env" <<EOF
