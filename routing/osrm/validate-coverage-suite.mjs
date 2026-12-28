@@ -8,7 +8,7 @@ const usage = () => {
 };
 const fail = (message) => { throw new Error(message); };
 const parseCoordinate = (value, label) => {
-  if (typeof value !== 'string' || !/^-?(?:\\d+(?:\\.\\d+)?|\\.\\d+),-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)$/.test(value)) fail(label + ' must be "longitude,latitude".');
+  if (typeof value !== 'string' || !/^-?(?:\d+(?:\.\d+)?|\.\d+),-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(value)) fail(label + ' must be "longitude,latitude".');
   const [lon, lat] = value.split(',').map(Number);
   if (!Number.isFinite(lon) || !Number.isFinite(lat) || lon < -180 || lon > 180 || lat < -90 || lat > 90) fail(label + ' is outside valid coordinate ranges.');
   return { lon, lat };
@@ -38,8 +38,8 @@ if (process.argv[2] === '--validate-only') {
   catch (error) { console.error(error.message); process.exit(2); }
 } else {
   if (process.argv.length !== 4) usage();
-  const baseUrl = process.argv[2].replace(/\\/$/, '');
-  if (!/^https?:\\/\\//.test(baseUrl)) { console.error('BASE_URL must use HTTP or HTTPS.'); process.exit(2); }
+  const baseUrl = process.argv[2].replace(/\/$/, '');
+  if (!/^https?:\/\//.test(baseUrl)) { console.error('BASE_URL must use HTTP or HTTPS.'); process.exit(2); }
   const maxSnapDistance = Number(process.env.OSRM_MAX_SNAP_DISTANCE_METERS || 250);
   if (!Number.isFinite(maxSnapDistance) || maxSnapDistance < 0) { console.error('Invalid OSRM_MAX_SNAP_DISTANCE_METERS.'); process.exit(2); }
   try {
@@ -56,8 +56,8 @@ if (process.argv[2] === '--validate-only') {
       if (!(Number.isFinite(route.distance) && route.distance > 0 && Number.isFinite(route.duration) && route.duration > 0 && steps.length > 0)) fail(test.id + ': route has invalid distance, duration or turn-by-turn steps.');
       const waypoints = body.waypoints || [];
       if (waypoints.length !== 2 || waypoints.some(point => !Number.isFinite(point.distance) || point.distance > maxSnapDistance)) fail(test.id + ': a route endpoint snapped more than ' + maxSnapDistance + ' m from its requested coordinate.');
-      results.push({id:test.id,distanceMeters:Math.round(route.distance),durationSeconds:Math.round(route.duration),stepCount:steps.length,maxSnapDistanceMeters:Math.round(Math.max(...waypoints.map(point=>point.distance)))});
-      console.log('PASS ' + test.id + ': ' + Math.round(route.distance) + ' m, ' + steps.length + ' steps.');
+      results.push({id:test.id,origin:test.origin,destination:test.destination,distanceMeters:Math.round(route.distance),durationSeconds:Math.round(route.duration),stepCount:steps.length,maxSnapDistanceMeters:Math.round(Math.max(...waypoints.map(point=>point.distance)))});
+      console.error('PASS ' + test.id + ': ' + Math.round(route.distance) + ' m, ' + steps.length + ' steps.');
     }
     const output = {status:'passed',testCount:results.length,checkedAt:new Date().toISOString(),maxSnapDistanceMeters:maxSnapDistance,results};
     console.log(JSON.stringify(output));
