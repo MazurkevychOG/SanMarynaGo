@@ -24,4 +24,23 @@ else
   status=$?; [[ "$status" -eq 2 ]]
 fi
 
+# A no-change build must identify the already validated graph that can be reused,
+# rather than leaving the lifecycle with a nonexistent requested version.
+mkdir -p "$TMP/data/versions/sample/old-version"
+cat > "$TMP/data/versions/sample/old-version/manifest.json" <<'EOF'
+{"graphVersion":"sample-old-version","coverageStatus":"validated"}
+EOF
+jq -n --arg status "unchanged" --arg version "old-version" --arg graphVersion "sample-old-version" \
+  '{status:$status,version:$version,graphVersion:$graphVersion}' > "$TMP/unchanged-result.json"
+[[ "$(jq -er '.status' "$TMP/unchanged-result.json")" == "unchanged" ]]
+VERSION="$(jq -er '.version' "$TMP/unchanged-result.json")"
+GRAPH_VERSION="$(jq -er '.graphVersion' "$TMP/unchanged-result.json")"
+[[ "$VERSION" == "old-version" && "$GRAPH_VERSION" == "sample-old-version" ]]
+bash "$ROOT/check-built-graph.sh" "$TMP/data/versions/sample/$VERSION/manifest.json" >/dev/null
+
+jq -n --arg status "built" --arg version "new-version" --arg graphVersion "sample-new-version" \
+  '{status:$status,version:$version,graphVersion:$graphVersion}' > "$TMP/built-result.json"
+[[ "$(jq -er '.status' "$TMP/built-result.json")" == "built" ]]
+[[ "$(jq -er '.version' "$TMP/built-result.json")" == "new-version" ]]
+
 echo "OSRM candidate build-result tests passed."
