@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Read-only OSM road-endpoint connectivity audit for an .osm.pbf extract.
+"""Read-only OSM road topology audit for an .osm.pbf extract.
 
-This reports topology signals, not definitive road defects: unshared endpoints
-can be legitimate cul-de-sacs, private roads, ferry links or mapping boundaries.
+Connected components are computed at road-way level: two routable ways are
+connected when they share at least one OSM node. SQLite keeps the analysis
+disk-backed so memory use does not grow with the whole region.
 """
 import json
 import os
@@ -11,6 +12,7 @@ import sys
 import tempfile
 from collections import Counter
 from datetime import datetime, timezone
+from itertools import groupby
 
 ROUTABLE_HIGHWAYS = {
     "motorway", "motorway_link", "trunk", "trunk_link", "primary",
@@ -18,6 +20,7 @@ ROUTABLE_HIGHWAYS = {
     "tertiary_link", "unclassified", "residential", "living_street",
     "service", "road", "track",
 }
+TOP_COMPONENT_LIMIT = 20
 
 
 class RoadAudit:
@@ -25,6 +28,7 @@ class RoadAudit:
         self.db = sqlite3.connect(db_path)
         self.db.execute("PRAGMA journal_mode=OFF")
         self.db.execute("PRAGMA synchronous=OFF")
+        self.db.execute("PRAGMA temp_store=FILE")
         self.db.executescript("""
             CREATE TABLE ways(id TEXT PRIMARY KEY, highway TEXT, node_count INTEGER);
             CREATE TABLE way_nodes(node_id TEXT, way_id TEXT,
@@ -52,6 +56,147 @@ class RoadAudit:
         if self.ways % 5000 == 0:
             self.db.commit()
 
+    def _find_component_root(self, way_id):
+        db = self.db
+        path = []
+        current = way_id
+        while True:
+            row = db.execute(
+                "SELECT parent_id FROM component_parent WHERE way_id=?", (current,)
+            ).fetchone()
+            if row is None:
+                raise RuntimeError("Missing component parent for road way " + current)
+            parent = row[0]
+            if parent == current:
+                root = current
+                break
+            path.append(current)
+            current = parent
+        if path:
+            db.executemany(
+                "UPDATE component_parent SET parent_id=? WHERE way_id=?",
+                ((root, item) for item in path)
+            )
+        return root
+
+    def _union_components(self, left, right):
+        left_root = self._find_component_root(left)
+        right_root = self._find_component_root(right)
+        if left_root == right_root:
+            return
+        # Lexicographically stable roots make reports deterministic.
+        parent, child = sorted((left_root, right_root))
+        self.db.execute(
+            "UPDATE component_parent SET parent_id=? WHERE way_id=?",
+            (parent, child)
+        )
+
+    def _component_report(self):
+        db = self.db
+        db.execute("DROP TABLE IF EXISTS component_parent")
+        db.execute("""CREATE TABLE component_parent(
+            way_id TEXT PRIMARY KEY, parent_id TEXT NOT NULL)""")
+        db.execute("INSERT INTO component_parent SELECT id,id FROM ways")
+        db.commit()
+
+        # Stream node incidence from disk; each shared node unions all ways
+        # that touch it. No in-memory adjacency graph is constructed.
+        cursor = db.execute("""
+            SELECT node_id, way_id FROM way_nodes
+            ORDER BY node_id, way_id
+        """)
+        for node_id, rows in groupby(cursor, key=lambda row: row[0]):
+            way_ids = [row[1] for row in rows]
+            if len(way_ids) > 1:
+                anchor = way_ids[0]
+                for way_id in way_ids[1:]:
+                    self._union_components(anchor, way_id)
+        db.commit()
+
+        db.execute("DROP TABLE IF EXISTS component_members")
+        db.execute("""CREATE TABLE component_members(
+            way_id TEXT PRIMARY KEY, root_id TEXT NOT NULL)""")
+        batch = []
+        for (way_id,) in db.execute("SELECT id FROM ways ORDER BY id"):
+            batch.append((way_id, self._find_component_root(way_id)))
+            if len(batch) >= 5000:
+                db.executemany("INSERT INTO component_members VALUES(?,?)", batch)
+                batch.clear()
+        if batch:
+            db.executemany("INSERT INTO component_members VALUES(?,?)", batch)
+        db.commit()
+
+        db.execute("DROP TABLE IF EXISTS component_stats")
+        db.execute("""
+            CREATE TABLE component_stats AS
+            SELECT m.root_id, COUNT(DISTINCT m.way_id) AS way_count,
+                   COUNT(DISTINCT n.node_id) AS node_count
+            FROM component_members m
+            JOIN way_nodes n ON n.way_id=m.way_id
+            GROUP BY m.root_id
+        """)
+        component_count = db.execute("SELECT COUNT(*) FROM component_stats").fetchone()[0]
+        singleton_count = db.execute(
+            "SELECT COUNT(*) FROM component_stats WHERE way_count=1"
+        ).fetchone()[0]
+        small_count = db.execute(
+            "SELECT COUNT(*) FROM component_stats WHERE way_count<=5"
+        ).fetchone()[0]
+        largest = db.execute("""
+            SELECT root_id,way_count,node_count FROM component_stats
+            ORDER BY way_count DESC, root_id LIMIT 1
+        """).fetchone()
+        largest_ways = largest[1] if largest else 0
+        largest_classes = []
+        if largest:
+            largest_classes = [
+                {"highway": row[0], "wayCount": row[1]}
+                for row in db.execute("""
+                    SELECT w.highway,COUNT(*) FROM component_members m
+                    JOIN ways w ON w.id=m.way_id
+                    WHERE m.root_id=? GROUP BY w.highway ORDER BY w.highway
+                """, (largest[0],))
+            ]
+
+        top = []
+        rows = db.execute("""
+            SELECT root_id,way_count,node_count FROM component_stats
+            ORDER BY way_count DESC, root_id LIMIT ?
+        """, (TOP_COMPONENT_LIMIT,)).fetchall()
+        for root_id, way_count, node_count in rows:
+            classes = [
+                {"highway": row[0], "wayCount": row[1]}
+                for row in db.execute("""
+                    SELECT w.highway,COUNT(*) FROM component_members m
+                    JOIN ways w ON w.id=m.way_id
+                    WHERE m.root_id=? GROUP BY w.highway ORDER BY w.highway
+                """, (root_id,))
+            ]
+            top.append({
+                "representativeWayId": root_id,
+                "wayCount": way_count,
+                "nodeCount": node_count,
+                "byHighwayClass": classes
+            })
+
+        return {
+            "status": "completed",
+            "method": "disk-backed union-find over shared OSM nodes; vertices are routable ways",
+            "componentCount": component_count,
+            "largestComponent": ({
+                "representativeWayId": largest[0],
+                "wayCount": largest[1],
+                "nodeCount": largest[2],
+                "shareOfRoadWaysPercent": round(largest_ways * 100 / self.ways, 2) if self.ways else 0,
+                "byHighwayClass": largest_classes
+            } if largest else None),
+            "singletonComponentCount": singleton_count,
+            "smallComponentsUpToFiveWays": small_count,
+            "topComponents": top,
+            "topComponentsTruncated": component_count > len(top),
+            "interpretation": "Small or disconnected components are review signals, not automatic defects. Islands, private roads, tracks, ferries, bridges, tunnels, access restrictions and extract boundaries can create legitimate separate components."
+        }
+
     def report(self, source):
         self.db.commit()
         db = self.db
@@ -66,7 +211,6 @@ class RoadAudit:
             FROM endpoints e JOIN way_nodes n ON n.node_id=e.node_id
             GROUP BY e.way_id,e.node_id
         """).fetchall()
-        # Count unique way endpoints; a closed way may share the same first/last node.
         endpoint_total = len(endpoint_rows)
         unshared = [(way_id, node_id) for way_id, node_id, degree in endpoint_rows if degree == 1]
         by_way = Counter(way_id for way_id, _ in unshared)
@@ -86,12 +230,13 @@ class RoadAudit:
         for way_id in both_unshared[:100]:
             row = db.execute("SELECT highway,node_count FROM ways WHERE id=?", (way_id,)).fetchone()
             examples.append({"wayId": way_id, "highway": row[0], "nodeCount": row[1]})
+        components = self._component_report()
         return {
-            "schemaVersion": 1,
+            "schemaVersion": 2,
             "status": "completed",
             "checkedAt": datetime.now(timezone.utc).isoformat(),
             "sourceFile": os.path.basename(source),
-            "method": "shared OSM node and road-way endpoint audit",
+            "method": "shared OSM node and road-way endpoint audit with full road-way connected-component analysis",
             "scope": {
                 "routableHighwayClasses": sorted(ROUTABLE_HIGHWAYS),
                 "roadWayCount": self.ways,
@@ -112,12 +257,9 @@ class RoadAudit:
                     for row in class_rows
                 ]
             },
-            "componentAnalysis": {
-                "status": "not-performed",
-                "reason": "This lightweight audit checks shared-node connectivity and endpoint anomalies; it does not claim a complete connected-component decomposition."
-            },
+            "componentAnalysis": components,
             "interpretation": {
-                "warning": "Unshared endpoints and isolated-way candidates are review signals, not automatic defects. Legitimate dead ends, private roads, service roads, ferries, bridges, tunnels and dataset boundaries can produce these patterns.",
+                "warning": "Endpoint anomalies and disconnected components are review signals, not automatic defects. Legitimate dead ends, private roads, service roads, ferries, bridges, tunnels, islands and dataset boundaries can produce these patterns.",
                 "notProofOfCompleteness": True
             }
         }
@@ -165,8 +307,9 @@ def main():
         print("OSM connectivity audit failed: " + str(exc), file=sys.stderr)
         return 1
     stats = report["endpointConnectivity"]
-    print("OSM topology audit complete: %s road ways; %s unshared endpoints; %s isolated-way candidates." %
-          (report["scope"]["roadWayCount"], stats["unsharedEndpointCount"], stats["waysWithBothEndpointsUnshared"]))
+    components = report["componentAnalysis"]
+    print("OSM topology audit complete: %s road ways; %s unshared endpoints; %s connected components." %
+          (report["scope"]["roadWayCount"], stats["unsharedEndpointCount"], components["componentCount"]))
     print("Report: " + output)
     return 0
 
