@@ -178,6 +178,56 @@ test('periodically exposes sanitized backend health and cached readiness', async
   assert.equal((await ready.json()).status, 'ready');
 });
 
+
+test('sends one outage alert and one recovery alert on backend health transitions', async t => {
+  let probes = 0;
+  const alerts = [];
+  const server = createGatewayServer({
+    registry: {
+      regions: [{
+        id: 'transition-region',
+        baseUrl: 'https://private-router.example',
+        bounds: [0, 0, 5, 5],
+        healthCheckCoordinate: [1, 1]
+      }],
+      crossRegion: null
+    },
+    healthCheckIntervalMs: 1000,
+    healthProbeTimeoutMs: 100,
+    healthAlertWebhookUrl: 'https://alerts.example/webhook',
+    fetchImpl: async () => {
+      probes += 1;
+      if (probes === 1) return new Response('unavailable', { status: 503 });
+      return new Response(JSON.stringify({ code: 'Ok', waypoints: [{}] }), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    },
+    healthAlertFetchImpl: async (url, options) => {
+      assert.equal(String(url), 'https://alerts.example/webhook');
+      alerts.push(JSON.parse(options.body));
+      return new Response('', { status: 204 });
+    }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = 'http://127.0.0.1:' + server.address().port;
+
+  for (let attempt = 0; attempt < 30 && alerts.length < 2; attempt += 1) {
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  assert.equal(probes, 2);
+  assert.equal(alerts.length, 2);
+  assert.deepEqual(alerts.map(item => item.event), [
+    'routing_backend_unavailable',
+    'routing_backend_recovered'
+  ]);
+  assert.equal(alerts[0].backendId, 'transition-region');
+  assert.equal(alerts[0].status, 'failed');
+  assert.equal(alerts[1].previousStatus, 'failed');
+  assert.equal(alerts[1].status, 'passed');
+  assert.doesNotMatch(JSON.stringify(alerts), /private-router|healthCheckCoordinate|1,1/);
+});
+
 test('rate limits public coverage diagnostics by client IP', async t => {
   const server = createGatewayServer({
     registry: { regions: [{ id: 'test-region', baseUrl: 'https://router.example', bounds: [0, 0, 5, 5] }] },
