@@ -79,16 +79,16 @@ if docker container inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
   echo "Candidate container already exists: $CONTAINER_NAME (refusing to replace it)." >&2
   exit 2
 fi
-docker run -d --name "$CONTAINER_NAME" --restart unless-stopped \\
-  --label "com.sanmarynago.role=osrm-region" \\
-  --label "com.sanmarynago.region-id=$REGION_ID" \\
-  --label "com.sanmarynago.graph-version=$GRAPH_NAME" \\
-  --label "com.sanmarynago.local-port=$PORT" \\
-  --label "com.sanmarynago.runtime-threads=$OSRM_ALLOCATED_THREADS" \\
-  --label "com.sanmarynago.runtime-cpus=$OSRM_ALLOCATED_CPUS" \\
-  --label "com.sanmarynago.runtime-memory-bytes=$OSRM_ALLOCATED_MEMORY_BYTES" \\
-  --cpus="$OSRM_ALLOCATED_CPUS" --memory="$OSRM_ALLOCATED_MEMORY_BYTES" \\
-  -p "127.0.0.1:$PORT:5000" -v "$BUILD_DIR:/data:ro" "$GRAPH_IMAGE" \\
+docker run -d --name "$CONTAINER_NAME" --restart unless-stopped \
+  --label "com.sanmarynago.role=osrm-region" \
+  --label "com.sanmarynago.region-id=$REGION_ID" \
+  --label "com.sanmarynago.graph-version=$GRAPH_NAME" \
+  --label "com.sanmarynago.local-port=$PORT" \
+  --label "com.sanmarynago.runtime-threads=$OSRM_ALLOCATED_THREADS" \
+  --label "com.sanmarynago.runtime-cpus=$OSRM_ALLOCATED_CPUS" \
+  --label "com.sanmarynago.runtime-memory-bytes=$OSRM_ALLOCATED_MEMORY_BYTES" \
+  --cpus="$OSRM_ALLOCATED_CPUS" --memory="$OSRM_ALLOCATED_MEMORY_BYTES" \
+  -p "127.0.0.1:$PORT:5000" -v "$BUILD_DIR:/data:ro" "$GRAPH_IMAGE" \
   osrm-routed --threads "$OSRM_ALLOCATED_THREADS" --algorithm mld "/data/$GRAPH_NAME.osrm" >/dev/null
 flock -u 8
 
