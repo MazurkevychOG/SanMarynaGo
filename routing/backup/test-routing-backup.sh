@@ -40,6 +40,15 @@ bash "$SCRIPT_DIR/backup-routing.sh"
 grep -q '^backup .*regions.json' "$TMP/restic.log"
 grep -q '^backup .*20261228T000000Z' "$TMP/restic.log"
 grep -q '^forget .*keep-daily 7' "$TMP/restic.log"
+graph_file="$TMP/app/routing/osrm/data/versions/sample/20261228T000000Z/sample-graph.osrm"
+mv "$graph_file" "$graph_file.missing"
+if bash "$SCRIPT_DIR/backup-routing.sh" > "$TMP/missing-graph.log" 2>&1; then
+  echo "Backup unexpectedly accepted a missing active graph." >&2
+  exit 1
+fi
+mv "$graph_file.missing" "$graph_file"
+grep -q "missing from completed OSRM versions" "$TMP/missing-graph.log"
+[[ "$(grep -c '^backup ' "$TMP/restic.log")" -eq 1 ]]
 bash "$SCRIPT_DIR/verify-routing-backup.sh"
 grep -q '^check --read-data-subset=5%' "$TMP/restic.log"
 grep -q '^restore latest' "$TMP/restic.log"
