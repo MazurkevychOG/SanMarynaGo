@@ -590,6 +590,7 @@
         .settings-section { background: #fff; border-radius: 14px; padding: 14px; margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
         .settings-section h3 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: #718096; }
         .set-duo { display: flex; gap: 8px; }
+        .audio-guide-setting-row{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}.audio-guide-setting-link.set-btn{flex:0 0 42%;width:auto;min-width:0;margin:0;padding:11px 9px;justify-content:center;text-align:center;white-space:nowrap;font-size:14px}.audio-guide-language-setting{flex:1 1 0;min-width:0;width:0;margin:0;padding:10px 9px;border:1px solid #cbd5e0;border-radius:10px;background:#f1f4f8;color:#2d3748;font:600 14px system-ui,-apple-system,Segoe UI,sans-serif}html[data-theme="dark"] .audio-guide-language-setting{background:#2a323c;color:#d3dae5;border-color:#465068}
         .set-duo .set-btn { flex: 1 1 0; width: auto; min-width: 0; justify-content: center; text-align: center; padding: 14px 6px; white-space: nowrap; }
         #shareModal { display: none; position: fixed; inset: 0; z-index: 9000; background: rgba(0,0,0,.55); align-items: center; justify-content: center; padding: 16px; }
         #shareModal.show { display: flex; }
@@ -2555,7 +2556,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
             <label class="set-row"><span>🌙 Dark mode</span><span class="switch"><input type="checkbox" id="themeDark"><i></i></span></label>
             <button type="button" class="set-btn" id="manageTypesBtn" onclick="openTypes()">🏷 Place types</button>
             <a class="set-btn" id="adminPanelBtn" href="admin.html" hidden style="text-decoration:none">🛡 Admin panel</a>
-            <a class="set-btn" id="audioGuidePublicBtn" href="audio-listen.html" style="text-decoration:none">🎧 Listen to audio guide</a>
+            <div class="audio-guide-setting-row"><a class="set-btn audio-guide-setting-link" id="audioGuidePublicBtn" href="audio-listen.html" style="text-decoration:none">🎧 Listen</a><select id="audioGuideLanguageSetting" class="audio-guide-language-setting" aria-label="Audio guide language"><option value="uk">Українська</option><option value="en">English</option><option value="sq">Shqip</option></select></div>
             <a class="set-btn" id="audioGuideAdminBtn" href="audio-guide.html?v=20261221-1" hidden style="text-decoration:none">🎧 Audio Guide Management</a>
         </div>
         <div class="settings-section">
@@ -5007,6 +5008,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     const _cvAudioLanguageKey = 'sanmaryna-audio-language';
     let _cvAudioPreferredLanguage = (() => { try { return localStorage.getItem(_cvAudioLanguageKey) || 'uk'; } catch (e) { return 'uk'; } })();
     function cvResolveAudioLanguage(available) {
+        try { _cvAudioPreferredLanguage = localStorage.getItem(_cvAudioLanguageKey) || _cvAudioPreferredLanguage; } catch (e) {}
         const langs = [...new Set((available || []).filter(Boolean))];
         if (langs.includes(_cvAudioPreferredLanguage)) return _cvAudioPreferredLanguage;
         if (langs.includes('en')) return 'en';
@@ -5016,6 +5018,14 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
     function cvSetPreferredAudioLanguage(language) {
         _cvAudioPreferredLanguage = String(language || 'uk');
         try { localStorage.setItem(_cvAudioLanguageKey, _cvAudioPreferredLanguage); } catch (e) {}
+    }
+    const audioGuideLanguageSetting = document.getElementById('audioGuideLanguageSetting');
+    if (audioGuideLanguageSetting) {
+        try { audioGuideLanguageSetting.value = localStorage.getItem(_cvAudioLanguageKey) || 'uk'; } catch (e) { audioGuideLanguageSetting.value = 'uk'; }
+        audioGuideLanguageSetting.addEventListener('change', () => {
+            cvSetPreferredAudioLanguage(audioGuideLanguageSetting.value);
+            window.dispatchEvent(new CustomEvent('sanmaryna-audio-language-change', { detail: { language: audioGuideLanguageSetting.value } }));
+        });
     }
     const _cvAudioState = { placeId: null, points: [], assets: [], language: _cvAudioPreferredLanguage, audio: null, currentUrl: null };
     async function cvRenderAudioSection(pid) {
