@@ -8,4 +8,4 @@ User=root
 StateDirectory=sanmarynago-storage-monitor
 Environment=OSRM_DATA_DIR=/opt/sanmarynago/routing/osrm/data
 EnvironmentFile=-/etc/sanmarynago/routing-storage-monitor.env
-ExecStart=/opt/sanmarynago/routing/deployment/monitor-storage-capacity.sh
+ExecStart=/usr/bin/bash /opt/sanmarynago/routing/deployment/monitor-storage-capacity.sh
