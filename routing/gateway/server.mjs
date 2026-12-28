@@ -246,28 +246,50 @@ export function createGatewayServer({ registry, allowedOrigins = [], rateLimit =
       return;
     }
 
-    selectedBackend = backend.id || 'regional';
-    const upstreamUrl = new URL(backend.baseUrl.replace(/\/$/, '') + url.pathname);
-    for (const [key, value] of url.searchParams) if (ALLOWED_QUERY.has(key)) upstreamUrl.searchParams.append(key, value);
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), requestTimeoutMs);
+    let activeBackend = backend;
+    selectedBackend = activeBackend.id || 'regional';
+    const requestBackend = async target => {
+      const upstreamUrl = new URL(target.baseUrl.replace(/\\/$/, '') + url.pathname);
+      for (const [key, value] of url.searchParams) if (ALLOWED_QUERY.has(key)) upstreamUrl.searchParams.append(key, value);
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), requestTimeoutMs);
+      try {
+        return await fetchImpl(upstreamUrl, { headers: { Accept: 'application/json' }, signal: controller.signal });
+      } catch (error) {
+        error.routingTimeout = controller.signal.aborted;
+        throw error;
+      } finally {
+        clearTimeout(timeout);
+      }
+    };
     try {
-      const upstream = await fetchImpl(upstreamUrl, { headers: { Accept: 'application/json' }, signal: controller.signal });
-      routeResult = upstream.ok ? 'success' : 'upstream_error';
+      let upstream;
+      let failedOver = false;
+      try {
+        upstream = await requestBackend(activeBackend);
+      } catch (primaryError) {
+        // Fail over only for transport failures/timeouts, never for OSRM NoRoute or other HTTP responses.
+        const coverage = backend.selection === 'regional' ? analyzeRouteCoverage(coordinates, registry) : null;
+        const fallback = coverage?.crossRegionCandidate ? registry.crossRegion : null;
+        if (!fallback || fallback.enabled === false || fallback.id === backend.id) throw primaryError;
+        activeBackend = { ...fallback, id: fallback.id || 'cross-region', selection: 'cross-region' };
+        selectedBackend = activeBackend.id;
+        failedOver = true;
+        upstream = await requestBackend(activeBackend);
+      }
+      routeResult = upstream.ok ? (failedOver ? 'failover_success' : 'success') : 'upstream_error';
       const body = await upstream.text();
       if (body.length > 5_000_000) { json(res, 502, { code: 'UpstreamResponseTooLarge', message: 'The routing provider returned an oversized response.' }); return; }
       res.writeHead(upstream.status, {
         'Content-Type': upstream.headers.get('content-type') || 'application/json',
         'Cache-Control': 'no-store',
-        'X-Routing-Backend': backend.id || 'regional',
-        'X-Routing-Selection': backend.selection
+        'X-Routing-Backend': activeBackend.id || 'regional',
+        'X-Routing-Selection': activeBackend.selection
       });
       res.end(body);
     } catch (error) {
-      routeResult = controller.signal.aborted ? 'timeout' : 'backend_unavailable';
-      json(res, 502, { code: 'RoutingBackendUnavailable', message: controller.signal.aborted ? 'The routing backend timed out.' : 'The routing backend could not be reached.' });
-    } finally {
-      clearTimeout(timeout);
+      routeResult = error.routingTimeout ? 'timeout' : 'backend_unavailable';
+      json(res, 502, { code: 'RoutingBackendUnavailable', message: error.routingTimeout ? 'The routing backend timed out.' : 'The routing backend could not be reached.' });
     }
   });
 }
