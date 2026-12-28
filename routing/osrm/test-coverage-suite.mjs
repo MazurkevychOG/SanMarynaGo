@@ -4,7 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {spawn} from 'node:child_process';
+import {spawn, spawnSync} from 'node:child_process';
 
 const script = new URL('./validate-coverage-suite.mjs', import.meta.url).pathname;
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'osrm-coverage-'));
