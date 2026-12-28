@@ -22,6 +22,8 @@ function extractFunction(name) {
 const context = vm.createContext({});
 vm.runInContext(
   extractFunction('haversine') + '\n' +
+  extractFunction('bearingBetween') + '\n' +
+  extractFunction('headingDifference') + '\n' +
   extractFunction('measureRoutePosition') +
   '\nthis.routeMath = { haversine, measureRoutePosition };',
   context
@@ -57,6 +59,19 @@ assert.ok(laterParallelLeg.alongMeters <= 60, 'Bounded matching must not jump to
 assert.ok(laterParallelLeg.nearestMeters > 8, 'Bounded matching should prefer the plausible earlier route section');
 const allowedLaterLeg = measureRoutePosition([19.8005, 41.3001], loopCoordinates, loopLengths, loopCumulative, 120, 190);
 assert.ok(allowedLaterLeg.nearestMeters < 1, 'Matching should accept the parallel leg once progress reaches it');
+
+// At a route crossing, use reliable direction of travel to distinguish
+// overlapping route sections without changing the measured lateral distance.
+const crossingCoordinates = [[19.8, 41.3], [19.801, 41.3], [19.801, 41.301], [19.8, 41.301], [19.8, 41.3], [19.799, 41.3]];
+const crossingLengths = crossingCoordinates.slice(0, -1).map((point, i) => haversine(point, crossingCoordinates[i + 1]));
+const crossingCumulative = [0];
+for (const length of crossingLengths) crossingCumulative.push(crossingCumulative.at(-1) + length);
+const ambiguousWithoutHeading = measureRoutePosition([19.8, 41.3], crossingCoordinates, crossingLengths, crossingCumulative);
+const resolvedByHeading = measureRoutePosition([19.8, 41.3], crossingCoordinates, crossingLengths, crossingCumulative, 0, Infinity, 270);
+assert.ok(ambiguousWithoutHeading.alongMeters < 1, 'Without a heading, retain the earliest equally close route segment');
+assert.ok(resolvedByHeading.alongMeters > crossingCumulative.at(-1) * 0.8, 'A westbound heading should select the westbound segment at the crossing');
+assert.ok(resolvedByHeading.nearestMeters < 1, 'Heading-aware matching must preserve the true nearest-distance measurement');
+assert.ok(headingDifference(350, 10) < 21, 'Heading difference must use the short turn across north');
 
 
 vm.runInContext(
