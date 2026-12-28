@@ -9,7 +9,7 @@ The first navigation prototype is a standalone page. It does not modify `index.h
 - MapLibre GL JS map, initially centered on Albania and bounded to the country region.
 - OpenStreetMap raster tiles with visible attribution.
 - Current-position request and continuous foreground GPS updates.
-- Place/address search constrained to Albania using Nominatim.
+- Instant local SanMarynaGO catalogue search plus address/geographic search constrained to Albania through a configurable Nominatim-compatible geocoder.
 - Destination selection from search or map click.
 - Driving route preview with alternative routes, fastest-route default selection, distance/ETA comparisons and manual route selection using an isolated routing-provider adapter (currently configured for the public OSRM demo endpoint).
 - Normalized route response shape so a future OSRM/Valhalla/self-hosted provider can be substituted without changing navigation UI or guidance logic.
@@ -17,7 +17,7 @@ The first navigation prototype is a standalone page. It does not modify `index.h
 
 ## Important free-service limitations
 - Public OSM tile servers are community infrastructure, not an unlimited free tile CDN. Do not bulk-download tiles or use this endpoint for offline packages. Before public launch, select a compliant tile host or self-host tiles.
-- Nominatim public service has a strict usage policy and is suitable only for low-volume development/testing, not unrestricted production autocomplete.
+- The default Nominatim public service has a strict usage policy and is suitable only for low-volume development/testing, not unrestricted production autocomplete. The geocoder is isolated behind `searchGeocoder()` and can be pointed at a compatible self-hosted endpoint with `window.SANMARYNA_GEOCODING_URL` before the navigation script loads.
 - The public OSRM demo server has no production SLA and this prototype only requests driving routes. Walking mode is displayed as planned but is not falsely presented as implemented.
 - The current prototype is foreground web GPS only. Reliable background navigation while the phone is locked requires native platform work and device testing.
 
@@ -64,3 +64,8 @@ Open `navigation.html` from this branch in a static preview environment. GitHub 
 ## Alternative driving routes
 
 The route request asks OSRM for alternatives. Each returned candidate is independently checked for usable GeoJSON geometry, positive distance/duration and turn instructions. Invalid candidates are ignored; if none remain, route building fails safely. The fastest candidate is selected by default. Before navigation starts, the route chooser displays each option's distance and rounded ETA, marks the fastest option, and shows the time difference against it. The selected line is highlighted while other route geometries remain visible. Selecting an alternative rebuilds the active route's progress measurements and maneuver sequence. During automatic off-route recalculation, the fastest candidate is chosen automatically to avoid interrupting guidance with a manual prompt. OSRM may return only one route for some origin/destination pairs; the chooser is hidden in that case.
+
+
+## Search and geocoding
+
+SanMarynaGO catalogue search runs locally against the loaded place list and remains available even when external geocoding is unavailable. Address search is isolated in `searchGeocoder()` and uses a Nominatim-compatible endpoint configured by `window.SANMARYNA_GEOCODING_URL` (default: public Nominatim). Requests are debounced, prior requests are aborted, and sequence guards prevent older responses from replacing newer search results. Queries are constrained to Albania with country code and geographic viewbox; returned coordinates are validated against the Albania operating bounds before display. This adapter makes it possible to switch to a self-hosted geocoder without changing search UI. Public Nominatim remains a low-volume development dependency until a compliant production geocoder is deployed.
