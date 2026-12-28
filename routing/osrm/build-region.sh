@@ -87,9 +87,18 @@ for manifest in "$VERSION_ROOT"/*/manifest.json; do
      grep -Fq "\"osrmImage\": \"$OSRM_IMAGE\"" "$manifest" &&
      grep -Fq '"coverageStatus": "validated"' "$manifest"; then
     rm -f "$PBF_FILE" "$PBF_FILE.md5"
+    EXISTING_VERSION="$(basename "$(dirname "$manifest")")"
+    EXISTING_GRAPH_VERSION="$(jq -er '.graphVersion' "$manifest")"
+    if [[ -n "${OSRM_BUILD_RESULT_FILE:-}" ]]; then
+      RESULT_TEMP="${OSRM_BUILD_RESULT_FILE}.tmp"
+      jq -n --arg status "unchanged" --arg version "$EXISTING_VERSION" --arg graphVersion "$EXISTING_GRAPH_VERSION" \
+        '{status:$status,version:$version,graphVersion:$graphVersion}' > "$RESULT_TEMP"
+      mv -f "$RESULT_TEMP" "$OSRM_BUILD_RESULT_FILE"
+    fi
+    rm -f "$PBF_FILE" "$PBF_FILE.md5"
     rmdir "$BUILD_DIR"
     BUILD_OK=true
-    echo "No OSM data or OSRM image change detected; existing validated graph is current."
+    echo "No OSM data or OSRM image change detected; reusing validated graph $EXISTING_GRAPH_VERSION."
     exit 0
   fi
 done
@@ -154,6 +163,12 @@ cat > "$BUILD_DIR/manifest.json" <<EOF
 }
 EOF
 BUILD_OK=true
+if [[ -n "${OSRM_BUILD_RESULT_FILE:-}" ]]; then
+  RESULT_TEMP="${OSRM_BUILD_RESULT_FILE}.tmp"
+  jq -n --arg status "built" --arg version "$VERSION" --arg graphVersion "$GRAPH_NAME" \
+    '{status:$status,version:$version,graphVersion:$graphVersion}' > "$RESULT_TEMP"
+  mv -f "$RESULT_TEMP" "$OSRM_BUILD_RESULT_FILE"
+fi
 echo
 echo "Immutable graph build complete: $GRAPH_PATH"
 echo "Manifest: $BUILD_DIR/manifest.json"
