@@ -59,7 +59,13 @@ const allowedLaterLeg = measureRoutePosition([19.8005, 41.3001], loopCoordinates
 assert.ok(allowedLaterLeg.nearestMeters < 1, 'Matching should accept the parallel leg once progress reaches it');
 
 
-vm.runInContext(extractFunction('getAnnouncementStage') + '\n' + extractFunction('usableHeading') + '\n' + extractFunction('smoothHeading') + '\nthis.announcementStage = getAnnouncementStage; this.headingMath = { usableHeading, smoothHeading };, context);
+vm.runInContext(
+  extractFunction('getAnnouncementStage') + '\n' +
+  extractFunction('usableHeading') + '\n' +
+  extractFunction('smoothHeading') +
+  '\nthis.announcementStage = getAnnouncementStage; this.headingMath = { usableHeading, smoothHeading };',
+  context
+);
 const getAnnouncementStage = context.announcementStage;
 const { usableHeading, smoothHeading } = context.headingMath;
 assert.equal(getAnnouncementStage(700, 0), 0, 'Do not announce a maneuver too early');
