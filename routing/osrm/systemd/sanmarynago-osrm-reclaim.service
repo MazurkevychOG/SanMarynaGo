@@ -1,0 +1,12 @@
+[Unit]
+Description=Safely reclaim old, unused SanMarynaGO OSRM graph versions when disk space is low
+After=local-fs.target docker.service
+Wants=docker.service
+
+[Service]
+Type=oneshot
+User=root
+Environment=OSRM_DATA_DIR=/opt/sanmarynago/routing/osrm/data
+Environment=OSRM_RETENTION_MIN_FREE_GIB=20
+Environment=OSRM_KEEP_VERSIONS=3
+ExecStart=/usr/bin/bash /opt/sanmarynago/routing/osrm/reclaim-low-space.sh
