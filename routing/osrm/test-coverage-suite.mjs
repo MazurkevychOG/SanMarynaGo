@@ -63,7 +63,7 @@ test('passes only when every representative route is valid and snaps close enoug
   assert.equal(output.status,'passed');
   assert.equal(output.testCount,3);
   assert.deepEqual(output.requiredTypes,['urban','rural','inter-settlement']);
-  assert.deepEqual(output.coveredTypes,['urban','inter-settlement','rural']);
+  assert.deepEqual(output.coveredTypes,['inter-settlement','rural','urban']);
 });
 test('rejects route gaps and distant endpoint snapping', async t => {
   writeSuite(routes);
