@@ -1,0 +1,11 @@
+[Unit]
+Description=Periodic SanMarynaGO regional OSRM health monitoring
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=15s
+Unit=sanmarynago-osrm-monitor.service
+
+[Install]
+WantedBy=timers.target
