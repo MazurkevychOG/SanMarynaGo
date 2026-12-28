@@ -141,14 +141,14 @@ curl --get 'https://YOUR-GATEWAY/v1/coverage' --data-urlencode 'coordinates=19.4
 
 A response reports `selection` (`regional`, `cross-region`, or null), `selectedBackend`, all matching regional candidate IDs, whether a cross-region candidate covers the trip, and a machine-readable `reason`. A regional match takes precedence even when the cross-region graph also covers the route. Coordinates must contain 2-100 valid longitude/latitude pairs. The endpoint performs a registry/bounds analysis only; it does not guarantee road connectivity or probe backend health. The actual OSRM route request remains the final connectivity test.
 
-The gateway can retry a route on the configured `crossRegion` backend only when the selected regional backend fails at the transport layer (connection failure or timeout), and only when the cross-region graph's bounds contain every requested coordinate. It does not fail over on an HTTP response or an OSRM application result such as `NoRoute`, so a genuine routing result is never hidden by a second graph. A cross-region request is not retried through itself. Successful failover is identified by `X-Routing-Backend` and `X-Routing-Selection: cross-region`; logs record the backend actually used.
+The gateway can retry a route on the configured `crossRegion` backend only when the selected regional backend fails at the transport layer (connection failure or timeout), and only when the cross-region graph's bounds contain every requested coordinate. It does not fail over on an HTTP response or an OSRM application result such as `NoRoute`, so a genuine routing result is never hidden by a second graph. A cross-region request is not retried through itself. Successful failover is identified by `X-Routing-Backend` and `X-Routing-Selection: cross-region`; logs record the backend actually used. A per-process circuit breaker counts consecutive transport failures for each backend (default threshold: 2). Once the threshold is reached, that backend is skipped for 30 seconds; a covering healthy cross-region backend is used directly where available. If no usable fallback exists, the gateway returns HTTP 503 quickly instead of waiting for another backend timeout. A successful request closes that backend's circuit and clears its failure count. HTTP errors and OSRM application responses do not count as transport failures. The circuit state is in memory and resets when the gateway restarts; it is not a substitute for persistent monitoring.
 
 
 ## Configuration
 
 - ROUTING_REGISTRY_PATH — registry file path (default regions.json next to the server).
 - ROUTING_ALLOWED_ORIGINS — comma-separated exact browser origins.
-- ROUTING_RATE_LIMIT — per-process/IP requests per minute (default 60).
+- ROUTING_RATE_LIMIT — per-process/IP requests per minute (default 60).\n- `circuitFailureThreshold` / `circuitCooldownMs` — optional `createGatewayServer` settings; defaults are 2 consecutive transport failures and 30,000 ms cooldown.
 - HOST / PORT — bind address/port.
 
 The gateway uses Node's built-in HTTP/fetch APIs and has no third-party runtime dependencies. The in-memory rate limiter is not distributed protection; keep infrastructure-level limits at the proxy/firewall.
