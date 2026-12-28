@@ -42,7 +42,7 @@ flock -n 9 || { echo "Another build/deploy/retention operation is active for $DA
 [[ "$PORT" =~ ^[0-9]+$ ]] && (( PORT >= 1024 && PORT <= 65535 )) || { echo "PORT must be between 1024 and 65535." >&2; exit 2; }
 [[ "$PUBLIC_URL" =~ ^https://[^/]+(/[^?#]*)?$ ]] || { echo "HTTPS_BASE_URL must be an HTTPS URL without query or fragment." >&2; exit 2; }
 
-for command in docker curl jq node; do
+for command in docker curl jq node flock; do
   command -v "$command" >/dev/null 2>&1 || { echo "Missing required command: $command" >&2; exit 2; }
 done
 
