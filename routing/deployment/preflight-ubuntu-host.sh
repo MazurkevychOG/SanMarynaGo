@@ -32,7 +32,7 @@ DISK_KB="$(df -Pk /opt 2>/dev/null | awk 'NR==2 {print $4}')"
 DISK_GB=$((${DISK_KB:-0} / 1024 / 1024))
 if (( DISK_GB >= MIN_DISK_GB )); then pass "Free disk under /opt: ${DISK_GB} GiB (minimum configured: ${MIN_DISK_GB} GiB)"; else fail "Free disk under /opt: ${DISK_GB} GiB; need at least ${MIN_DISK_GB} GiB. Larger regional graphs may require substantially more."; fi
 
-for cmd in curl git gpg; do
+for cmd in curl git gpg python3 osmium; do
   if command -v "$cmd" >/dev/null 2>&1; then pass "$cmd is installed"; else warn "$cmd will be installed by the bootstrap script"; fi
 done
 if command -v docker >/dev/null 2>&1; then
