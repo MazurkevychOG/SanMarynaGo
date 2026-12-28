@@ -60,16 +60,22 @@ assert.ok(allowedLaterLeg.nearestMeters < 1, 'Matching should accept the paralle
 
 
 vm.runInContext(
+  extractFunction('isGpsFixUsable') + '\n' +
   extractFunction('getAnnouncementLeadDistance') + '\n' +
   extractFunction('getAnnouncementStage') + '\n' +
   extractFunction('usableHeading') + '\n' +
   extractFunction('smoothHeading') +
-  '\nthis.announcementStage = getAnnouncementStage; this.announcementLeadDistance = getAnnouncementLeadDistance; this.headingMath = { usableHeading, smoothHeading };',
+  '\nthis.announcementStage = getAnnouncementStage; this.announcementLeadDistance = getAnnouncementLeadDistance; this.gpsFixUsable = isGpsFixUsable; this.headingMath = { usableHeading, smoothHeading };',
   context
 );
+const isGpsFixUsable = context.gpsFixUsable;
 const getAnnouncementStage = context.announcementStage;
 const getAnnouncementLeadDistance = context.announcementLeadDistance;
 const { usableHeading, smoothHeading } = context.headingMath;
+assert.equal(isGpsFixUsable(5), true, 'Accept a precise GPS fix');
+assert.equal(isGpsFixUsable(75), true, 'Accept a GPS fix at the quality limit');
+assert.equal(isGpsFixUsable(76), false, 'Reject low-quality GPS fixes for guidance');
+assert.equal(isGpsFixUsable(Infinity), false, 'Reject unknown GPS accuracy');
 assert.equal(getAnnouncementLeadDistance(45), 500, 'Use the standard lead distance at normal speeds');
 assert.equal(getAnnouncementLeadDistance(85), 800, 'Give more advance warning at higher speeds');
 assert.equal(getAnnouncementLeadDistance(70), 800, 'Use the extended warning at the high-speed threshold');
