@@ -45,7 +45,7 @@ sudo cp routing/backup/systemd/*.service routing/backup/systemd/*.timer /etc/sys
 sudo systemctl daemon-reload
 ~~~
 
-After initializing the repository and verifying credentials, enable daily backup and weekly restore verification:
+After initializing the repository and verifying credentials, configure an optional private alert webhook in `/etc/sanmarynago/routing-backup.env` (`ROUTING_BACKUP_ALERT_WEBHOOK_URL`). The endpoint receives JSON POST events; an optional bearer token can be set with `ROUTING_BACKUP_ALERT_BEARER_TOKEN`. Keep the URL/token private. Without a webhook, events are still written to the systemd journal.\n\nThen enable daily backup, weekly restore verification and daily freshness monitoring:
 
 ~~~bash
 sudo systemctl enable --now sanmarynago-routing-backup.timer
@@ -54,7 +54,7 @@ sudo systemctl start sanmarynago-routing-backup.service
 sudo systemctl status sanmarynago-routing-backup.timer sanmarynago-routing-backup-verify.timer
 ~~~
 
-Daily backup retention is seven daily, four weekly and six monthly snapshots. A backup snapshot is confirmed before old snapshots are pruned.
+Daily backup retention is seven daily, four weekly and six monthly snapshots. A backup snapshot is confirmed before old snapshots are pruned. The freshness monitor runs daily at 05:00 and alerts if the newest successful snapshot is older than 36 hours (configurable with `ROUTING_BACKUP_MAX_AGE_SECONDS`). While stale, repeat alerts are limited to once per 24 hours by default (`ROUTING_BACKUP_STALE_REPEAT_SECONDS`).
 
 ## Manual operations
 
@@ -62,14 +62,14 @@ Daily backup retention is seven daily, four weekly and six monthly snapshots. A 
 sudo systemctl start sanmarynago-routing-backup.service
 sudo journalctl -u sanmarynago-routing-backup.service -n 100 --no-pager
 sudo systemctl start sanmarynago-routing-backup-verify.service
-sudo journalctl -u sanmarynago-routing-backup-verify.service -n 150 --no-pager
+sudo journalctl -u sanmarynago-routing-backup-verify.service -n 150 --no-pager\nsudo systemctl start sanmarynago-routing-backup-freshness.service\nsudo journalctl -u sanmarynago-routing-backup-freshness.service -n 100 --no-pager
 ~~~
 
 The weekly verification restores the latest registry and each active OSRM graph into a temporary directory, validates the restored registry and graph manifests, then runs a Restic repository metadata/integrity check. The active graph files are read during the actual restore, so this verifies the data needed to serve current routes without forcing a full reread of every historical graph each week. The temporary restore is removed after success. Set `OSRM_BACKUP_KEEP_RESTORE=true` to retain it for inspection. This is a real restore test, not just a snapshot listing. It deliberately restores active graphs rather than all historical versions to limit network and disk use; historical versions remain encrypted in the repository.
 
 If the active registry points to a graph that is missing from the host's version store, the backup job fails closed. Resolve the missing graph before treating backup status as healthy.
 
-## Recovery outline
+\n## Administrator notifications\n\nThe backup and restore jobs are run through `run-backup-job.sh`. A successful first run and recovery after a failed state generate a success event; a failed backup or restore verification generates a failure event. Repeated healthy runs do not send success messages. The freshness monitor sends a stale event when no recent snapshot exists and a recovery event after a fresh snapshot is available. Stale alerts are deduplicated and repeated only after the configured interval.\n\nWebhook event names: `backup_succeeded`, `backup_failed`, `restore_verification_succeeded`, `restore_verification_failed`, `backup_stale`, and `backup_fresh`. Payloads include the event, short detail and ISO timestamp; repository credentials, graph coordinates and backup contents are never sent. Delivery failures are written to the journal and do not hide the original backup/verification result.\n\nInspect recent events with `journalctl -u sanmarynago-routing-backup.service -u sanmarynago-routing-backup-verify.service -u sanmarynago-routing-backup-freshness.service`.\n\n## Recovery outline
 
 1. Provision a replacement Linux host and install Docker, Node.js, Restic and the repository checkout.
 2. Recover the Restic password and remote-storage credentials from the separate offline copy.
