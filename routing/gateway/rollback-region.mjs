@@ -31,7 +31,7 @@ async function main() {
   const positional = args.filter(arg => arg !== '--cross-region');
   const [registryPath, backupPath, regionId, routeCoordinates] = positional;
   if (!registryPath || !backupPath || !regionId || !routeCoordinates || positional.length !== 4) {
-    throw new Error('Usage: node rollback-region.mjs ACTIVE_REGISTRY BACKUP_FILE BACKEND_ID "originLon,originLat;destinationLon,destLat" [--cross-region]');
+    throw new Error('Usage: node rollback-region.mjs ACTIVE_REGISTRY BACKUP_FILE BACKEND_ID "originLon,originLat;destinationLon,destinationLat" [--cross-region]');
   }
   const result = await rollbackRegion({ registryPath, backupPath, regionId, routeCoordinates, target });
   process.stdout.write((target === 'crossRegion' ? 'Cross-region backend ' : 'Region ') + result.id + ' rolled back after live health and route tests. Previous registry backup: ' + result.backupPath + '\n');
