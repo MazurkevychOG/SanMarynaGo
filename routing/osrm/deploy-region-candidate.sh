@@ -65,6 +65,7 @@ COVERAGE_STATUS="$(jq -er '.coverageStatus' "$MANIFEST")"
 COVERAGE_TEST_COUNT="$(jq -er '.coverageTest.testCount' "$MANIFEST")"
 [[ "$COVERAGE_TEST_COUNT" =~ ^[0-9]+$ ]] && (( COVERAGE_TEST_COUNT >= 3 )) || { echo "Candidate requires at least 3 passing representative coverage routes in its manifest." >&2; exit 2; }
 [[ "$(jq -er '.coverageTest.status' "$MANIFEST")" == "passed" ]] || { echo "Coverage suite did not pass." >&2; exit 2; }
+jq -e '.coverageTest.requiredTypes as $types | ($types | type == "array") and all(["urban","rural","inter-settlement"][]; . as $type | $types | index($type) != null)' "$MANIFEST" >/dev/null || { echo "Candidate manifest is missing required urban, rural or inter-settlement corridor evidence." >&2; exit 2; }
 [[ -s "$BUILD_DIR/$GRAPH_NAME.osrm" ]] || { echo "Graph file missing: $BUILD_DIR/$GRAPH_NAME.osrm" >&2; exit 2; }
 [[ "$DATA_SOURCE" == "geofabrik" ]] || { echo "Unsupported dataSource in manifest: $DATA_SOURCE" >&2; exit 2; }
 
