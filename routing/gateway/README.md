@@ -83,6 +83,27 @@ node inspect-registry-backups.mjs config/regions.json
 
 The report checks each regular `.backup-*` file using strict production validation, shows which contain enabled regions, and identifies backups that are eligible for manual review. It never edits the active registry or backup files. A strictly valid backup is only a structurally valid candidate: its backend may be offline or its graph may have changed. Before any explicit restore/promotion, verify the candidate's live health and a real two-point route with turn-by-turn steps. If no backup passes strict validation with an enabled region, do not switch routing. Exit code 2 means the active registry is invalid; exit code 1 means the inspection itself could not complete.
 
+## Explicitly restoring a validated registry backup
+
+A backup can be restored only after strict metadata validation and live verification of every enabled regional backend. Prepare a JSON file with a two-point driving smoke test for each enabled backend (coordinates are `[longitude, latitude]` and must lie inside that backend's bounds), for example:
+
+~~~json
+{
+  "albania": [[19.49, 40.43], [19.50, 40.44]],
+  "another-region": [[12.49, 41.89], [12.50, 41.90]]
+}
+~~~
+
+Run the restore utility in dry-run mode first:
+
+~~~bash
+node restore-registry-backup.mjs config/regions.json config/regions.json.backup-TIMESTAMP route-tests.json
+~~~
+
+It checks the backup's strict schema, probes each enabled backend's configured nearest-point health coordinate, and requires a real route with turn-by-turn steps for every enabled regional or cross-region backend. Only after reviewing a successful report, run the same command with `--apply`.
+
+Apply mode takes the exclusive recovery lock, refuses to proceed if a promotion lock exists, preserves the current active file byte-for-byte as a `.pre-restore-*` file, and atomically replaces the registry. It does not delete backups or graph files. The gateway watches the registry and reloads a valid replacement. This operation restores registry configuration only; it does not start containers, rebuild graphs, or repair an unavailable backend. Never skip the live checks or use sample coordinates as production evidence.
+
 ## Endpoints
 
 - GET /health — gateway process health only.
