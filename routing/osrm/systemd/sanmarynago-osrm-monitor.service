@@ -1,0 +1,13 @@
+[Unit]
+Description=Check and recover SanMarynaGO regional OSRM containers
+Wants=docker.service
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=osrm
+Group=docker
+Environment=ROUTING_REGISTRY_PATH=/opt/sanmarynago/routing/gateway/config/regions.json
+Environment=OSRM_MONITOR_LOCK_FILE=/run/lock/sanmarynago-osrm-monitor.lock
+ExecStart=/opt/sanmarynago/routing/osrm/monitor-region-backends.sh
