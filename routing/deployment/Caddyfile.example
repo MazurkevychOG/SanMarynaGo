@@ -1,0 +1,17 @@
+# Copy to /etc/caddy/Caddyfile and replace routing.example.net with your domain.
+# Point the domain's A/AAAA records at this server and allow inbound TCP 80/443.
+# Caddy obtains and renews the TLS certificate automatically.
+routing.example.net {
+    encode zstd gzip
+
+    handle_path /routing/* {
+        reverse_proxy 127.0.0.1:8080
+    }
+
+    handle_path /road-enrichment/* {
+        reverse_proxy 127.0.0.1:8082
+    }
+
+    # Regional OSRM paths are added by configure-caddy-osrm-region.sh.
+    import /etc/caddy/sanmarynago/osrm/*.caddy
+}
