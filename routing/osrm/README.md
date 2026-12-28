@@ -21,7 +21,9 @@ data/versions/{dataset}/{UTC-build-version}/
 
 The output includes manifest.json with source, data timestamp, graph version, build time, image tag, checksum and smoke-test status. If OSRM_TEST_COORDINATES is supplied, the script starts a temporary isolated OSRM container and verifies a real route before marking the graph validated. Without it, the manifest marks coverage unverified. Failed builds remain in a staging folder for diagnosis. Existing graph files are never overwritten or switched automatically.
 
-Optional settings: OSM_DATASET_NAME, OSM_DATA_VERSION, OSRM_DATA_DIR, OSRM_IMAGE and KEEP_PBF=true. Pin OSRM_IMAGE to a tested version/digest in production rather than relying on latest.
+Optional settings: OSM_DATASET_NAME, OSM_DATA_VERSION, OSRM_DATA_DIR, OSRM_IMAGE and KEEP_PBF=true. Repeated scheduled runs skip rebuilding when the PBF SHA-256 and OSRM image match a previously validated graph. Pin OSRM_IMAGE to a tested version/digest in production rather than relying on latest.
+
+A weekly systemd timer template is provided in systemd/. It builds and validates a candidate graph on a Linux Docker host; it does not promote it automatically. See systemd/README.md for installation.
 
 ## Run a versioned graph
 
