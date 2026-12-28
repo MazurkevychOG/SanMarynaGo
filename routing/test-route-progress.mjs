@@ -160,10 +160,11 @@ const geocoderResults = normalizeGeocoderResults([
   { lat: 'not-a-number', lon: '19.8', display_name: 'Invalid coordinates' },
   { lat: '40.7', lon: '19.9', display_name: 'Vlore, Albania' }
 ]);
-assert.equal(geocoderResults.length, 3, 'Accept valid named results from different world regions');
+assert.equal(geocoderResults.length, 4, 'Accept valid named results from different world regions');
 assert.equal(geocoderResults[0].display_name, 'Tirana, Albania');
 assert.equal(geocoderResults[1].lon, 2.3522);
 assert.equal(geocoderResults[2].lat, -33.8688);
+assert.equal(geocoderResults[3].display_name, 'Vlore, Albania');
 assert.deepEqual(
   JSON.parse(JSON.stringify(normalizeGeocoderResults(null))),
   [],
