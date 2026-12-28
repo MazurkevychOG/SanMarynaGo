@@ -59,4 +59,12 @@ const allowedLaterLeg = measureRoutePosition([19.8005, 41.3001], loopCoordinates
 assert.ok(allowedLaterLeg.nearestMeters < 1, 'Matching should accept the parallel leg once progress reaches it');
 
 
-console.log('Route progress tests passed');
+vm.runInContext(extractFunction('getAnnouncementStage') + '\nthis.announcementStage = getAnnouncementStage;', context);
+const getAnnouncementStage = context.announcementStage;
+assert.equal(getAnnouncementStage(700, 0), 0, 'Do not announce a maneuver too early');
+assert.equal(getAnnouncementStage(450, 0), 1, 'Announce the first warning at 500 m');
+assert.equal(getAnnouncementStage(400, 1), 0, 'Do not repeat the 500 m warning');
+assert.equal(getAnnouncementStage(120, 1), 2, 'Announce the final warning at 150 m');
+assert.equal(getAnnouncementStage(80, 2), 0, 'Do not repeat the final warning');
+
+console.log('Route progress and voice guidance tests passed');
