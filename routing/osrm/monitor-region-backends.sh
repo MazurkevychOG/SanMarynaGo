@@ -102,7 +102,7 @@ for backend in "${BACKENDS[@]}"; do
     echo "RECOVER $region: local OSRM probe failed; restarting container $container."
     docker restart "$container" >/dev/null
   fi
-  printf '%s\\n' "$now" > "$state_file"
+  printf '%s\n' "$now" > "$state_file"
 
   if wait_for_probe; then
     echo "RECOVERED $region: OSRM nearest probe passed after container recovery."
