@@ -1,0 +1,13 @@
+[Unit]
+Description=Encrypted SanMarynaGO routing configuration and OSRM graph backup
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+EnvironmentFile=/etc/sanmarynago/routing-backup.env
+ExecStart=/opt/sanmarynago/routing/backup/backup-routing.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
