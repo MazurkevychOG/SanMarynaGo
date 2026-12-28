@@ -1,6 +1,6 @@
 # Scheduled OSM refresh on a Linux Docker host
 
-The systemd timer periodically runs the versioned builder. It downloads the current Geofabrik extract, verifies its checksum, records source metadata and SHA-256, builds an isolated graph, and runs a real OSRM route test when OSRM_TEST_COORDINATES is configured. If the PBF digest and OSRM image match a previously validated graph, the build is skipped.
+The systemd timer periodically runs the versioned builder. It downloads the current Geofabrik extract, verifies its checksum, records source metadata and SHA-256, builds an isolated graph, and runs a real OSRM route test when OSRM_TEST_COORDINATES is configured. If the PBF digest and OSRM image match a previously validated graph, no new graph is built. The builder reports the exact existing graph version so the end-to-end lifecycle can safely reuse it for candidate deployment instead of referring to a removed temporary version directory.
 
 The timer creates a candidate graph only. It never replaces a running router or edits the gateway registry by itself. Promotion is a separate health-checked operation so a bad extract cannot silently replace the active graph.
 
