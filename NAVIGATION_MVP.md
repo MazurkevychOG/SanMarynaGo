@@ -74,3 +74,8 @@ SanMarynaGO catalogue search runs locally against the loaded place list and rema
 ## Speed-aware voice guidance
 
 Voice guidance remains optional and can be switched off at any time. The first spoken maneuver warning adapts to current GPS speed: 500 m at normal speeds and 800 m from 70 km/h upward, followed by a final 150 m warning. Each stage is announced once per maneuver; advancing to the next maneuver resets the stages. The speed-aware thresholds are covered by automated tests. Voice output uses the browser speech engine and therefore depends on platform/browser speech support; this does not provide guaranteed background audio or locked-screen navigation.
+
+
+## GPS signal quality handling
+
+During active navigation, route progress, maneuver advancement, off-route detection and camera following use GPS fixes only when reported horizontal accuracy is greater than 0 m and no worse than 75 m. Less accurate or unknown fixes do not advance guidance or trigger rerouting; the map marker may still reflect the latest reported position. The status indicates when guidance is waiting for a better fix. When GPS callbacks report a signal error, guidance pauses and the status explains that it will resume when signal returns. This is a browser foreground behavior, not a guarantee of background GPS on iOS/Android.
