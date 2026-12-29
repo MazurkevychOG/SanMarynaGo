@@ -1,6 +1,13 @@
 #!/usr/bin/env python3
+import importlib.util
+import os
 import unittest
-from validate_osm_audit_report import validate
+
+MODULE_PATH = os.path.join(os.path.dirname(__file__), "validate-osm-audit-report.py")
+SPEC = importlib.util.spec_from_file_location("validate_osm_audit_report", MODULE_PATH)
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+validate = MODULE.validate
 
 
 def valid_report():
