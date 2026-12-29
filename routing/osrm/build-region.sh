@@ -78,6 +78,7 @@ if [[ -e "$BUILD_DIR" ]]; then echo "Version already exists: $BUILD_DIR (refusin
 mkdir -p "$BUILD_DIR"
 printf 'null\n' > "$BUILD_DIR/coverage-test.json"
 printf 'null\n' > "$BUILD_DIR/osm-connectivity-report.json"
+printf 'null\n' > "$BUILD_DIR/osm-audit-quality.json"
 printf 'null\n' > "$BUILD_DIR/baseline-comparison.json"
 cleanup() { if [[ "${BUILD_OK:-false}" != true ]]; then echo "Build failed; incomplete staging directory retained for diagnosis: $BUILD_DIR" >&2; fi; }
 trap cleanup EXIT
@@ -90,6 +91,7 @@ PBF_SHA256="$(sha256sum "$PBF_FILE" | awk '{print $1}')"
 
 echo "Auditing OSM road endpoint connectivity (read-only)…"
 python3 "$ROOT/audit-osm-connectivity.py" "$PBF_FILE" "$BUILD_DIR/osm-connectivity-report.json"
+python3 "$ROOT/validate-osm-audit-report.py" "$BUILD_DIR/osm-connectivity-report.json" "$BUILD_DIR/osm-audit-quality.json"
 
 # Avoid rebuilding unchanged extracts with the same OSRM image after a validated build.
 for manifest in "$VERSION_ROOT"/*/manifest.json; do
