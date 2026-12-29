@@ -108,7 +108,7 @@ for manifest in "$VERSION_ROOT"/*/manifest.json; do
         '{status:$status,version:$version,graphVersion:$graphVersion}' > "$RESULT_TEMP"
       mv -f "$RESULT_TEMP" "$OSRM_BUILD_RESULT_FILE"
     fi
-    rm -f "$PBF_FILE" "$PBF_FILE.md5" "$BUILD_DIR/coverage-test.json" "$BUILD_DIR/baseline-comparison.json" "$BUILD_DIR/osm-connectivity-report.json"
+    rm -f "$PBF_FILE" "$PBF_FILE.md5" "$BUILD_DIR/coverage-test.json" "$BUILD_DIR/baseline-comparison.json" "$BUILD_DIR/osm-connectivity-report.json" "$BUILD_DIR/osm-audit-quality.json"
     rmdir "$BUILD_DIR"
     BUILD_OK=true
     echo "No OSM data or OSRM image change detected; reusing validated graph $EXISTING_GRAPH_VERSION."
@@ -186,6 +186,7 @@ jq -n \
   --argjson buildMemory "$OSRM_BUILD_MEMORY_BYTES" \
   --slurpfile coverageTest "$BUILD_DIR/coverage-test.json" \
   --slurpfile osmConnectivity "$BUILD_DIR/osm-connectivity-report.json" \
+  --slurpfile osmAuditQuality "$BUILD_DIR/osm-audit-quality.json" \
   --slurpfile baselineComparison "$BUILD_DIR/baseline-comparison.json" \
   '{
     dataset:$dataset, dataSource:"geofabrik", dataRegionPath:$dataRegionPath,
@@ -195,9 +196,10 @@ jq -n \
     coverageStatus:$coverageStatus, smokeTestStatus:$smokeTestStatus,
     coverageTest:(if ($coverageTest|length)>0 and $coverageTest[0] != null then $coverageTest[0] else null end),
     osmConnectivity:(if ($osmConnectivity|length)>0 and $osmConnectivity[0] != null then $osmConnectivity[0] else null end),
+    osmAuditQuality:(if ($osmAuditQuality|length)>0 and $osmAuditQuality[0] != null then $osmAuditQuality[0] else null end),
     baselineComparison:(if ($baselineComparison|length)>0 and $baselineComparison[0] != null then $baselineComparison[0] else null end)
   }' > "$BUILD_DIR/manifest.json"
-rm -f "$BUILD_DIR/coverage-test.json" "$BUILD_DIR/baseline-comparison.json" "$BUILD_DIR/osm-connectivity-report.json"
+rm -f "$BUILD_DIR/coverage-test.json" "$BUILD_DIR/baseline-comparison.json" "$BUILD_DIR/osm-connectivity-report.json" "$BUILD_DIR/osm-audit-quality.json"
 BUILD_OK=true
 if [[ -n "${OSRM_BUILD_RESULT_FILE:-}" ]]; then
   RESULT_TEMP="${OSRM_BUILD_RESULT_FILE}.tmp"
