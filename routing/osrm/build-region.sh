@@ -97,7 +97,7 @@ python3 "$ROOT/validate-osm-audit-report.py" "$BUILD_DIR/osm-connectivity-report
 docker pull "$OSRM_IMAGE"
 OSRM_IMAGE_ID="$(docker image inspect "$OSRM_IMAGE" --format '{{.Id}}')"
 [[ "$OSRM_IMAGE_ID" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "Docker returned an invalid OSRM image ID." >&2; exit 2; }
-OSRM_IMAGE_DIGEST="$(docker image inspect "$OSRM_IMAGE" --format '{{range .RepoDigests}}{{println .}}{{end}}' | grep -F "$OSRM_IMAGE@" | head -n 1 || true)"
+OSRM_IMAGE_DIGEST="$(docker image inspect "$OSRM_IMAGE" --format '{{range .RepoDigests}}{{println .}}{{end}}' | sed -n '1p' || true)"
 OSRM_VERSION_LABEL="$(docker image inspect "$OSRM_IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.version"}}' 2>/dev/null || true)"
 [[ "$OSRM_VERSION_LABEL" == "<no value>" ]] && OSRM_VERSION_LABEL=""
 
