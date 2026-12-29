@@ -374,3 +374,10 @@ bash benchmark-osm-audit.sh /opt/sanmarynago/routing/benchmarks \
 ~~~
 
 Each label must be unique and contain only letters, numbers, dots, underscores or hyphens. The output directory must not already contain a report with the same label. The summary records input and temporary SQLite sizes, road-way/component counts, elapsed stages and peak process RSS. Runs are deliberately sequential to avoid overlapping SQLite work and misleading resource comparisons. Use the same host and similar background load for meaningful comparisons. The script does not download extracts, change PBFs, tune limits or claim a benchmark result until it has actually run on the target host.
+
+
+## OSM audit structural quality gate
+
+Every OSRM region build now validates the generated topology-audit report before graph extraction begins. A missing/unsupported report schema, incomplete connected-component analysis, zero routable road ways, or inconsistent counters blocks the build. The gate writes `osm-audit-quality.json` alongside `osm-connectivity-report.json`.
+
+Disconnected components and isolated major-road candidates are **review advisories**, not automatic blockers: islands, legitimate dead ends, access roads and extract boundaries can be disconnected in valid data. A `review` status therefore permits the build to continue but records the signals for operator review. This gate checks report integrity and highlights topology risks; it does not prove map completeness or replace the required route coverage and cross-version regression checks.
