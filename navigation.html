@@ -238,7 +238,7 @@ button,select{background:var(--button);color:var(--text);border:1px solid var(--
   }
  }
  // Routing provider adapter: UI and guidance consume one normalized route shape.
- const ROUTING_CONFIG={provider:'osrm',osrmBaseUrl:(window.SANMARYNA_ROUTING_BASE_URL||'https://sanmarynago-routing-gateway.onrender.com').replace(/\/$/,'')};
+ const ROUTING_CONFIG={provider:'osrm',osrmBaseUrl:(window.SANMARYNA_ROUTING_BASE_URL||'https://sanmarynago-routing-demo.onrender.com').replace(/\/$/,'')};
  const PUBLIC_OSRM_FALLBACK='https://router.project-osrm.org';
  async function fetchOsrmRoute(base,from,to,signal){
   const url=base.replace(/\/$/,'')+'/route/v1/driving/'+from.join(',')+';'+to.join(',')+'?alternatives=true&overview=full&geometries=geojson&steps=true';
