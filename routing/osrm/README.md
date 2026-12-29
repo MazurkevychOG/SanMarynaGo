@@ -359,3 +359,18 @@ OSRM_COVERAGE_TESTS_FILE=/etc/sanmarynago/coverage-tests.json \
 ./run-region-lifecycle.sh REGION_ID DATASET OSM_REGION_PATH VERSION PORT HTTPS_BASE_URL \
   WEST,SOUTH,EAST,NORTH HEALTH_LON,HEALTH_LAT ORIGIN_LON,ORIGIN_LAT DEST_LON,DEST_LAT
 ~~~
+
+
+## Benchmark OSM topology-audit resource use
+
+After a Linux host is available, run the audit sequentially against representative small, medium and full-region PBF extracts. This creates one complete audit JSON per input plus a compact comparison summary. Inputs are read-only; do not run concurrent benchmark jobs when comparing peak memory.
+
+~~~bash
+cd routing/osrm
+bash benchmark-osm-audit.sh /opt/sanmarynago/routing/benchmarks \
+  small=/data/extracts/small.osm.pbf \
+  medium=/data/extracts/medium.osm.pbf \
+  full=/data/extracts/region.osm.pbf
+~~~
+
+Each label must be unique and contain only letters, numbers, dots, underscores or hyphens. The output directory must not already contain a report with the same label. The summary records input and temporary SQLite sizes, road-way/component counts, elapsed stages and peak process RSS. Runs are deliberately sequential to avoid overlapping SQLite work and misleading resource comparisons. Use the same host and similar background load for meaningful comparisons. The script does not download extracts, change PBFs, tune limits or claim a benchmark result until it has actually run on the target host.
