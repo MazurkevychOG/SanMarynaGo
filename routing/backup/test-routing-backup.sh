@@ -12,9 +12,9 @@ mkdir -p "$TMP/bin" "$TMP/app/routing/gateway/config" "$GRAPH_DIR" \
 cp "$SCRIPT_DIR/../gateway/validate-registry.mjs" "$TMP/app/routing/gateway/validate-registry.mjs"
 cp "$SCRIPT_DIR/../osrm/verify-built-graph.sh" "$TMP/app/routing/osrm/verify-built-graph.sh"
 cp "$SCRIPT_DIR/../osrm/verify-osrm-image.sh" "$TMP/app/routing/osrm/verify-osrm-image.sh"
+mkdir -p "$TMP/app/routing/backup"
 cp "$SCRIPT_DIR/verify-restored-osrm-runtime.sh" "$TMP/app/routing/backup/verify-restored-osrm-runtime.sh"
 cp "$SCRIPT_DIR/../osrm/validate-coverage-suite.mjs" "$TMP/app/routing/osrm/validate-coverage-suite.mjs"
-mkdir -p "$TMP/app/routing/backup"
 printf 'test-password\n' > "$TMP/password"
 printf '{"regions":[{"id":"sample","enabled":true,"baseUrl":"https://router.example.net","bounds":[0,0,5,5],"graphVersion":"sample-graph"}],"crossRegion":null}\n' > "$TMP/app/routing/gateway/config/regions.json"
 for suffix in "" ".partition" ".cells" ".cell_metrics" ".properties" ".names"; do
