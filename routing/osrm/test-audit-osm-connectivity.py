@@ -97,6 +97,18 @@ class RoadAuditTests(unittest.TestCase):
             finally:
                 audit.close()
 
+    def test_closed_way_endpoint_is_counted_once(self):
+        with tempfile.TemporaryDirectory() as temp:
+            audit = self.make_audit(temp)
+            try:
+                audit.add_way(9, "residential", [1, 2, 1])
+                endpoints = audit.report("closed-way.osm.pbf")["endpointConnectivity"]
+                self.assertEqual(endpoints["endpointCount"], 1)
+                self.assertEqual(endpoints["unsharedEndpointCount"], 1)
+                self.assertEqual(endpoints["waysWithBothEndpointsUnshared"], 0)
+            finally:
+                audit.close()
+
     def test_ignores_non_routable_and_short_ways(self):
         with tempfile.TemporaryDirectory() as temp:
             audit = self.make_audit(temp)
