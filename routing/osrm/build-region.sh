@@ -93,11 +93,19 @@ echo "Auditing OSM road endpoint connectivity (read-only)…"
 python3 "$ROOT/audit-osm-connectivity.py" "$PBF_FILE" "$BUILD_DIR/osm-connectivity-report.json"
 python3 "$ROOT/validate-osm-audit-report.py" "$BUILD_DIR/osm-connectivity-report.json" "$BUILD_DIR/osm-audit-quality.json"
 
+# Resolve the mutable tag once, then use its immutable image ID for every OSRM phase.
+docker pull "$OSRM_IMAGE"
+OSRM_IMAGE_ID="$(docker image inspect "$OSRM_IMAGE" --format '{{.Id}}')"
+[[ "$OSRM_IMAGE_ID" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "Docker returned an invalid OSRM image ID." >&2; exit 2; }
+OSRM_IMAGE_DIGEST="$(docker image inspect "$OSRM_IMAGE" --format '{{range .RepoDigests}}{{println .}}{{end}}' | grep -F "$OSRM_IMAGE@" | head -n 1 || true)"
+OSRM_VERSION_LABEL="$(docker image inspect "$OSRM_IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.version"}}' 2>/dev/null || true)"
+[[ "$OSRM_VERSION_LABEL" == "<no value>" ]] && OSRM_VERSION_LABEL=""
+
 # Avoid rebuilding unchanged extracts with the same OSRM image after a validated build.
 for manifest in "$VERSION_ROOT"/*/manifest.json; do
   [[ -f "$manifest" ]] || continue
   if grep -Fq "\"pbfSha256\": \"$PBF_SHA256\"" "$manifest" &&
-     grep -Fq "\"osrmImage\": \"$OSRM_IMAGE\"" "$manifest" &&
+     grep -Fq "\"osrmImage\": \"$OSRM_IMAGE\"" "$manifest" &&\n     grep -Fq "\"osrmImageId\": \"$OSRM_IMAGE_ID\"" "$manifest" &&
      jq -e '.coverageStatus == "validated" and .coverageTest.status == "passed" and .coverageTest.testCount >= 3 and ((.coverageTest.requiredTypes // []) | (index("urban") != null and index("rural") != null and index("inter-settlement") != null))' "$manifest" >/dev/null; then
     rm -f "$PBF_FILE" "$PBF_FILE.md5"
     EXISTING_VERSION="$(basename "$(dirname "$manifest")")"
@@ -120,9 +128,9 @@ OSM_DATA_TIMESTAMP="$(date -u -d "$OSM_LAST_MODIFIED" +%Y-%m-%dT%H:%M:%SZ 2>/dev
 GRAPH_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 echo "Building versioned MLD graph: $GRAPH_NAME"
-docker run --rm -t --cpus="$OSRM_BUILD_CPUS" --memory="$OSRM_BUILD_MEMORY_BYTES" -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-extract --threads "$OSRM_BUILD_THREADS" -p /opt/car.lua "/data/$OSM_DATASET_NAME-latest.osm.pbf"
-docker run --rm -t --cpus="$OSRM_BUILD_CPUS" --memory="$OSRM_BUILD_MEMORY_BYTES" -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-partition --threads "$OSRM_BUILD_THREADS" "/data/$RAW_GRAPH_NAME.osrm"
-docker run --rm -t --cpus="$OSRM_BUILD_CPUS" --memory="$OSRM_BUILD_MEMORY_BYTES" -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-customize --threads "$OSRM_BUILD_THREADS" "/data/$RAW_GRAPH_NAME.osrm"
+docker run --rm -t --cpus="$OSRM_BUILD_CPUS" --memory="$OSRM_BUILD_MEMORY_BYTES" -v "$BUILD_DIR:/data" "$OSRM_IMAGE_ID" osrm-extract --threads "$OSRM_BUILD_THREADS" -p /opt/car.lua "/data/$OSM_DATASET_NAME-latest.osm.pbf"
+docker run --rm -t --cpus="$OSRM_BUILD_CPUS" --memory="$OSRM_BUILD_MEMORY_BYTES" -v "$BUILD_DIR:/data" "$OSRM_IMAGE_ID" osrm-partition --threads "$OSRM_BUILD_THREADS" "/data/$RAW_GRAPH_NAME.osrm"
+docker run --rm -t --cpus="$OSRM_BUILD_CPUS" --memory="$OSRM_BUILD_MEMORY_BYTES" -v "$BUILD_DIR:/data" "$OSRM_IMAGE_ID" osrm-customize --threads "$OSRM_BUILD_THREADS" "/data/$RAW_GRAPH_NAME.osrm"
 
 # Keep OSRM's expected basename stable within this immutable version directory.
 for file in "$BUILD_DIR"/"$RAW_GRAPH_NAME.osrm"*; do
@@ -151,7 +159,7 @@ SMOKE_STATUS="not-run"
 COVERAGE_STATUS="unverified"
 if [[ -n "${OSRM_TEST_COORDINATES:-}" ]]; then
   echo "Starting temporary local OSRM instance for route smoke test…"
-  CONTAINER_ID="$(docker run -d --rm --cpus="$OSRM_RUNTIME_CPUS" --memory="$OSRM_RUNTIME_MEMORY_BYTES" -p 127.0.0.1::5000 -v "$BUILD_DIR:/data:ro" "$OSRM_IMAGE" osrm-routed --threads "$OSRM_RUNTIME_THREADS" --algorithm mld "/data/$GRAPH_NAME.osrm")"
+  CONTAINER_ID="$(docker run -d --rm --cpus="$OSRM_RUNTIME_CPUS" --memory="$OSRM_RUNTIME_MEMORY_BYTES" -p 127.0.0.1::5000 -v "$BUILD_DIR:/data:ro" "$OSRM_IMAGE_ID" osrm-routed --threads "$OSRM_RUNTIME_THREADS" --algorithm mld "/data/$GRAPH_NAME.osrm")"
   stop_router() { docker stop "$CONTAINER_ID" >/dev/null 2>&1 || true; }
   trap 'stop_router; cleanup' EXIT
   HOST_PORT=""
@@ -195,7 +203,9 @@ jq -n \
   --arg dataset "$OSM_DATASET_NAME" --arg dataRegionPath "$OSM_REGION_PATH" \
   --arg osmDataTimestamp "$OSM_DATA_TIMESTAMP" --arg graphVersion "$GRAPH_NAME" \
   --arg graphBuiltAt "$GRAPH_BUILT_AT" --arg pbfSha256 "$PBF_SHA256" \
-  --arg osrmImage "$OSRM_IMAGE" --arg coverageStatus "$COVERAGE_STATUS" \
+  --arg osrmImage "$OSRM_IMAGE" --arg osrmImageId "$OSRM_IMAGE_ID" \\
+  --arg osrmImageDigest "$OSRM_IMAGE_DIGEST" --arg osrmVersion "$OSRM_VERSION_LABEL" \\
+  --arg coverageStatus "$COVERAGE_STATUS" \
   --arg smokeTestStatus "$SMOKE_STATUS" \
   --argjson buildThreads "$OSRM_BUILD_THREADS" \
   --argjson buildCpus "$OSRM_BUILD_CPUS" \
@@ -209,6 +219,7 @@ jq -n \
     dataset:$dataset, dataSource:"geofabrik", dataRegionPath:$dataRegionPath,
     osmDataTimestamp:$osmDataTimestamp, graphVersion:$graphVersion,
     graphBuiltAt:$graphBuiltAt, pbfSha256:$pbfSha256, osrmImage:$osrmImage,
+    osrmImageId:$osrmImageId, osrmImageDigest:$osrmImageDigest, osrmVersion:$osrmVersion,
     graphIntegrityStatus:"verified", graphFiles:$graphFiles[0],
     buildResources:{threads:$buildThreads,cpus:$buildCpus,memoryBytes:$buildMemory},
     coverageStatus:$coverageStatus, smokeTestStatus:$smokeTestStatus,
