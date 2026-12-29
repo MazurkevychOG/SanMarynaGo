@@ -11,6 +11,9 @@ for command in restic jq node find docker; do command -v "$command" >/dev/null 2
 [[ -n "${RESTIC_REPOSITORY:-}" ]] || die "RESTIC_REPOSITORY is not configured."
 [[ -n "${RESTIC_PASSWORD_FILE:-}" && -r "$RESTIC_PASSWORD_FILE" ]] || die "RESTIC_PASSWORD_FILE must point to a readable password file."
 [[ -f "$APP_DIR/routing/osrm/verify-built-graph.sh" && -f "$APP_DIR/routing/osrm/verify-osrm-image.sh" ]] || die "OSRM graph/image verification helpers are missing from the deployment."
+if [[ "${OSRM_BACKUP_RUNTIME_TEST:-false}" == true ]]; then
+  [[ -f "$APP_DIR/routing/backup/verify-restored-osrm-runtime.sh" && -f "$APP_DIR/routing/osrm/validate-coverage-suite.mjs" ]] || die "Restored OSRM runtime test helper is missing."
+fi
 if [[ -n "$RESTORE_ROOT" ]]; then
   [[ ! -e "$RESTORE_ROOT" ]] || die "Restore target already exists: $RESTORE_ROOT"
   mkdir -p "$RESTORE_ROOT"
@@ -42,6 +45,13 @@ while IFS= read -r graph; do
   echo "Checking exact OSRM runtime image identity: $graph"
   bash "$APP_DIR/routing/osrm/verify-osrm-image.sh" "$manifest" >/dev/null || die "Restored graph OSRM image compatibility verification failed: $graph"
   echo "RESTORE-OK graph=$graph (files, SHA-256 and OSRM image verified)"
+  if [[ "${OSRM_BACKUP_RUNTIME_TEST:-false}" == true ]]; then
+    bash "$APP_DIR/routing/backup/verify-restored-osrm-runtime.sh" "$manifest" "$restored_graph_dir" || die "Restored OSRM runtime verification failed: $graph"
+  fi
 done < <(jq -r '[.regions[]? | select(.enabled != false) | .graphVersion // empty] + (if (.crossRegion | type) == "object" and .crossRegion.enabled != false then [.crossRegion.graphVersion // empty] else [] end) | unique | .[]' "$RESTORED_REGISTRY")
 restic check
-echo "RESTORE-VERIFIED: latest registry and every active OSRM graph were restored; component SHA-256, image identity and Restic repository integrity passed."
+if [[ "${OSRM_BACKUP_RUNTIME_TEST:-false}" == true ]]; then
+  echo "RESTORE-VERIFIED: registry, active graph bytes, OSRM image, temporary runtime containers, representative routes and Restic repository integrity passed."
+else
+  echo "RESTORE-VERIFIED: latest registry and every active OSRM graph were restored; component SHA-256, image identity and Restic repository integrity passed."
+fi
