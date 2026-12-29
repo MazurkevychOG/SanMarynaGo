@@ -119,6 +119,21 @@ OSM_LAST_MODIFIED="$(curl -fsSIL "$BASE_URL/$OSM_DATASET_NAME-latest.osm.pbf" 2>
 OSM_DATA_TIMESTAMP="$(date -u -d "$OSM_LAST_MODIFIED" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || true)"
 GRAPH_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
+# Create a deterministic integrity inventory for every generated OSRM component.
+GRAPH_FILES_TMP="$BUILD_DIR/graph-files.json"
+find "$BUILD_DIR" -maxdepth 1 -type f -name "$GRAPH_NAME.osrm*" -print0 |
+  LC_ALL=C sort -z |
+  while IFS= read -r -d '' file; do
+    name="$(basename "$file")"
+    size="$(stat -c '%s' "$file")"
+    sha="$(sha256sum "$file" | awk '{print $1}')"
+    jq -n --arg name "$name" --argjson size "$size" --arg sha "$sha" '{name:$name,sizeBytes:$size,sha256:$sha}'
+  done | jq -s '.' > "$GRAPH_FILES_TMP"
+for suffix in "" ".partition" ".cells" ".cell_metrics" ".properties"; do
+  [[ -s "$BUILD_DIR/$GRAPH_NAME.osrm$suffix" ]] || { echo "OSRM MLD build is missing required component: $GRAPH_NAME.osrm$suffix" >&2; exit 2; }
+done
+[[ "$(jq 'length' "$GRAPH_FILES_TMP")" -ge 5 ]] || { echo "OSRM build produced too few graph component files." >&2; exit 2; }
+
 echo "Building versioned MLD graph: $GRAPH_NAME"
 docker run --rm -t --cpus="$OSRM_BUILD_CPUS" --memory="$OSRM_BUILD_MEMORY_BYTES" -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-extract --threads "$OSRM_BUILD_THREADS" -p /opt/car.lua "/data/$OSM_DATASET_NAME-latest.osm.pbf"
 docker run --rm -t --cpus="$OSRM_BUILD_CPUS" --memory="$OSRM_BUILD_MEMORY_BYTES" -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-partition --threads "$OSRM_BUILD_THREADS" "/data/$RAW_GRAPH_NAME.osrm"
@@ -188,10 +203,12 @@ jq -n \
   --slurpfile osmConnectivity "$BUILD_DIR/osm-connectivity-report.json" \
   --slurpfile osmAuditQuality "$BUILD_DIR/osm-audit-quality.json" \
   --slurpfile baselineComparison "$BUILD_DIR/baseline-comparison.json" \
+  --slurpfile graphFiles "$BUILD_DIR/graph-files.json" \
   '{
     dataset:$dataset, dataSource:"geofabrik", dataRegionPath:$dataRegionPath,
     osmDataTimestamp:$osmDataTimestamp, graphVersion:$graphVersion,
     graphBuiltAt:$graphBuiltAt, pbfSha256:$pbfSha256, osrmImage:$osrmImage,
+    graphIntegrityStatus:"verified", graphFiles:$graphFiles[0],
     buildResources:{threads:$buildThreads,cpus:$buildCpus,memoryBytes:$buildMemory},
     coverageStatus:$coverageStatus, smokeTestStatus:$smokeTestStatus,
     coverageTest:(if ($coverageTest|length)>0 and $coverageTest[0] != null then $coverageTest[0] else null end),
@@ -199,7 +216,7 @@ jq -n \
     osmAuditQuality:(if ($osmAuditQuality|length)>0 and $osmAuditQuality[0] != null then $osmAuditQuality[0] else null end),
     baselineComparison:(if ($baselineComparison|length)>0 and $baselineComparison[0] != null then $baselineComparison[0] else null end)
   }' > "$BUILD_DIR/manifest.json"
-rm -f "$BUILD_DIR/coverage-test.json" "$BUILD_DIR/baseline-comparison.json" "$BUILD_DIR/osm-connectivity-report.json" "$BUILD_DIR/osm-audit-quality.json"
+rm -f "$BUILD_DIR/coverage-test.json" "$BUILD_DIR/baseline-comparison.json" "$BUILD_DIR/osm-connectivity-report.json" "$BUILD_DIR/osm-audit-quality.json" "$BUILD_DIR/graph-files.json"
 BUILD_OK=true
 if [[ -n "${OSRM_BUILD_RESULT_FILE:-}" ]]; then
   RESULT_TEMP="${OSRM_BUILD_RESULT_FILE}.tmp"
