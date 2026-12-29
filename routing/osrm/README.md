@@ -395,3 +395,18 @@ The gate has three outcomes:
 This deliberately separates data-integrity failures from geographic anomalies. A disconnected island, cul-de-sac, restricted road or extract-edge fragment is not automatically a build blocker. Candidate activation still requires the independent representative route-coverage suite, baseline regression checks where a baseline exists, candidate health checks and explicit registry promotion. The quality gate is not a substitute for those checks.
 
 The validator rejects booleans where integer counters are required, validates list/object/boolean field types, and handles malformed JSON/report structures as a controlled failure rather than allowing an unhandled exception. Its unit tests cover incomplete analysis, zero roads, inconsistent counters, malformed sections and advisory-only major-road components.
+
+
+## Immutable OSRM graph integrity inventory
+
+After OSRM extraction, partitioning and customization finish, the build records every generated `GRAPH_VERSION.osrm*` component in the graph manifest. Each entry contains its exact basename, byte size and SHA-256 digest. The inventory is created **after** graph generation and final versioned renaming, not from the temporary build inputs.
+
+Before a candidate container starts, `verify-built-graph.sh` checks:
+- the manifest contains a valid integrity inventory with unique safe component names;
+- the required MLD files (`.osrm`, `.partition`, `.cells`, `.cell_metrics` and `.properties`) exist and are non-empty;
+- the directory contains exactly the component files recorded in the manifest;
+- every component is a regular non-symlink file with the recorded size and SHA-256 digest.
+
+A missing, extra, altered or incomplete graph component blocks candidate startup. This is an at-rest integrity check; the candidate still must pass local OSRM nearest/route checks and the representative coverage suite. It does not replace runtime health checks or explicit registry promotion.
+
+Older graph manifests without `graphIntegrityStatus: "verified"` and a complete `graphFiles` inventory are intentionally rejected for new candidate deployments. Rebuild those graphs with the current build script before deploying them.
