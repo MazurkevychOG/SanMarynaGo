@@ -15,7 +15,7 @@ test('parses globally valid OSRM coordinates', () => {
   assert.deepEqual(parseRoutePath('/route/v1/driving/13.4,42.1;151.2,-33.8'), [[13.4,42.1],[151.2,-33.8]]);
 });
 
-test('rejects malformed and out-of-range route coordinates', () => {
+test('parses URL-encoded OSRM coordinate separators', () => {\n  assert.deepEqual(parseRoutePath('/route/v1/driving/13.4,42.1%3B151.2,-33.8'), [[13.4,42.1],[151.2,-33.8]]);\n});\n\ntest('rejects malformed and out-of-range route coordinates', () => {
   assert.equal(parseRoutePath('/route/v1/driving/181,0;0,0'), null);
   assert.equal(parseRoutePath('/route/v1/walking/0,0;1,1'), null);
   assert.equal(parseRoutePath('/route/v1/driving/0,0'), null);
