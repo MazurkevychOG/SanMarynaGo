@@ -12,7 +12,7 @@ const ALLOWED_QUERY = new Set(['alternatives','overview','geometries','steps','a
 export function parseRoutePath(pathname) {
   const match = pathname.match(/^\/route\/v1\/driving\/([^/]+)$/);
   if (!match) return null;
-  const pairs = match[1].split(';');
+  let coordinatePath;\n  try { coordinatePath = decodeURIComponent(match[1]); } catch { return null; }\n  const pairs = coordinatePath.split(';');
   if (pairs.length < 2 || pairs.length > 100) return null;
   const coordinates = pairs.map(pair => {
     const parts = pair.split(',');
