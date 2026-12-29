@@ -111,7 +111,7 @@ button,select{background:var(--button);color:var(--text);border:1px solid var(--
     const response=await fetch('data/index.json',{cache:'no-cache'});
     if(!response.ok)throw Error('HTTP '+response.status);
     const index=await response.json();
-    places=(index.places||[]).map(p=>({id:String(p.id),name:String(p.name||p.id),lat:Number(p.lat),lng:Number(p.lng),near:String(p.near||''),types:Array.isArray(p.types)?p.types:[],source:'catalog'})).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.lat>=39.4&&p.lat<=42.8&&p.lng>=18.2&&p.lng<=21.2);
+    places=(index.places||[]).map(p=>({id:String(p.id),name:String(p.name||p.id),lat:Number(p.lat),lng:Number(p.lng),near:String(p.near||''),types:Array.isArray(p.types)?p.types:[],source:'catalog'})).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.lat>=-90&&p.lat<=90&&p.lng>=-180&&p.lng<=180);
    }catch(e){console.warn('Navigation GitHub catalog unavailable',e);}
   }
   const features=places.map(p=>({type:'Feature',geometry:{type:'Point',coordinates:[p.lng,p.lat]},properties:{id:p.id,name:p.name,lat:p.lat,lng:p.lng,near:p.near,types:p.types.join(',')}}));
