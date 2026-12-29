@@ -285,28 +285,42 @@ class RoadAudit:
               SELECT node_id FROM way_nodes GROUP BY node_id HAVING COUNT(*) > 1
             )
         """).fetchone()[0]
-        endpoint_total = db.execute("SELECT COUNT(*) FROM endpoints").fetchone()[0]
+        endpoint_total = db.execute("""
+            SELECT COUNT(*) FROM (SELECT DISTINCT way_id,node_id FROM endpoints)
+        """).fetchone()[0]
         unshared_count = db.execute("""
-            SELECT COUNT(*) FROM endpoints e
+            WITH distinct_endpoints AS (
+                SELECT DISTINCT way_id,node_id FROM endpoints
+            )
+            SELECT COUNT(*) FROM distinct_endpoints e
             WHERE (SELECT COUNT(*) FROM way_nodes n WHERE n.node_id=e.node_id)=1
         """).fetchone()[0]
         ways_with_unshared = db.execute("""
+            WITH distinct_endpoints AS (
+                SELECT DISTINCT way_id,node_id FROM endpoints
+            )
             SELECT COUNT(*) FROM (
-                SELECT e.way_id FROM endpoints e
+                SELECT e.way_id FROM distinct_endpoints e
                 WHERE (SELECT COUNT(*) FROM way_nodes n WHERE n.node_id=e.node_id)=1
                 GROUP BY e.way_id
             )
         """).fetchone()[0]
         both_unshared_count = db.execute("""
+            WITH distinct_endpoints AS (
+                SELECT DISTINCT way_id,node_id FROM endpoints
+            )
             SELECT COUNT(*) FROM (
-                SELECT e.way_id FROM endpoints e
+                SELECT e.way_id FROM distinct_endpoints e
                 WHERE (SELECT COUNT(*) FROM way_nodes n WHERE n.node_id=e.node_id)=1
                 GROUP BY e.way_id HAVING COUNT(*)>=2
             )
         """).fetchone()[0]
         both_unshared_examples = [
             row[0] for row in db.execute("""
-                SELECT e.way_id FROM endpoints e
+                WITH distinct_endpoints AS (
+                    SELECT DISTINCT way_id,node_id FROM endpoints
+                )
+                SELECT e.way_id FROM distinct_endpoints e
                 WHERE (SELECT COUNT(*) FROM way_nodes n WHERE n.node_id=e.node_id)=1
                 GROUP BY e.way_id HAVING COUNT(*)>=2
                 ORDER BY e.way_id LIMIT 100
