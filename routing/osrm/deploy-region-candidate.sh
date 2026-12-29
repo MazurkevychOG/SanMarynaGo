@@ -56,6 +56,7 @@ BUILD_DIR="$DATA_DIR/versions/$DATASET/$VERSION"
 MANIFEST="$BUILD_DIR/manifest.json"
 GRAPH_NAME="$(jq -er '.graphVersion' "$MANIFEST")"
 GRAPH_IMAGE="$(jq -er '.osrmImage' "$MANIFEST")"
+GRAPH_IMAGE_ID="$(bash "$ROOT/verify-osrm-image.sh" "$MANIFEST")"
 GRAPH_BUILT_AT="$(jq -er '.graphBuiltAt' "$MANIFEST")"
 OSM_DATA_TIMESTAMP="$(jq -er '.osmDataTimestamp' "$MANIFEST")"
 DATA_SOURCE="$(jq -er '.dataSource' "$MANIFEST")"
@@ -101,7 +102,7 @@ docker run -d --name "$CONTAINER_NAME" --restart unless-stopped \
   --label "com.sanmarynago.runtime-cpus=$OSRM_ALLOCATED_CPUS" \
   --label "com.sanmarynago.runtime-memory-bytes=$OSRM_ALLOCATED_MEMORY_BYTES" \
   --cpus="$OSRM_ALLOCATED_CPUS" --memory="$OSRM_ALLOCATED_MEMORY_BYTES" \
-  -p "127.0.0.1:$PORT:5000" -v "$BUILD_DIR:/data:ro" "$GRAPH_IMAGE" \
+  -p "127.0.0.1:$PORT:5000" -v "$BUILD_DIR:/data:ro" "$GRAPH_IMAGE_ID" \
   osrm-routed --threads "$OSRM_ALLOCATED_THREADS" --algorithm mld "/data/$GRAPH_NAME.osrm" >/dev/null
 flock -u 8
 
