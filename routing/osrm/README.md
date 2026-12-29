@@ -381,3 +381,17 @@ Each label must be unique and contain only letters, numbers, dots, underscores o
 Every OSRM region build now validates the generated topology-audit report before graph extraction begins. A missing/unsupported report schema, incomplete connected-component analysis, zero routable road ways, or inconsistent counters blocks the build. The gate writes `osm-audit-quality.json` alongside `osm-connectivity-report.json`.
 
 Disconnected components and isolated major-road candidates are **review advisories**, not automatic blockers: islands, legitimate dead ends, access roads and extract boundaries can be disconnected in valid data. A `review` status therefore permits the build to continue but records the signals for operator review. This gate checks report integrity and highlights topology risks; it does not prove map completeness or replace the required route coverage and cross-version regression checks.
+
+
+### OSM audit structural quality gate
+
+Immediately after the read-only PBF topology audit, `build-region.sh` runs `validate-osm-audit-report.py`. The gate writes `osm-audit-quality.json` and embeds the result in the immutable graph manifest as `osmAuditQuality`.
+
+The gate has three outcomes:
+- `blocked`: invalid/missing schema, incomplete topology analysis, impossible counters, malformed required sections or invalid component entries. The build stops before OSRM graph extraction.
+- `review`: report structure is valid, but topology review signals exist (for example a small disconnected component containing a major road class) or the report explicitly reminds that topology is not a completeness proof. The build may continue; these are not automatic defects.
+- `passed`: structure is valid and no review advisories were emitted.
+
+This deliberately separates data-integrity failures from geographic anomalies. A disconnected island, cul-de-sac, restricted road or extract-edge fragment is not automatically a build blocker. Candidate activation still requires the independent representative route-coverage suite, baseline regression checks where a baseline exists, candidate health checks and explicit registry promotion. The quality gate is not a substitute for those checks.
+
+The validator rejects booleans where integer counters are required, validates list/object/boolean field types, and handles malformed JSON/report structures as a controlled failure rather than allowing an unhandled exception. Its unit tests cover incomplete analysis, zero roads, inconsistent counters, malformed sections and advisory-only major-road components.
