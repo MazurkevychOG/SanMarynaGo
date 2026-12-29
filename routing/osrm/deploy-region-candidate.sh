@@ -63,6 +63,7 @@ DATA_REGION_PATH="$(jq -er '.dataRegionPath' "$MANIFEST")"
 COVERAGE_STATUS="$(jq -er '.coverageStatus' "$MANIFEST")"
 # Validate OSM audit quality before any candidate container starts.
 bash "$ROOT/require-osm-audit-quality.sh" "$MANIFEST"
+bash "$ROOT/verify-built-graph.sh" "$MANIFEST" "$BUILD_DIR"
 [[ "$COVERAGE_STATUS" == "validated" ]] || { echo "Graph manifest is not coverage-validated (coverageStatus=$COVERAGE_STATUS)." >&2; exit 2; }
 COVERAGE_TEST_COUNT="$(jq -er '.coverageTest.testCount' "$MANIFEST")"
 [[ "$COVERAGE_TEST_COUNT" =~ ^[0-9]+$ ]] && (( COVERAGE_TEST_COUNT >= 3 )) || { echo "Candidate requires at least 3 passing representative coverage routes in its manifest." >&2; exit 2; }
