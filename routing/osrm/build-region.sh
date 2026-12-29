@@ -119,6 +119,18 @@ OSM_LAST_MODIFIED="$(curl -fsSIL "$BASE_URL/$OSM_DATASET_NAME-latest.osm.pbf" 2>
 OSM_DATA_TIMESTAMP="$(date -u -d "$OSM_LAST_MODIFIED" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || true)"
 GRAPH_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
+echo "Building versioned MLD graph: $GRAPH_NAME"
+docker run --rm -t --cpus="$OSRM_BUILD_CPUS" --memory="$OSRM_BUILD_MEMORY_BYTES" -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-extract --threads "$OSRM_BUILD_THREADS" -p /opt/car.lua "/data/$OSM_DATASET_NAME-latest.osm.pbf"
+docker run --rm -t --cpus="$OSRM_BUILD_CPUS" --memory="$OSRM_BUILD_MEMORY_BYTES" -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-partition --threads "$OSRM_BUILD_THREADS" "/data/$RAW_GRAPH_NAME.osrm"
+docker run --rm -t --cpus="$OSRM_BUILD_CPUS" --memory="$OSRM_BUILD_MEMORY_BYTES" -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-customize --threads "$OSRM_BUILD_THREADS" "/data/$RAW_GRAPH_NAME.osrm"
+
+# Keep OSRM's expected basename stable within this immutable version directory.
+for file in "$BUILD_DIR"/"$RAW_GRAPH_NAME.osrm"*; do
+  [[ -e "$file" ]] || continue
+  suffix="${file#"$BUILD_DIR/$RAW_GRAPH_NAME.osrm"}"
+  mv "$file" "$BUILD_DIR/$GRAPH_NAME.osrm$suffix"
+done
+
 # Create a deterministic integrity inventory for every generated OSRM component.
 GRAPH_FILES_TMP="$BUILD_DIR/graph-files.json"
 find "$BUILD_DIR" -maxdepth 1 -type f -name "$GRAPH_NAME.osrm*" -print0 |
@@ -134,17 +146,6 @@ for suffix in "" ".partition" ".cells" ".cell_metrics" ".properties"; do
 done
 [[ "$(jq 'length' "$GRAPH_FILES_TMP")" -ge 5 ]] || { echo "OSRM build produced too few graph component files." >&2; exit 2; }
 
-echo "Building versioned MLD graph: $GRAPH_NAME"
-docker run --rm -t --cpus="$OSRM_BUILD_CPUS" --memory="$OSRM_BUILD_MEMORY_BYTES" -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-extract --threads "$OSRM_BUILD_THREADS" -p /opt/car.lua "/data/$OSM_DATASET_NAME-latest.osm.pbf"
-docker run --rm -t --cpus="$OSRM_BUILD_CPUS" --memory="$OSRM_BUILD_MEMORY_BYTES" -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-partition --threads "$OSRM_BUILD_THREADS" "/data/$RAW_GRAPH_NAME.osrm"
-docker run --rm -t --cpus="$OSRM_BUILD_CPUS" --memory="$OSRM_BUILD_MEMORY_BYTES" -v "$BUILD_DIR:/data" "$OSRM_IMAGE" osrm-customize --threads "$OSRM_BUILD_THREADS" "/data/$RAW_GRAPH_NAME.osrm"
-
-# Keep OSRM's expected basename stable within this immutable version directory.
-for file in "$BUILD_DIR"/"$RAW_GRAPH_NAME.osrm"*; do
-  [[ -e "$file" ]] || continue
-  suffix="${file#"$BUILD_DIR/$RAW_GRAPH_NAME.osrm"}"
-  mv "$file" "$BUILD_DIR/$GRAPH_NAME.osrm$suffix"
-done
 
 SMOKE_STATUS="not-run"
 COVERAGE_STATUS="unverified"
