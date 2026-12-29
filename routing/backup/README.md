@@ -84,3 +84,18 @@ The restore-verification script provides a safe staging restore for the registry
 ## Current status
 
 This is repository automation and CI-tested shell logic. No remote repository, credentials, password, storage bucket or Linux host has been configured yet. No real backup has been created. Select a storage destination and configure credentials before enabling the timers.
+
+
+## Restore verification: graph bytes and OSRM image identity
+
+The weekly restore test validates more than Restic's encrypted repository metadata. For every graph referenced by the restored active registry it now:
+
+1. Restores the complete version directory, including its manifest and all OSRM component files, into the isolated restore target.
+2. Checks the graph version in the restored manifest against the restored registry.
+3. Runs `routing/osrm/verify-built-graph.sh` against the restored directory. This validates the exact component inventory, required MLD files, file sizes and SHA-256 hashes.
+4. Runs `routing/osrm/verify-osrm-image.sh` against the restored manifest. The replacement host must have the exact recorded Docker image ID locally, and the recorded repository digest must match when one was captured.
+5. Runs `restic check` to validate repository integrity.
+
+A successful restore therefore proves that the restored active graph bytes match their manifest and that the exact OSRM runtime image required by that graph is available on the host. If a graph file was corrupted in the backup, or the local image tag now resolves to a different image, verification fails and the job reports failure. It does not silently pull or substitute a new image during a restore check.
+
+CI simulates the restore with a complete graph fixture and Docker/Restic test doubles. It tests the successful path, a corrupted restored graph and a mismatched local OSRM image. This is automated regression coverage, not a claim that a real remote backup has already been restored. A real restore drill still requires the configured Restic repository, credentials and Linux host.
