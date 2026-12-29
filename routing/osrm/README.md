@@ -410,3 +410,12 @@ Before a candidate container starts, `verify-built-graph.sh` checks:
 A missing, extra, altered or incomplete graph component blocks candidate startup. This is an at-rest integrity check; the candidate still must pass local OSRM nearest/route checks and the representative coverage suite. It does not replace runtime health checks or explicit registry promotion.
 
 Older graph manifests without `graphIntegrityStatus: "verified"` and a complete `graphFiles` inventory are intentionally rejected for new candidate deployments. Rebuild those graphs with the current build script before deploying them.
+
+
+## Exact OSRM build/runtime image compatibility
+
+The build resolves the configured OSRM image tag once with Docker and records its immutable local image ID, repository digest (when published), and OCI version label (when available). All extraction, partition, customization and build-time smoke-test containers use that resolved image ID, so a mutable tag cannot change halfway through a graph build.
+
+Before candidate startup, `verify-osrm-image.sh` confirms that the locally available image referenced by the manifest tag still resolves to the recorded image ID. If a repository digest was recorded, it must also be present and match. The candidate container is launched by the immutable image ID, not by the mutable tag.
+
+This is intentionally strict and host-local: build and candidate deployment are expected to run on the same Linux Docker host, where the exact image is present. If the image was pruned or the tag now points to a different build, candidate startup is blocked. Rebuild the graph with the intended OSRM image rather than silently substituting another version. A human-readable OCI version label is recorded for diagnostics but is not used as the compatibility proof; the immutable image ID is authoritative.
