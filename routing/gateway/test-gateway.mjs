@@ -21,6 +21,8 @@ test('parses URL-encoded OSRM coordinate separators', () => {
 
 test('rejects malformed and out-of-range route coordinates', () => {
   assert.equal(parseRoutePath('/route/v1/driving/181,0;0,0'), null);
+  assert.equal(parseRoutePath('/route/v1/driving/,0;1,1'), null);
+  assert.equal(parseRoutePath('/route/v1/driving/0, ;1,1'), null);
   assert.equal(parseRoutePath('/route/v1/walking/0,0;1,1'), null);
   assert.equal(parseRoutePath('/route/v1/driving/0,0'), null);
 });
