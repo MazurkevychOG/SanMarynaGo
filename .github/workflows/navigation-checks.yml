@@ -73,6 +73,8 @@ jobs:
           node routing/osrm/test-deploy-command.mjs
           python3 -m py_compile routing/osrm/audit-osm-connectivity.py
           python3 routing/osrm/test-audit-osm-connectivity.py
+          python3 -m py_compile routing/osrm/validate-osm-audit-report.py
+          python3 routing/osrm/test-validate-osm-audit-report.py
           node --check routing/osrm/validate-region-input.mjs
           node --test routing/osrm/test-region-input.mjs
           node --check routing/osrm/validate-route-coordinates.mjs
