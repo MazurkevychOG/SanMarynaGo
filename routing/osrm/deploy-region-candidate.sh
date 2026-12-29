@@ -61,6 +61,19 @@ OSM_DATA_TIMESTAMP="$(jq -er '.osmDataTimestamp' "$MANIFEST")"
 DATA_SOURCE="$(jq -er '.dataSource' "$MANIFEST")"
 DATA_REGION_PATH="$(jq -er '.dataRegionPath' "$MANIFEST")"
 COVERAGE_STATUS="$(jq -er '.coverageStatus' "$MANIFEST")"
+# Require a structurally valid OSM audit quality result before any candidate container starts.
+# "review" is allowed because topology anomalies are advisory, but "blocked" or missing results fail closed.
+jq -e '
+  .osmAuditQuality as $quality |
+  ($quality | type == "object") and
+  ($quality.schemaVersion == 1) and
+  (($quality.status == "passed") or ($quality.status == "review")) and
+  (($quality.blockingIssues | type == "array") and ($quality.blockingIssues | length == 0)) and
+  ($quality.advisories | type == "array")
+' "$MANIFEST" >/dev/null || {
+  echo "Candidate manifest has no valid, non-blocked OSM audit quality result; rebuild or inspect the graph." >&2
+  exit 2
+}
 [[ "$COVERAGE_STATUS" == "validated" ]] || { echo "Graph manifest is not coverage-validated (coverageStatus=$COVERAGE_STATUS)." >&2; exit 2; }
 COVERAGE_TEST_COUNT="$(jq -er '.coverageTest.testCount' "$MANIFEST")"
 [[ "$COVERAGE_TEST_COUNT" =~ ^[0-9]+$ ]] && (( COVERAGE_TEST_COUNT >= 3 )) || { echo "Candidate requires at least 3 passing representative coverage routes in its manifest." >&2; exit 2; }
