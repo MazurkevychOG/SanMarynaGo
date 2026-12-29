@@ -7,6 +7,7 @@ const registry = {
     id: 'public-osrm-demo',
     baseUrl: 'https://router.project-osrm.org',
     bounds: [-180, -90, 180, 90],
+    healthCheckCoordinate: [19.491, 40.455],
     enabled: true
   }],
   crossRegion: null
