@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: sanmarynago-routing-demo
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: node --check routing/gateway/server.mjs && node --check routing/gateway/demo-server.mjs
+    startCommand: node routing/gateway/demo-server.mjs
+    healthCheckPath: /health
+    envVars:
+      - key: ROUTING_ALLOWED_ORIGINS
+        sync: false
+      - key: ROUTING_DEMO_RATE_LIMIT
+        value: "10"
