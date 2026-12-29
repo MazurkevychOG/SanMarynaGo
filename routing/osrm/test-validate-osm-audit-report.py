@@ -58,6 +58,31 @@ class AuditGateTests(unittest.TestCase):
         result = validate(report)
         self.assertEqual(result["status"], "blocked")
 
+    def test_malformed_interpretation_blocks_without_crashing(self):
+        report = valid_report()
+        report["interpretation"] = "not-an-object"
+        result = validate(report)
+        self.assertEqual(result["status"], "blocked")
+        self.assertTrue(any("interpretation" in issue for issue in result["blockingIssues"]))
+
+    def test_malformed_component_entry_blocks(self):
+        report = valid_report()
+        report["componentAnalysis"]["topComponents"] = ["invalid"]
+        result = validate(report)
+        self.assertEqual(result["status"], "blocked")
+
+    def test_boolean_is_not_accepted_as_numeric_count(self):
+        report = valid_report()
+        report["scope"]["roadWayCount"] = True
+        result = validate(report)
+        self.assertEqual(result["status"], "blocked")
+
+    def test_invalid_truncation_flag_blocks(self):
+        report = valid_report()
+        report["componentAnalysis"]["topComponentsTruncated"] = "false"
+        result = validate(report)
+        self.assertEqual(result["status"], "blocked")
+
 
 if __name__ == "__main__":
     unittest.main()
