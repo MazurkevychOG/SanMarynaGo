@@ -10,7 +10,6 @@ import os
 import sqlite3
 import sys
 import tempfile
-from collections import Counter
 from datetime import datetime, timezone
 from itertools import groupby
 
@@ -284,15 +283,33 @@ class RoadAudit:
               SELECT node_id FROM way_nodes GROUP BY node_id HAVING COUNT(*) > 1
             )
         """).fetchone()[0]
-        endpoint_rows = db.execute("""
-            SELECT e.way_id,e.node_id,COUNT(n.way_id) AS degree
-            FROM endpoints e JOIN way_nodes n ON n.node_id=e.node_id
-            GROUP BY e.way_id,e.node_id
-        """).fetchall()
-        endpoint_total = len(endpoint_rows)
-        unshared = [(way_id, node_id) for way_id, node_id, degree in endpoint_rows if degree == 1]
-        by_way = Counter(way_id for way_id, _ in unshared)
-        both_unshared = [way_id for way_id, count in by_way.items() if count >= 2]
+        endpoint_total = db.execute("SELECT COUNT(*) FROM endpoints").fetchone()[0]
+        unshared_count = db.execute("""
+            SELECT COUNT(*) FROM endpoints e
+            WHERE (SELECT COUNT(*) FROM way_nodes n WHERE n.node_id=e.node_id)=1
+        """).fetchone()[0]
+        ways_with_unshared = db.execute("""
+            SELECT COUNT(*) FROM (
+                SELECT e.way_id FROM endpoints e
+                WHERE (SELECT COUNT(*) FROM way_nodes n WHERE n.node_id=e.node_id)=1
+                GROUP BY e.way_id
+            )
+        """).fetchone()[0]
+        both_unshared_count = db.execute("""
+            SELECT COUNT(*) FROM (
+                SELECT e.way_id FROM endpoints e
+                WHERE (SELECT COUNT(*) FROM way_nodes n WHERE n.node_id=e.node_id)=1
+                GROUP BY e.way_id HAVING COUNT(*)>=2
+            )
+        """).fetchone()[0]
+        both_unshared_examples = [
+            row[0] for row in db.execute("""
+                SELECT e.way_id FROM endpoints e
+                WHERE (SELECT COUNT(*) FROM way_nodes n WHERE n.node_id=e.node_id)=1
+                GROUP BY e.way_id HAVING COUNT(*)>=2
+                ORDER BY e.way_id LIMIT 100
+            """)
+        ]
         class_rows = db.execute("""
             SELECT w.highway,COUNT(DISTINCT w.id),
               COUNT(DISTINCT CASE WHEN e.degree=1 THEN w.id END)
@@ -305,7 +322,7 @@ class RoadAudit:
             GROUP BY w.highway ORDER BY w.highway
         """).fetchall()
         examples = []
-        for way_id in both_unshared[:100]:
+        for way_id in both_unshared_examples:
             row = db.execute("SELECT highway,node_count FROM ways WHERE id=?", (way_id,)).fetchone()
             examples.append({"wayId": way_id, "highway": row[0], "nodeCount": row[1]})
         components = self._component_report()
@@ -324,12 +341,12 @@ class RoadAudit:
             },
             "endpointConnectivity": {
                 "endpointCount": endpoint_total,
-                "unsharedEndpointCount": len(unshared),
-                "unsharedEndpointPercent": round(len(unshared) * 100 / endpoint_total, 2) if endpoint_total else 0,
-                "waysWithAtLeastOneUnsharedEndpoint": len(by_way),
-                "waysWithBothEndpointsUnshared": len(both_unshared),
+                "unsharedEndpointCount": unshared_count,
+                "unsharedEndpointPercent": round(unshared_count * 100 / endpoint_total, 2) if endpoint_total else 0,
+                "waysWithAtLeastOneUnsharedEndpoint": ways_with_unshared,
+                "waysWithBothEndpointsUnshared": both_unshared_count,
                 "isolatedWayCandidates": examples,
-                "examplesTruncated": len(both_unshared) > len(examples),
+                "examplesTruncated": both_unshared_count > len(examples),
                 "byHighwayClass": [
                     {"highway": row[0], "wayCount": row[1], "waysWithUnsharedEndpoints": row[2]}
                     for row in class_rows
