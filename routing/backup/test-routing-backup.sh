@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-set -x
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -50,7 +49,7 @@ case "$1" in
     for arg in "$@"; do [[ "$previous" == "--target" ]] && target="$arg"; previous="$arg"; done
     mkdir -p "$target"; cp -a "$RESTORE_FIXTURE/." "$target/"
     if [[ "${RESTORE_TAMPER:-false}" == true ]]; then
-      find "$target" -type f -name 'sample-graph.osrm' -exec sh -c 'printf tampered >> "$1"' _ {} \;
+      find "$target" -type f -name 'sample-graph.osrm' -exec sh -c 'printf 'tamper!!!' > "$1"' _ {} \;
     fi
     ;;
   *) echo "Unexpected restic command: $*" >&2; exit 3 ;;
