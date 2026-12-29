@@ -374,13 +374,24 @@ button,select{background:var(--button);color:var(--text);border:1px solid var(--
   if($('mode').value!=='driving')throw Error('Walking routes will be enabled when a walking router is connected.');
   if(routeRequestController)routeRequestController.abort();
   const requestId=++routeRequestId,controller=new AbortController();routeRequestController=controller;const requestedDestination=destination.slice();
-  if(!isReroute){info.textContent='Building route options…';$('route').disabled=true;}
-  let result;try{result=await requestDrivingRoute(current.slice(),requestedDestination,controller.signal);}
-  catch(e){if(e.name==='AbortError'||requestId!==routeRequestId)return;throw e;}
+  let timedOut=false;
+  const timeout=setTimeout(()=>{timedOut=true;controller.abort();},45000);
+  if(!isReroute){info.textContent='Building route options… the test server may need time to wake up.';$('route').disabled=true;}
+  let result;
+  try{result=await requestDrivingRoute(current.slice(),requestedDestination,controller.signal);}
+  catch(e){
+   if(requestId!==routeRequestId)return;
+   if(timedOut)throw Error('Routing server did not respond within 45 seconds. Please try again.');
+   if(e.name==='AbortError')return;
+   throw e;
+  }finally{
+   clearTimeout(timeout);
+   if(routeRequestId===requestId)routeRequestController=null;
+  }
   if(requestId!==routeRequestId||!destination||destination[0]!==requestedDestination[0]||destination[1]!==requestedDestination[1])return;
-  routeRequestController=null;routeCandidates=result.routes;routeProvider=result.provider;
-  if(isReroute){const fastestIndex=routeCandidates.reduce((best,route,index,all)=>route.duration<all[best].duration?index:best,0);applyRouteCandidate(fastestIndex,true);}
-  else{const fastestIndex=routeCandidates.reduce((best,route,index,all)=>route.duration<all[best].duration?index:best,0);applyRouteCandidate(fastestIndex,false);}
+  routeCandidates=result.routes;routeProvider=result.provider;
+  const fastestIndex=routeCandidates.reduce((best,route,index,all)=>route.duration<all[best].duration?index:best,0);
+  applyRouteCandidate(fastestIndex,isReroute);
  }
  $('route').onclick=async()=>{try{await buildRoute(false);}catch(e){info.textContent=e.message||'Could not build route';}finally{$('route').disabled=false;}};
  $('startnav').onclick=()=>{if(!activeRoute||!navSteps.length)return;navigating=true;cameraFollow=true;$('locate').classList.add('active');$('overview').style.display='block';stepIndex=0;lastSpokenStep=-1;lastSpokenStage=0;document.body.classList.add('nav-active');$('startnav').style.display='none';$('stopnav').style.display='block';showStep();ensureGpsWatch();status.textContent='Navigation active · keep this page open';if(current){const camera={center:current,zoom:16,duration:650};if(smoothedHeading!==null)camera.bearing=smoothedHeading;map.easeTo(camera);}};
