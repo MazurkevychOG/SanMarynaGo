@@ -7,9 +7,11 @@ disk-backed so memory use does not grow with the whole region.
 """
 import json
 import os
+import resource
 import sqlite3
 import sys
 import tempfile
+import time
 from datetime import datetime, timezone
 from itertools import groupby
 
@@ -376,8 +378,22 @@ def audit_pbf(source, output):
                 if highway in ROUTABLE_HIGHWAYS:
                     audit.add_way(way.id, highway, (node.ref for node in way.nodes))
         try:
+            parse_started = time.perf_counter()
             Handler().apply_file(source, locations=False)
+            parse_seconds = time.perf_counter() - parse_started
+            analysis_started = time.perf_counter()
             report = audit.report(source)
+            analysis_seconds = time.perf_counter() - analysis_started
+            audit.db.commit()
+            report["performance"] = {
+                "inputPbfBytes": os.path.getsize(source),
+                "sqliteDatabaseBytes": os.path.getsize(os.path.join(temp, "audit.sqlite")),
+                "pbfReadAndIndexSeconds": round(parse_seconds, 3),
+                "topologyAnalysisSeconds": round(analysis_seconds, 3),
+                "totalSeconds": round(parse_seconds + analysis_seconds, 3),
+                "peakProcessRssBytes": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024,
+                "measurementNote": "Peak RSS is process-wide and may include earlier work in this process; timings are one-run observations, not performance guarantees."
+            }
         finally:
             audit.close()
     temp_output = output + ".tmp"
