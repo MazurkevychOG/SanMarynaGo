@@ -105,7 +105,8 @@ OSRM_VERSION_LABEL="$(docker image inspect "$OSRM_IMAGE" --format '{{index .Conf
 for manifest in "$VERSION_ROOT"/*/manifest.json; do
   [[ -f "$manifest" ]] || continue
   if grep -Fq "\"pbfSha256\": \"$PBF_SHA256\"" "$manifest" &&
-     grep -Fq "\"osrmImage\": \"$OSRM_IMAGE\"" "$manifest" &&\n     grep -Fq "\"osrmImageId\": \"$OSRM_IMAGE_ID\"" "$manifest" &&
+     grep -Fq "\"osrmImage\": \"$OSRM_IMAGE\"" "$manifest" &&
+     grep -Fq "\"osrmImageId\": \"$OSRM_IMAGE_ID\"" "$manifest" &&
      jq -e '.coverageStatus == "validated" and .coverageTest.status == "passed" and .coverageTest.testCount >= 3 and ((.coverageTest.requiredTypes // []) | (index("urban") != null and index("rural") != null and index("inter-settlement") != null))' "$manifest" >/dev/null; then
     rm -f "$PBF_FILE" "$PBF_FILE.md5"
     EXISTING_VERSION="$(basename "$(dirname "$manifest")")"
