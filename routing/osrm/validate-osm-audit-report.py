@@ -105,7 +105,7 @@ def main():
         result = validate(report)
         with open(temporary, "w", encoding="utf-8") as stream:
             json.dump(result, stream, indent=2, sort_keys=True)
-            stream.write("\\n")
+            stream.write("\n")
         os.replace(temporary, destination)
     except Exception as exc:
         try:
