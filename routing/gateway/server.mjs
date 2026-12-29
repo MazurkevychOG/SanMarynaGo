@@ -18,7 +18,7 @@ export function parseRoutePath(pathname) {
   if (pairs.length < 2 || pairs.length > 100) return null;
   const coordinates = pairs.map(pair => {
     const parts = pair.split(',');
-    if (parts.length !== 2) return null;
+    if (parts.length !== 2 || parts.some(part => part.trim() === '')) return null;
     const lon = Number(parts[0]), lat = Number(parts[1]);
     if (!Number.isFinite(lon) || !Number.isFinite(lat) || lon < -180 || lon > 180 || lat < -90 || lat > 90) return null;
     return [lon, lat];
