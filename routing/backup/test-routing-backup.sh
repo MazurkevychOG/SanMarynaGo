@@ -27,6 +27,14 @@ make_manifest() {
   done < <(find "$dir" -maxdepth 1 -type f -name 'sample-graph.osrm*' -print0)
   printf '%s\n' "${entries[@]}" | jq -s '{
     graphVersion:"sample-graph",coverageStatus:"validated",
+    coverageTest:{
+      status:"passed",testCount:3,requiredTypes:["urban","rural","inter-settlement"],
+      results:[
+        {id:"urban-1",type:"urban",origin:"1,1",destination:"1.01,1.01"},
+        {id:"rural-1",type:"rural",origin:"2,2",destination:"2.01,2.01"},
+        {id:"between-1",type:"inter-settlement",origin:"3,3",destination:"3.01,3.01"}
+      ]
+    },
     graphIntegrityStatus:"verified",graphFiles:.
   } + {
     osrmImage:"ghcr.io/project-osrm/osrm-backend:latest",
@@ -57,6 +65,16 @@ esac
 MOCK
 cat > "$TMP/bin/docker" <<'MOCK'
 #!/usr/bin/env bash
+if [[ "$1" == "run" ]]; then
+  node "$OSRM_RUNTIME_TEST_FIXTURE_SERVER" "$OSRM_RUNTIME_TEST_PORT" >/dev/null 2>&1 &
+  echo $! > "$OSRM_RUNTIME_TEST_PID_FILE"
+  echo "fixture-container"; exit 0
+fi
+if [[ "$1" == "port" ]]; then echo "127.0.0.1:$OSRM_RUNTIME_TEST_PORT"; exit 0; fi
+if [[ "$1" == "rm" ]]; then
+  [[ -f "$OSRM_RUNTIME_TEST_PID_FILE" ]] && kill "$(cat "$OSRM_RUNTIME_TEST_PID_FILE")" 2>/dev/null || true
+  exit 0
+fi
 [[ "$1" == "image" && "$2" == "inspect" ]] || exit 9
 if [[ "$4" == "--format" && "$5" == "{{.Id}}" ]]; then
   printf '%s\n' "${MOCK_IMAGE_ID:-sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}"; exit 0
@@ -74,6 +92,10 @@ export RESTIC_REPOSITORY="test-repository" RESTIC_PASSWORD_FILE="$TMP/password"
 export SANMARYNAGO_APP_DIR="$TMP/app"
 export ROUTING_REGISTRY_PATH="$TMP/app/routing/gateway/config/regions.json"
 export OSRM_DATA_DIR="$TMP/app/routing/osrm/data"
+export OSRM_BACKUP_RUNTIME_TEST=true
+export OSRM_RUNTIME_TEST_FIXTURE_SERVER="$SCRIPT_DIR/test-osrm-runtime-server.mjs"
+export OSRM_RUNTIME_TEST_PORT=43187
+export OSRM_RUNTIME_TEST_PID_FILE="$TMP/runtime-server.pid"
 
 bash "$SCRIPT_DIR/backup-routing.sh"
 grep -q '^backup .*regions.json' "$TMP/restic.log"
@@ -108,4 +130,5 @@ if MOCK_IMAGE_ID="sha256:ccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 fi
 grep -q 'OSRM image mismatch' "$TMP/restore-image-mismatch.log"
 
-echo "Routing backup and restore verification tests passed."
+grep -q 'RUNTIME-OK graph=sample-graph' "$TMP/restore-ok.log"
+echo "Routing backup, restore integrity and restored OSRM runtime tests passed."
