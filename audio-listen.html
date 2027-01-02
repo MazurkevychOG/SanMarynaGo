@@ -265,6 +265,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   const pointForLog=points.find(x=>String(x.id)===String(a.point_id));
   diagnostic('PLAY_REQUEST',{audioId:String(id),pointId:String(a.point_id),pointName:pointForLog?.name||null,type:a.audio_type,language:a.language,fromGps:fromQueue,hasUrl:!!a.playbackUrl,requestId});
   if(!fromQueue)activeAutoAudioId=null;
+  if(fromQueue&&wasAudioPlayed(a.point_id,a.id,a.language)){diagnostic('PLAY_SKIPPED_ALREADY_COMPLETED',{audioId:String(a.id),pointId:String(a.point_id),language:a.language});return false;}
   try{
    if(!a.playbackUrl){diagnostic('PLAY_NO_URL',{audioId:String(id),pointId:String(a.point_id)});say('Preparing audio for mobile playback… Please tap the play button again in a moment.');prepareAudioSources();return false;}
    const p=points.find(x=>String(x.id)===String(a.point_id));const audio=$('player');
@@ -303,11 +304,11 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   return Math.hypot(ax+t*dx,ay+t*dy);
  }
  function playedStorageKey(pointId,language=$('language').value){return 'sanmaryna-audio-played-v1::'+String(pointId)+'::'+String(language);}
- function wasAudioPlayed(pointId,audioId){
-  try{const ids=JSON.parse(localStorage.getItem(playedStorageKey(pointId))||'[]');return Array.isArray(ids)&&ids.map(String).includes(String(audioId));}catch(e){return false;}
+ function wasAudioPlayed(pointId,audioId,language=$('language').value){
+  try{const ids=JSON.parse(localStorage.getItem(playedStorageKey(pointId,language))||'[]');return Array.isArray(ids)&&ids.map(String).includes(String(audioId));}catch(e){return false;}
  }
- function markAudioPlayed(pointId,audioId){
-  try{const key=playedStorageKey(pointId),ids=JSON.parse(localStorage.getItem(key)||'[]');const set=new Set(Array.isArray(ids)?ids.map(String):[]);set.add(String(audioId));localStorage.setItem(key,JSON.stringify([...set]));}catch(e){console.warn('Could not save listened-story progress:',e);}
+ function markAudioPlayed(pointId,audioId,language=$('language').value){
+  try{const key=playedStorageKey(pointId,language),ids=JSON.parse(localStorage.getItem(key)||'[]');const set=new Set(Array.isArray(ids)?ids.map(String):[]);set.add(String(audioId));localStorage.setItem(key,JSON.stringify([...set]));diagnostic('AUDIO_MARKED_COMPLETED',{pointId:String(pointId),audioId:String(audioId),language:String(language)});}catch(e){console.warn('Could not save listened-story progress:',e);diagnostic('AUDIO_COMPLETION_SAVE_ERROR',{pointId:String(pointId),audioId:String(audioId),message:e.message||String(e)});}
  }
  function enqueueNearby(lat,lon,previousPosition=null,accuracy=null){
   const entered=[];
@@ -410,7 +411,7 @@ button.action-success-flash,input.action-success-flash{background-color:#16a34a!
   diagnostic('AUDIO_ENDED',{activeAutoAudioId,currentTime:$('player').currentTime});
   if(activeAutoAudioId){
    const current=assets.find(a=>String(a.id)===activeAutoAudioId);
-   if(current)markAudioPlayed(current.point_id,current.id);
+   if(current)markAudioPlayed(current.point_id,current.id,current.language);
    activeAutoAudioId=null;
   }
   if(walking&&lastGpsPosition)enqueueNearby(lastGpsPosition.latitude,lastGpsPosition.longitude);
